@@ -315,13 +315,16 @@ async function zhFlow() {
   await P.ev(() => document.getElementById('act').click()); await wait(1200);
   city.hall = await P.ev(() => document.getElementById('panel-title').textContent); await P.shot('zh-11-city-hall');
   // đồng cỏ ngoài phố (anh Han 25/11/2026): đi bộ ra khỏi phố cổ sang đồng cỏ, thấy vòng núi xa (Đơn R), tới mép thì dừng trước chân núi, quay về
+  // máy soát vẽ 3D chậm (bước đi tính theo khung hình): chờ tới khi đi tới nơi, không chờ cố định
+  const walkTo = async (x, y) => { await P.ev((a) => G.debugGo(a[0], a[1]), [x, y]); for (let i = 0; i < 90; i++) { await wait(700); if (!(await P.ev(() => G.debugState().target))) break; } };
   await P.ev(() => { G.closeLesson(); G.enterScene('oldtown_zh', { x: 150, y: 760, dir: 'left' }); }); await wait(1200);
-  await P.ev(() => G.debugGo(-700, 760)); await wait(5000);
+  await walkTo(-700, 760); await wait(1500);
   city.out = await P.ev(() => { const s = G.debugState(), w = G.W3D.state(); return { s: s.scene, x: Math.round(s.x), out: Math.round(G.countryNow()), far: w.far, farShown: w.farShown, country: w.country, limit: G.debugFree(-1700, 760), radar: document.getElementById('radar-name').textContent }; });
   await P.shot('zh-12-country');
-  await P.ev(() => G.debugGo(-1450, 760)); await wait(5000);
-  city.edge = await P.ev(() => Math.round(G.debugState().x)); await P.shot('zh-13-mountains');
-  await P.ev(() => G.debugGo(300, 760)); await wait(8000);
+  await walkTo(-1450, 760);
+  city.edge = await P.ev(() => Math.round(G.debugState().x));
+  await P.ev(() => G.W3D.debugYaw(Math.PI / 2)); await wait(2500); await P.shot('zh-13-mountains');   // quay camera nhìn về phía tây: vòng núi trước mặt
+  await P.ev(() => G.W3D.debugYaw(0)); await walkTo(300, 760); await wait(800);
   city.back = await P.ev(() => ({ s: G.debugState().scene, x: Math.round(G.debugState().x), out: G.countryNow() }));
   await P.ev(() => { G.closeLesson(); G.goLobby(); }); await wait(900);
   const outOk = city.out.s === 'oldtown_zh' && city.out.x < -300 && city.out.out > 0 && city.out.far >= 8 && city.out.farShown >= 8 && city.out.country > 150

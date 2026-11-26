@@ -44,6 +44,7 @@ var G = window.G || (window.G = {});
   /* vector "lên trên" của tấm giấy ngả (h đơn vị): dùng cho bong bóng, dấu nhiệm vụ, toạ độ màn hình */
   function upv(h) { var sl = Math.sin(LEAN) * h; return [-Math.sin(YAW) * sl, Math.cos(LEAN) * h, -Math.cos(YAW) * sl]; }
   W3.yaw = function () { return YAW; };
+  W3.debugYaw = function (a) { YAW = a; PITCH = 0; camBtn(); };   // bộ soát tự động: quay camera về phía cần chụp (vd. nhìn ra vòng núi)
   W3.orbit = function (dy, dp) {
     YAW += dy; while (YAW > Math.PI) YAW -= 2 * Math.PI; while (YAW < -Math.PI) YAW += 2 * Math.PI;
     PITCH = Math.max(-0.22, Math.min(0.42, PITCH + (dp || 0)));

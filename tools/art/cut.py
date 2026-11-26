@@ -278,7 +278,8 @@ def do_avatar(t):
 def do_far(t):
     """Cảnh xa (Đơn R): dải núi, đồi đứng trên đồng cỏ ở xa. Nền hồng tách theo cách gỡ màu: điểm ảnh = a·màu thật + (1 − a)·hồng,
     nên sương trắng loang trên nền hồng thành trong dần mà không còn ánh hồng. Giữ nguyên chiều ngang, cắt sát mép, đáy thẳng như ảnh gốc;
-    ra webp có kênh trong suốt, ngang "width" px (mặc định 1024) cho nhẹ máy; "keep_h": chỉ lấy phần trên của ảnh gốc (bỏ bệ giấy)."""
+    ra webp có kênh trong suốt, ngang "width" px (mặc định 1024) cho nhẹ máy; "keep_h": chỉ lấy phần trên của ảnh gốc (bỏ bệ giấy);
+    "feather": phần chiều ngang làm mờ ở hai mép (mặc định 0,08)."""
     rgb = np.asarray(Image.open(t['src']).convert('RGB')).astype(np.float32)
     if t.get('keep_h'): rgb = rgb[:t['keep_h']]                  # bỏ bệ giấy dưới chân (vd. far_zh_mountains_2)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
@@ -295,6 +296,11 @@ def do_far(t):
     spill = np.where(np.abs(F[..., 0] - F[..., 2]) < 0.45 * np.maximum(F[..., 0], F[..., 2]) + 25, spill, 0)
     F[..., 0] -= spill; F[..., 2] -= spill
     im = trim(rgba(F, a), thr=10)
+    fe = t.get('feather', 0.08)   # hai mép trái phải mờ dần: các tấm nối nhau quanh vòng, không lộ mép dọc như tấm bảng
+    if fe:
+        arr = np.asarray(im).astype(np.float32); W = arr.shape[1]; x = np.arange(W, dtype=np.float32)
+        k = np.clip(np.minimum(x, W - 1 - x) / (fe * W), 0, 1); k = k * k * (3 - 2 * k)
+        arr[..., 3] *= k[None, :]; im = Image.fromarray(arr.astype(np.uint8), 'RGBA')
     w = t.get('width', 1024)
     im = im.resize((w, max(1, round(im.height * w / im.width))), Image.LANCZOS)
     os.makedirs(os.path.dirname(t['out']) or '.', exist_ok=True)
