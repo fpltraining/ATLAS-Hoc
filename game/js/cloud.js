@@ -16,6 +16,7 @@ var G = window.G || (window.G = {});
   function getS() { try { return JSON.parse(localStorage.getItem(SK) || 'null'); } catch (e) { return null; } }
   function putS(s) { try { if (s) localStorage.setItem(SK, JSON.stringify(s)); else localStorage.removeItem(SK); } catch (e) { /* bỏ qua */ } }
   G.cloudUser = function () { var s = getS(); return s && s.user ? s.user : null; };
+  G.cloudToken = function (cb) { if (!G.cloudReady() || !getS()) { cb(null); return; } token(function (e, s) { cb(s ? s.at : null); }); };   // mã truy cập còn hạn (hội thoại AI), chưa đăng nhập thì null
   G.cloudStatus = function () { return st; };
 
   function http(method, path, body, token, prefer, cb) {

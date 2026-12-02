@@ -86,6 +86,9 @@ var G = window.G || (window.G = {});
     var fr = G.freeFor ? G.freeFor(id) : [];
     if (fr.length) body.appendChild(G.el('button.big.bic.fr-btn', { onclick: function () { G.openFree(fr, 'Nói tự do · ' + L.title, function () { G.openLife(id); }); } },
       G.bigIc('speak', 'Tự nói (không có câu gợi ý)'), G.el('span', fr.length + ' tình huống · tự trả lời bằng câu của bạn')));
+    // nói chuyện tự do với người dân bằng AI (hàm supabase/functions/talk)
+    if (aiOn()) body.appendChild(G.el('button.big.bic.ai-btn', { onclick: aiTalk },
+      G.bigIc('talk', 'Nói chuyện tự do với ' + npc().name), G.el('span', 'Nói câu của bạn, người dân trả lời và sửa lỗi · tối đa ' + AI_TURNS + ' lượt')));
     var cd = G.S.caiDat || (G.S.caiDat = {});
     // hai chế độ dạng nút gạt (mẫu "toggles" của taste-skill)
     body.appendChild(G.el('div.tg-list.lf-mode',
@@ -163,6 +166,127 @@ var G = window.G || (window.G = {});
     body.appendChild(G.el('div.row', G.el('button.btn', { onclick: home }, '‹ Các tình huống'),
       G.el('button.btn.seal', { onclick: function () { G.closeLesson(); if (!zh()) G.kaiSay(gift ? 'Bạn nhận được ' + L.souvenir.name + '!' : 'Nói chuyện giỏi lắm!'); } }, 'Xong ›')));
     scrollEnd();
+  }
+
+  /* ---------- Nói chuyện tự do với người dân bằng AI (anh Han 02/12/2026) ----------
+     Người dân mở lời bằng câu đầu của tình huống 1, người học nói (micro) hoặc gõ câu của mình, máy chủ (Claude, khoá nằm trên
+     Supabase) trả câu tiếp theo kèm nghĩa tiếng Việt, pinyin, câu sửa lỗi và hai câu gợi ý. Tối đa AI_TURNS lượt; hết lượt trong ngày
+     hoặc máy chủ chưa cài hàm thì báo, không treo. Câu đã được sửa vào kho ôn. */
+  var AI_TURNS = 8;
+  function aiOn() {
+    if (!G.AI_TALK_URL) return false;
+    try { if (localStorage.getItem('cl-ai-off') === G.vnDay()) return false; } catch (e) { /* bỏ qua */ }
+    return true;
+  }
+  function aiLevel() {
+    var dv = G.S.dauVao;
+    if (zh()) return 'HSK ' + Math.max(1, Math.min(6, (dv && dv.lv) || 1));
+    var P = G.PLACE_EN, lv = dv ? dv.lv : 1;
+    return (P && P.levels && P.levels[lv]) || 'A1';
+  }
+  /* nội dung gửi lên hàm talk (tách riêng để kiểm thử) */
+  G.aiTalkBody = function (o) {
+    var h = (o.history || []).slice(-24).map(function (x) { return { who: x.who === 'npc' ? 'npc' : 'me', text: String(x.text).slice(0, 300) }; });
+    return { lang: o.lang === 'zh' ? 'zh' : 'en', device: G.deviceId ? G.deviceId() : '',
+      town: o.lang === 'zh' ? 'Trường Lạc trấn (Changle Town), a small Chinese water town with an old canal quarter and a new district' : 'Brightford, a small near-future American town',
+      place: o.place, npc: { name: o.npc.name, role: o.npc.role || '' }, level: o.level, history: h, said: String(o.said).slice(0, 300) };
+  };
+  function aiCall(hist, said, cb) {
+    var n = npc(), payload = G.aiTalkBody({ lang: L.lang, place: L.title, npc: n, level: aiLevel(), history: hist, said: said });
+    if (G.cloudToken) G.cloudToken(go); else go(null);
+    function go(tok) {
+      var hd = { 'Content-Type': 'application/json' }, done = false;
+      if (G.CLOUD_KEY) hd.apikey = G.CLOUD_KEY;
+      if (tok) hd.Authorization = 'Bearer ' + tok;
+      var tm = setTimeout(function () { fin({ msg: 'Mạng chậm quá, thử lại nhé.' }); }, 30000);
+      function fin(e, r) { if (done) return; done = true; clearTimeout(tm); cb(e, r); }
+      fetch(G.AI_TALK_URL, { method: 'POST', headers: hd, body: JSON.stringify(payload) }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j || {} }; });
+      }).then(function (x) {
+        if (x.j.ok && x.j.result && x.j.result.reply) { fin(null, x.j.result); return; }
+        if (x.s === 404) {   // hàm talk chưa cài trên máy chủ: ẩn nút trong ngày
+          try { localStorage.setItem('cl-ai-off', G.vnDay()); } catch (e) { /* bỏ qua */ }
+          fin({ stop: true, msg: 'Hội thoại AI chưa bật trên máy chủ. Bạn vẫn luyện được các tình huống có gợi ý.' }); return;
+        }
+        fin({ stop: x.s === 429 && x.j.code === 'limit', msg: x.j.error || 'Không nói chuyện được lúc này (lỗi ' + x.s + ').' });
+      }).catch(function () { fin({ msg: 'Không kết nối được tới máy chủ AI. Kiểm tra mạng rồi thử lại.' }); });
+    }
+  }
+  function aiTalk() {
+    var hist = [], turns = 0, busy = false, fixes = [], sugg = [], log = G.el('div.chatlog'), box = G.el('div.chatopts');
+    body.innerHTML = '';
+    body.appendChild(G.el('div.lhead', G.el('div.lsub', 'Nói tự do với ' + npc().name + ' · nói gì cũng được về nơi này, tối đa ' + AI_TURNS + ' lượt')));
+    body.appendChild(log); body.appendChild(box);
+    var t0 = L.talks[0].turns[0], first = fill(t0.npc);
+    log.appendChild(npcLine(first, t0.vi, t0.py)); G.say(first, L.lang);
+    hist.push({ who: 'npc', text: first });
+    G.track && G.track('ai_talk_mo', { lang: L.lang, noi: id });
+    ask('');
+    function ask(prefill) {
+      box.innerHTML = '';
+      if (sugg.length) box.appendChild(G.el('div.ai-sugg', G.el('div.small.faint', 'Gợi ý (chạm để dùng):'), sugg.map(function (s0) {
+        return G.el('button.opt.opt-vi', { onclick: function () { inp.value = s0.t; inp.focus(); } }, G.el('span', s0.t), s0.py && pyOn() ? G.el('small.py', s0.py) : null, s0.vi ? G.el('small', s0.vi) : null);
+      })));
+      var inp = G.el('input.ai-in', { type: 'text', maxlength: '300', autocomplete: 'off', placeholder: zh() ? '用中文说… (nói hoặc gõ tiếng Trung)' : 'Say something in English…',
+        onkeydown: function (e) { if (e.key === 'Enter') send(inp.value); } });
+      if (prefill) inp.value = prefill;
+      var mic = G.micOn && G.micOn() ? G.el('button.btn.seal.ai-mic', { 'aria-label': 'Nói', onclick: function () {
+        if (G.listening && G.listening()) { G.stopListen(); return; }
+        mic.className = 'btn seal ai-mic on'; mic.lastChild.textContent = ' Đang nghe…';
+        G.listen(L.lang, function (err, alts) {
+          mic.className = 'btn seal ai-mic'; mic.lastChild.textContent = ' Nói';
+          if (err) { if (err.code !== 'aborted') G.toast(err.msg); return; }
+          inp.value = alts[0]; send(alts[0]);
+        }, function (part) { inp.value = part; });
+      } }, G.ic3('mic', 'ic3-s'), G.el('span', ' Nói')) : null;
+      box.appendChild(G.el('div.ai-row', mic, inp, G.el('button.btn.ai-send', { onclick: function () { send(inp.value); } }, 'Gửi')));
+      box.appendChild(G.el('div.row', G.el('button.btn', { onclick: function () { if (turns) aiFinish(); else home(); } }, turns ? 'Kết thúc ›' : '‹ Quay lại')));
+      scrollEnd();
+    }
+    function send(text) {
+      text = String(text || '').trim();
+      if (!text || busy) return;
+      busy = true; turns++;
+      var me = meLine(text, null), wait = G.el('div.tline', G.el('div.tbubble.ai-wait', G.el('b', npc().name), G.el('div.small.faint', 'đang trả lời…')));
+      log.appendChild(me); log.appendChild(wait); box.innerHTML = ''; scrollEnd();
+      aiCall(hist, text, function (err, res) {
+        busy = false; if (wait.parentNode) wait.parentNode.removeChild(wait);
+        if (err) {
+          turns--; if (me.parentNode) me.parentNode.removeChild(me);
+          box.innerHTML = ''; box.appendChild(G.el('div.ai-err', err.msg));
+          if (err.stop) box.appendChild(G.el('div.row', G.el('button.btn', { onclick: function () { if (turns) aiFinish(); else home(); } }, '‹ Các tình huống')));
+          else { var keep = box.firstChild; ask(text); box.insertBefore(keep, box.firstChild); }
+          scrollEnd(); return;
+        }
+        hist.push({ who: 'me', text: text });
+        if (res.fix && res.fix.right && res.fix.right !== text) {
+          fixes.push({ wrong: text, right: res.fix.right, why: res.fix.why_vi || '' });
+          log.appendChild(G.el('div.ai-fix', G.el('b', 'Nói tự nhiên hơn:'), G.el('div.en', res.fix.right), res.fix.why_vi ? G.el('div.small', res.fix.why_vi) : null, speak(res.fix.right)));
+        }
+        log.appendChild(npcLine(res.reply, res.reply_vi, res.reply_py)); G.say(res.reply, L.lang);
+        hist.push({ who: 'npc', text: res.reply });
+        sugg = (res.suggest || []).slice(0, 2).map(function (t, i) { return { t: t, vi: (res.suggest_vi || [])[i] || '', py: (res.suggest_py || [])[i] || '' }; }).filter(function (s0) { return s0.t; });
+        if (res.done || turns >= AI_TURNS) { aiFinish(); return; }
+        ask('');
+      });
+    }
+    function aiFinish() {
+      var st = state(), td = G.today(), firstToday = !(td.aiNoi && td.aiNoi[id]), xp = firstToday ? 15 : 5;
+      td.aiNoi = td.aiNoi || {}; td.aiNoi[id] = (td.aiNoi[id] || 0) + 1;
+      st.ai = (st.ai || 0) + 1;
+      G.markTask('noi'); G.addXp(xp); G.updateHud(); G.sfx('done');
+      td.hoiThoai = td.hoiThoai || [];
+      td.hoiThoai.push({ noi: id, ten: L.title, tinhHuong: 'Nói tự do (AI)', luc: G.vnNow().slice(11, 16), diem: null, luot: turns });
+      if (G.srsAdd) fixes.forEach(function (f) { var c = { t: 'item', en: f.right, vi: f.why || ('Thay cho: ' + f.wrong) }; if (zh()) c.l = 'zh'; G.srsAdd(c); });   // câu đã sửa vào kho ôn
+      G.save();
+      G.track && G.track('ai_talk_xong', { lang: L.lang, noi: id, luot: turns, sua: fixes.length });
+      box.innerHTML = '';
+      box.appendChild(G.el('div.result.pass', G.el('b', 'Xong: nói tự do với ' + npc().name), G.el('div', turns + ' lượt nói · +' + xp + ' XP'),
+        fixes.length ? G.el('div.small', fixes.length + ' câu được sửa đã vào kho ôn.') : G.el('div.small', 'Không có câu nào cần sửa. Giỏi lắm!')));
+      box.appendChild(G.el('div.row', G.el('button.btn', { onclick: home }, '‹ Các tình huống'),
+        G.el('button.btn.seal', { onclick: function () { G.closeLesson(); } }, 'Xong ›')));
+      scrollEnd();
+    }
   }
 
   /* đồ kỷ niệm đã nhận, cho Ngôi nhà chung */

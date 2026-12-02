@@ -5,7 +5,7 @@
 var G = window.G || (window.G = {});
 
 (function () {
-  G.APP_VER = 'thegioi-v134';
+  G.APP_VER = 'thegioi-v135';
   var Q = [], off = false, timer = 0, errs = {}, nErr = 0;
   function on() {
     if (off || !G.CLOUD_URL || !G.CLOUD_KEY) return false;
@@ -20,6 +20,7 @@ var G = window.G || (window.G = {});
       return d;
     } catch (e) { return 'khong-luu'; }
   }
+  G.deviceId = device;   // mã máy ngẫu nhiên (cũng dùng để đếm lượt nói chuyện với AI khi chưa đăng nhập)
   function flush(keep) {
     clearTimeout(timer); timer = 0;
     if (!Q.length || !on()) { Q = []; return; }
