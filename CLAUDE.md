@@ -20,7 +20,7 @@ Từ 24/11/2026 anh Han dùng app để tự học trước, phần UI/UX tính 
 8. Hình Đơn Q (Trường Lạc trấn): đã nhận đủ Q1–Q3 và Q2 Phần 1–5 (25/11/2026, danh sách ở đầu Đơn Q trong `game/ASSET_ORDERS.md`). Còn chờ 8 chân dung nói chuyện `npc_*_talk.png` (tin thứ hai của Q2 Phần 4); hỏi anh có dùng bản Meta AI của Leo, bà Rosa, Officer Grace, Dr. Anna cho Brightford không (`art/inbox/`).
 9. Học thử phần tiếng Trung (Sảnh → Trường Lạc trấn): phòng Phát âm, một bài HSK, viết chữ bằng Apple Pencil, nói chuyện ở quán trà; báo em chỗ nào vướng.
 10. Hình Đơn R (cảnh xa, `game/ASSET_ORDERS.md`): R1 Trường Lạc trấn đã nhận đủ 5 hình và dựng thành vòng núi (26/11/2026). R2 Brightford (4 hình) tuỳ anh; chưa có thì Brightford chỉ có đồng cỏ, cây tan vào sương.
-11. Bật hội thoại AI với người dân (một lần, chưa bật thì nút tự ẩn trong ngày): SQL Editor chạy `supabase/migrations/20261202_ai_talk.sql`; rồi `supabase secrets set ANTHROPIC_API_KEY=...` và `supabase functions deploy talk --no-verify-jwt`. Mô hình đang dùng `claude-opus-5-5` (effort low, khoảng 1–2 xu Mỹ mỗi lượt); muốn rẻ hơn thì đổi `MODEL` trong supabase/functions/talk/index.ts sang `claude-haiku-5-5`.
+11. Bật hội thoại AI với người dân (một lần, chưa bật thì nút tự ẩn trong ngày): SQL Editor chạy `supabase/migrations/20261202_ai_talk.sql`; rồi `supabase secrets set ANTHROPIC_API_KEY=...` và `supabase functions deploy talk --no-verify-jwt`. Mô hình đang dùng `claude-haiku-5-5` (effort low, rẻ khoảng 40 lần so với Opus 5.5; anh Han chọn 02/12/2026); đổi mô hình ở `MODEL` trong supabase/functions/talk/index.ts.
 
 ## Thành phố Trung Hoa: Trường Lạc trấn 长乐镇 (anh Han chốt 24/11/2026)
 
