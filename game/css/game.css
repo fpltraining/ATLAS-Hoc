@@ -295,6 +295,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tline.me { justify-content: flex-end; }
 .tbubble.mine { background: var(--jade-soft); text-align: right; }
 .chatopts .opts { margin-top: 6px; }
+/* nói chuyện tự do với người dân bằng AI (life.js aiTalk) */
+.ai-btn { margin-top: 10px; border-color: var(--jade); }
+.ai-row { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
+.ai-in { flex: 1; min-width: 0; min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); font: inherit; font-size: 17px; color: var(--ink); }
+.ai-in:focus { outline: 2px solid var(--coral); outline-offset: 1px; }
+.ai-mic, .ai-send { min-height: 48px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.ai-mic.on { background: var(--coral-soft); border-color: var(--coral); }
+.ai-sugg { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ai-fix { margin: 2px 0 2px 64px; padding: 10px 12px; border-radius: 14px; background: var(--paper); border: 1.5px dashed var(--jade); }
+.ai-fix b { display: block; font-size: 13px; color: var(--jade); }
+.ai-err { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--coral-soft); color: var(--ink); font-weight: 600; }
+.ai-wait { opacity: .75; }
+@media (max-width: 520px) { .ai-fix { margin-left: 0; } .ai-mic span { display: none; } }
 .big.done { background: var(--jade-soft); border-color: var(--jade); }
 .souv-row { display: flex; gap: 12px; align-items: center; margin-top: 14px; background: var(--paper); border: 1px dashed var(--line); border-radius: 14px; padding: 10px; }
 .souv-img { width: 64px; height: 64px; flex: none; }

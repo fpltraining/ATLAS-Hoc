@@ -285,6 +285,30 @@ async function zhFlow() {
     return document.querySelector('#panel-body .result') ? 'done' : 'wait';
   }, null, 80, 700, /^done$/);
   zx.talkPy = await P.ev(() => window.__zhTalkPy || 0); await P.shot('zh-7-talk');
+  // nói chuyện tự do với người dân bằng AI (hàm supabase/functions/talk, ở đây máy chủ giả): sửa câu, gợi ý, kết thúc, câu sửa vào kho ôn
+  const aiReq = [];
+  await P.ctx.route('**/functions/v1/talk', (r) => {
+    const b = JSON.parse(r.request().postData() || '{}'); aiReq.push(b);
+    const last = aiReq.length >= 2;
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, left: 30 - aiReq.length, result: {
+      reply: last ? '好的，再见！' : '你想喝什么茶？', reply_vi: last ? 'Được, tạm biệt!' : 'Bạn muốn uống trà gì?', reply_py: last ? 'Hǎo de, zàijiàn!' : 'Nǐ xiǎng hē shénme chá?',
+      fix: last ? { right: '', why_vi: '' } : { right: '我想喝绿茶。', why_vi: 'Muốn làm gì thì thêm 想 trước động từ.' },
+      suggest: ['我想喝绿茶。', '有红茶吗？'], suggest_vi: ['Tôi muốn uống trà xanh.', 'Có trà đỏ không?'], suggest_py: ['Wǒ xiǎng hē lǜchá.', 'Yǒu hóngchá ma?'], done: last } }) });
+  });
+  const aiXp0 = await P.ev(() => G.S.xp);
+  await P.ev(() => { G.closeLesson(); G.openLife('zh-school'); }); await wait(900);
+  zx.aiBtn = await P.ev(() => { const b = document.querySelector('#panel-body .ai-btn'); if (b) b.click(); return !!b; }); await wait(900);
+  await P.ev(() => { document.querySelector('.ai-in').value = '我喝绿茶'; document.querySelector('.ai-send').click(); }); await wait(1500);
+  zx.ai1 = await P.ev(() => ({ fix: (document.querySelector('.ai-fix .en') || {}).textContent || '', sugg: document.querySelectorAll('.ai-sugg .opt').length, py: document.querySelectorAll('#panel-body .chatlog .py').length }));
+  await P.shot('zh-7b-ai-talk');
+  await P.ev(() => { document.querySelector('.ai-sugg .opt').click(); document.querySelector('.ai-send').click(); }); await wait(1500);
+  zx.ai2 = await P.ev((x0) => ({ done: !!document.querySelector('#panel-body .result'), xp: G.S.xp - x0, cau: !!(G.S.cau && G.S.cau['我想喝绿茶。']) }), aiXp0);
+  zx.aiReq = aiReq.map((b) => ({ lang: b.lang, said: b.said, hist: (b.history || []).length, dev: !!b.device, lv: b.level }));
+  await P.ev(() => G.closeLesson());
+  const aiOk = zx.aiBtn && zx.ai1.fix === '我想喝绿茶。' && zx.ai1.sugg === 2 && zx.ai1.py > 0 && zx.ai2.done && zx.ai2.xp > 0 && zx.ai2.cau
+    && zx.aiReq.length === 2 && zx.aiReq[0].lang === 'zh' && zx.aiReq[0].said === '我喝绿茶' && zx.aiReq[0].hist === 1 && zx.aiReq[1].hist === 3 && zx.aiReq[0].dev;
+  report.push(`Trường Lạc trấn · nói tự do với AI (máy chủ giả): nút ${zx.aiBtn ? 'có' : 'THIẾU'}; câu sửa "${zx.ai1.fix}", ${zx.ai1.sugg} gợi ý; ${zx.aiReq.length} lượt gửi (${zx.aiReq.map((r) => r.lv + ', ' + r.hist + ' câu trước').join(' · ')}); ${zx.ai2.done ? 'kết thúc +' + zx.ai2.xp + ' XP' : 'CHƯA KẾT THÚC'}${zx.ai2.cau ? ', câu sửa vào kho ôn' : ', CÂU SỬA CHƯA VÀO KHO ÔN'}`);
+  if (!aiOk) problems.push('Trường Lạc trấn: nói chuyện tự do với AI chưa chạy đúng');
   await P.ev(() => { G.closeLesson(); G.openZhPlacement(function () {}); }); await wait(2500);
   zx.pl = await loop(P, () => __qa.zhTest(), null, 200, 600, /^(result|closed)$/); await P.shot('zh-8-placement');
   zx.dv = await P.ev(() => ({ lv: G.S.dauVao && G.S.dauVao.lv, start: G.S.zhStart, next: G.zhNextLesson() && G.zhNextLesson().id }));

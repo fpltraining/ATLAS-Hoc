@@ -12,3 +12,6 @@ G.CLOUD_GOOGLE = 'auto';
    lên CDN (Cloudflare R2, Bunny…) rồi ghi địa chỉ vào đây, kết thúc bằng dấu /, ví dụ 'https://cdn.connectlife.vn/audio/'.
    Lưu ý: giọng đọc trên CDN chỉ được giữ bằng bộ nhớ đệm thường của trình duyệt; muốn học offline trọn vẹn thì để trống (cùng chỗ với app). */
 G.AUDIO_BASE = G.AUDIO_BASE || '';
+/* Nói chuyện tự do với người dân bằng AI (hàm supabase/functions/talk, khoá Claude nằm trên máy chủ).
+   Để trống là dùng hàm "talk" của project trên; false = tắt hẳn nút. Hàm chưa cài thì app tự báo và ẩn nút trong ngày. */
+G.AI_TALK_URL = G.AI_TALK_URL !== undefined ? G.AI_TALK_URL : (G.CLOUD_URL ? G.CLOUD_URL + '/functions/v1/talk' : false);
