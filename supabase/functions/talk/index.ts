@@ -21,7 +21,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-haiku-5-5"; // rẻ, nhanh cho hội thoại ngắn (anh Han chọn 02/12/2026); Haiku không có fallbacks phía máy chủ
 const LIMIT = { user: 80, device: 30, ip: 150 }; // lượt nói mỗi ngày (giờ Việt Nam)
 const MAX_TEXT = 300;
 const MAX_HISTORY = 24;
@@ -148,11 +148,9 @@ Deno.serve(async (req) => {
   const client = new Anthropic(); // đọc ANTHROPIC_API_KEY từ biến môi trường
 
   try {
-    const response = await client.beta.messages.create({
+    const response = await client.messages.create({
       model: MODEL,
       max_tokens: 8000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       system: system(lang, town, place, npcName, role, level),
       output_config: {
         effort: "low",
