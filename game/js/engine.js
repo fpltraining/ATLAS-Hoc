@@ -791,7 +791,8 @@ var G = window.G || (window.G = {});
     for (var k in G.LIFE) {
       if (!G.LIFE.hasOwnProperty(k) || G.LIFE[k].lang !== 'en' || !G.roomPassed(G.LIFE[k].unlock)) continue;
       var st = G.S.doiSong[k], n = 0; if (st) for (var t in st.xong) if (st.xong.hasOwnProperty(t)) n++;
-      if (n < G.LIFE[k].talks.length) return k;
+      var m = 0; for (var q = 0; q < G.LIFE[k].talks.length; q++) if (!G.lifeTalkOpen || G.lifeTalkOpen(k, q)) m++;   // tình huống Tầng 4 chưa mở thì không tính
+      if (n < m) return k;
     }
     return null;
   }

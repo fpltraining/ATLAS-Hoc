@@ -4,6 +4,14 @@
    Xong một tình huống lần đầu +20 XP (làm lại +5). Xong cả 3 tình huống thì nhận đồ kỷ niệm. */
 var G = window.G || (window.G = {});
 
+/* tình huống có `need` (hội thoại Tầng 4, data/life_b1.js): mở khi qua buổi đó, đầu vào từ B2 mở hết; không có `need` thì luôn mở */
+G.lifeTalkOpen = function (placeId, ti) {
+  var L = G.LIFE[placeId], t = L && L.talks[ti]; if (!t) return false;
+  return !t.need || G.roomPassed(t.need) || !!(G.S.dauVao && G.S.dauVao.lv >= 5);
+};
+/* tình huống gốc của nơi (không có `need`): tính đồ kỷ niệm */
+G.lifeBase = function (L) { var a = []; for (var i = 0; i < L.talks.length; i++) if (!L.talks[i].need) a.push(i); return a; };
+
 (function () {
   var panel, body, L = null, id = '', lastHidden = null;
 
@@ -78,9 +86,15 @@ var G = window.G || (window.G = {});
     body.innerHTML = '';
     body.appendChild(npcLine(fill(L.talks[0].turns[0].npc), 'Chọn một tình huống để bắt đầu nói chuyện.', L.talks[0].turns[0].py));
     body.appendChild(G.el('div.menu3', L.talks.map(function (t, i) {
-      var done = !!st.xong[i]; if (done) n++;
-      return G.el('button.big' + (done ? '.done' : ''), { onclick: function () { talk(i); } },
-        G.el('b', (done ? '✓ ' : (i + 1) + ' · ') + t.title), G.el('span', t.turns.length + ' lượt nói' + (done ? ' · đã xong, làm lại +5 XP' : ' · +20 XP')));
+      var done = !!st.xong[i], open = G.lifeTalkOpen(id, i), R = t.need && G.ROOMS[t.need];
+      if (done && !t.need) n++;
+      var lock = R ? R.title.split(' ·')[0] + ' ở phòng ' + G.ROOMS[R.parent].label : '';
+      return G.el('button.big' + (done ? '.done' : '') + (open ? '' : '.off'), { onclick: function () {
+        if (!open) { G.sfx('wrong'); G.toast('Qua ' + lock + ' (Tầng 4) để mở tình huống này.'); return; }
+        talk(i);
+      } },
+        G.el('b', done ? '✓ ' : open ? (i + 1) + ' · ' : G.ic3('lock', 'ic3-s'), (open || done ? '' : ' ') + t.title + (t.need ? ' · B1' : '')),
+        G.el('span', !open ? 'Qua ' + lock + ' để mở' : t.turns.length + ' lượt nói' + (done ? ' · đã xong, làm lại +5 XP' : ' · +20 XP')));
     })));
     // nói tự do ở nơi này + chế độ chỉ nghe
     var fr = G.freeFor ? G.freeFor(id) : [];
@@ -95,7 +109,7 @@ var G = window.G || (window.G = {});
       G.switchRow('headphone', 'Chỉ nghe, ẩn chữ', 'Nghe người kia nói rồi chọn câu đáp, nói xong mới hiện chữ', !!cd.chiNgheNoi, function (on) { cd.chiNgheNoi = on; G.save(); }),
       G.switchRow('book', 'Hiện nghĩa tiếng Việt dưới câu đáp', 'Tắt để tự hiểu câu ' + (zh() ? 'tiếng Trung' : 'tiếng Anh'), showOptVi(), function (on) { cd.nghiaDapAn = on; G.save(); })));
     if (L.souvenir) body.appendChild(G.el('div.souv-row', G.imgEl(L.souvenir.img, 'souv-img'),
-      G.el('div', G.el('b', 'Đồ kỷ niệm: ' + L.souvenir.name), G.el('div.small.faint', st.kyNiem ? 'Đã nhận, bày ở Ngôi nhà chung.' : 'Xong cả 3 tình huống để nhận (' + n + '/3).'))));
+      G.el('div', G.el('b', 'Đồ kỷ niệm: ' + L.souvenir.name), G.el('div.small.faint', st.kyNiem ? 'Đã nhận, bày ở Ngôi nhà chung.' : 'Xong cả ' + G.lifeBase(L).length + ' tình huống để nhận (' + n + '/' + G.lifeBase(L).length + ').'))));
   }
 
   function talk(ti) {
@@ -142,7 +156,7 @@ var G = window.G || (window.G = {});
     st.xong[ti] = G.vnNow();
     G.markTask('noi');
     G.addXp(first ? 20 : 5); G.updateHud(); G.sfx('done');
-    var all = true; for (var i = 0; i < L.talks.length; i++) if (!st.xong[i]) all = false;
+    var all = true, base = G.lifeBase(L); for (var i = 0; i < base.length; i++) if (!st.xong[base[i]]) all = false;   // đồ kỷ niệm: chỉ các tình huống gốc
     var gift = all && !st.kyNiem && !!L.souvenir;
     var td = G.today();
     td.sang = td.sang || {}; td.sang[id] = G.vnNow().slice(11, 16);   // đã gặp hôm nay (tắt bong bóng 💬)

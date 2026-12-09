@@ -302,7 +302,7 @@ var G = window.G || (window.G = {});
     for (id in G.S.doiSong) if (G.S.doiSong.hasOwnProperty(id) && G.LIFE[id] && G.LIFE[id].lang === 'en') any = true;
     for (id in G.LIFE) if (G.LIFE.hasOwnProperty(id) && G.LIFE[id].lang === 'en' && (!any || G.S.doiSong[id])) {
       var L = G.LIFE[id];
-      for (var i = 0; i < L.talks.length; i++) for (var j = 0; j < L.talks[i].turns.length; j++) out.push({ L: L, u: L.talks[i].turns[j] });
+      for (var i = 0; i < L.talks.length; i++) if (!G.lifeTalkOpen || G.lifeTalkOpen(id, i)) for (var j = 0; j < L.talks[i].turns.length; j++) out.push({ L: L, u: L.talks[i].turns[j] });   // tình huống Tầng 4 chưa mở thì không hỏi
     }
     return out;
   }
