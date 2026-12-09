@@ -677,6 +677,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gram-ex { display: grid; gap: 6px; margin-top: 10px; text-align: left; }
 .gram-ex > div { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .ses-list { display: grid; gap: 8px; margin-top: 12px; }
+.ses-h { margin: 18px 2px 0; font-weight: 700; color: var(--soft); }
 .big.off { opacity: .6; }
 .big.cur { border-color: var(--jade); background: var(--jade-soft); }
 .wipa { color: var(--faint); font-size: 15px; }

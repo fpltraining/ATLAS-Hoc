@@ -12,7 +12,7 @@ import fs from 'fs';
 import vm from 'vm';
 
 const ctx = { window: {} }; ctx.window.G = {}; ctx.G = ctx.window.G; vm.createContext(ctx);
-for (const f of ['en_found', 'en_a1', 'en_a1_more', 'en_a2', 'en_b1', 'cert_en', 'final_en', 'life', 'life_morning', 'life_school', 'life_after', 'pron_en', 'practice_en'])
+for (const f of ['en_found', 'en_a1', 'en_a1_more', 'en_a2', 'en_a2_more', 'en_b1', 'en_b1_more', 'cert_en', 'final_en', 'life', 'life_morning', 'life_school', 'life_after', 'pron_en', 'practice_en'])
   vm.runInContext(fs.readFileSync(`game/data/${f}.js`, 'utf8'), ctx);
 const G = ctx.G;
 const floorOf = (id) => /^en-n/.test(id) ? 1 : /^en-a1/.test(id) ? 2 : /^en-a2/.test(id) ? 3 : /^en-b1/.test(id) ? 4 : 0;

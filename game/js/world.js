@@ -120,6 +120,13 @@ G.sessionOpen = function (groupId, k) {
   if (k === 0 || (G.S.dauVao && G.S.dauVao.lv >= skip)) return true;
   return G.roomPassed(g.group[k - 1]);
 };
+/* buổi luyện thêm của phòng nhóm (g.extra, data/en_a2_more.js, en_b1_more.js): không chặn cửa nào, mở khi đã qua cả phòng
+   hoặc đầu vào đủ cao để học vượt (luật như G.sessionOpen) */
+G.extraOpen = function (groupId) {
+  var g = G.ROOMS[groupId]; if (!g) return false;
+  var skip = groupId.indexOf('en-b1') === 0 ? 5 : groupId.indexOf('en-a2') === 0 ? 4 : groupId.indexOf('en-a1') === 0 ? 3 : 1;
+  return G.roomPassed(groupId) || !!(G.S.dauVao && G.S.dauVao.lv >= skip);
+};
 
 G.SCENES = {
   home_en: {
