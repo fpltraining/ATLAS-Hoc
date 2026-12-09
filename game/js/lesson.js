@@ -95,6 +95,21 @@ var G = window.G || (window.G = {});
         G.openLesson(sid);
       } }, G.el('b', done ? G.ic3('check', 'ic3-s') : open ? null : G.ic3('lock', 'ic3-s'), r.title), G.el('span', sub));
     })));
+    if (g.extra && g.extra.length) {   // buổi luyện thêm: không bắt buộc, mở khi qua hết các buổi chính
+      var xo = G.extraOpen(g.id);
+      body.appendChild(G.el('div.ses-h', 'Buổi luyện thêm (không bắt buộc)'));
+      body.appendChild(G.el('div.ses-list', g.extra.map(function (sid) {
+        var r = G.ROOMS[sid], p = G.S.phong[sid], done = G.roomPassed(sid), d = G.S.dangHoc && G.S.dangHoc[sid];
+        var sub = done ? stars(p.sao) + ' · ' + p.diem + '/' + (r.testN || 10) + ' · học lại'
+          : !xo ? 'Qua hết ' + g.group.length + ' buổi để mở'
+          : d && (d.the || d.hocXong || d.luyenXong) ? 'Đang học dở · học tiếp'
+          : 'Ngữ pháp: ' + r.gram.t + ' · ' + r.items.length + ' câu';
+        return G.el('button.big' + (xo ? '' : '.off'), { onclick: function () {
+          if (!xo) { G.sfx('wrong'); G.toast('Qua hết ' + g.group.length + ' buổi của phòng để mở buổi luyện thêm.'); return; }
+          G.openLesson(sid);
+        } }, G.el('b', done ? G.ic3('check', 'ic3-s') : xo ? null : G.ic3('lock', 'ic3-s'), r.title), G.el('span', sub));
+      })));
+    }
   }
 
   /* màn đầu: lời giáo viên + 3 bước */
@@ -385,7 +400,7 @@ var G = window.G || (window.G = {});
       rsc,
       G.playerPic(112, 'rface', pass ? 'happy' : 'think'),
       G.el('div.rstars', pass ? stars(sao) : '☆☆☆'),
-      G.el('div', pass ? (R.final ? (speakList() && !certOf() ? 'Đạt phần 1 · Hiểu! Tiếp theo là phần 2 · Nói.' : 'Đạt! Chứng chỉ ConnectLife · ' + R.final.level + '.') : R.parent ? (firstPass ? 'Qua buổi ' + R.n + '! Buổi tiếp theo đã mở.' : 'Qua buổi ' + R.n + '! Kết quả tốt nhất đã được lưu.') : lang === 'zh' ? (firstPass ? 'Qua bài! Bài tiếp theo đã mở.' : 'Qua bài! Kết quả tốt nhất đã được lưu.') : firstPass ? 'Qua phòng! Cửa phòng tiếp theo đã mở.' : 'Qua phòng! Kết quả tốt nhất đã được lưu.') : 'Chưa đạt ' + PN() + '/' + N + '. Xem lại thẻ và luyện thêm rồi thử lại nhé.')
+      G.el('div', pass ? (R.final ? (speakList() && !certOf() ? 'Đạt phần 1 · Hiểu! Tiếp theo là phần 2 · Nói.' : 'Đạt! Chứng chỉ ConnectLife · ' + R.final.level + '.') : R.extra ? 'Qua buổi luyện thêm ' + R.n + '! Kết quả đã được lưu.' : R.parent ? (firstPass ? 'Qua buổi ' + R.n + '! Buổi tiếp theo đã mở.' : 'Qua buổi ' + R.n + '! Kết quả tốt nhất đã được lưu.') : lang === 'zh' ? (firstPass ? 'Qua bài! Bài tiếp theo đã mở.' : 'Qua bài! Kết quả tốt nhất đã được lưu.') : firstPass ? 'Qua phòng! Cửa phòng tiếp theo đã mở.' : 'Qua phòng! Kết quả tốt nhất đã được lưu.') : 'Chưa đạt ' + PN() + '/' + N + '. Xem lại thẻ và luyện thêm rồi thử lại nhé.')
     ));
     if (wrong.length) {
       body.appendChild(G.el('div.wrongs', G.el('b', 'Câu cần ôn lại:'), wrong.map(function (it) { return G.el('div', G.el('span', T(it)), it.py ? G.el('span.py.inl', ' ' + it.py) : null, ' · ', G.el('span.faint', it.vi), speakBtn(T(it))); })));
@@ -445,6 +460,7 @@ var G = window.G || (window.G = {});
       if (firstPass && nz) { G.sfx('door'); G.toast('Đã mở ' + nz.label); }
       return;
     }
+    if (R.extra) { G.kaiSay(firstPass ? 'Tuyệt! Thêm một buổi luyện thêm ' + stars(sao) + '. Nói càng nhiều càng tự nhiên!' : 'Giỏi lắm! Kết quả tốt nhất đã được lưu.'); return; }   // buổi luyện thêm: không mở cửa nào
     if (R.parent) {   // buổi trong phòng nhóm: mở buổi sau; qua hết buổi thì báo cửa phòng sau
       var gp = G.ROOMS[R.parent];
       if (!G.roomPassed(gp.id)) {

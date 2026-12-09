@@ -9,8 +9,8 @@ var G = window.G || (window.G = {});
   var FLOORS = [
     { name: 'Tầng 1', sub: 'Nền tảng', ids: range('en-n-', 30, true), cols: 6 },
     { name: 'Tầng 2', sub: 'A1', ids: range('en-a1-', 16, true).concat(['en-a1-test']), cols: 6 },
-    { name: 'Tầng 3', sub: 'A2 – B1', ids: range('en-a2-', 24, true), cols: 6 },
-    { name: 'Tầng 4', sub: 'B1 – B2', ids: range('en-b1-', 24, true), cols: 6 },
+    { name: 'Tầng 3', sub: 'A2 – B1', ids: range('en-a2-', 32, true), cols: 6 },
+    { name: 'Tầng 4', sub: 'B1 – B2', ids: range('en-b1-', 32, true), cols: 6 },
     { name: 'Chủ đề', sub: '15 nhóm từ', topics: true, cols: 5 }   // từ theo chủ đề (topics.js)
   ];
   var LV = {
@@ -39,6 +39,7 @@ var G = window.G || (window.G = {});
   }
   function openable(id) {
     var R = G.ROOMS[id]; if (!R) return false;
+    if (R.extra) return G.extraOpen(R.parent);
     if (R.parent && G.ROOMS[R.parent] && G.ROOMS[R.parent].group) return G.sessionOpen(R.parent, G.ROOMS[R.parent].group.indexOf(id));
     return G.roomPassed(id) || (G.enFloorNow && G.enFloorNow() >= 2);
   }
