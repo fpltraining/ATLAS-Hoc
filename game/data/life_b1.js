@@ -122,6 +122,59 @@ var G = window.G || (window.G = {});
       ['Exactly. Here\'s something to help you sleep tonight.', 'Đúng vậy. Đây là thuốc giúp bạn ngủ ngon tối nay.', 'Thanks for the advice, Ms. Lee.', 'Cảm ơn lời khuyên của chị Lee.']
     ])]
   };
+  /* Nói tự do Tầng 4: tự trả lời bằng câu của mình, `mo` = buổi B1 cần qua (G.freeFor lọc). practice_en.js gộp G.FREE_MORE sau file này. */
+  function F(id, place, npc, mo, sit, q, vi, need, sample) { return { id: id, place: place, npc: npc, mo: mo, sit: sit, q: q, vi: vi, need: need, sample: sample }; }
+  G.FREE_MORE = (G.FREE_MORE || []).concat([
+    F('b1-trip-story', 'en-tourist', 'carlos', 'en-b1-03', 'Kể một chuyến đi có sự cố: chuyện gì xảy ra trước, rồi sao, kết thúc thế nào.', 'Tell me about a trip where something went wrong.', 'Kể tôi nghe về một chuyến đi có chuyện trục trặc.',
+      [['when', 'last', 'ago', 'once'], ['then', 'after that', 'suddenly', 'so'], ['in the end', 'finally', 'eventually', 'luckily']],
+      ['Last summer I went to Hue. Suddenly it started to rain, so we stayed in a café. In the end, it was a lovely day.', 'Once my flight was cancelled, so I had to sleep at the airport. Luckily, I got a seat the next morning.']),
+    F('b1-cafe-past', 'en-cafe', 'leo', 'en-b1-02', 'Leo hỏi hồi nhỏ bạn hay làm gì cuối tuần. Kể 2 việc, dùng used to.', 'What did you use to do on weekends when you were a kid?', 'Hồi nhỏ cuối tuần bạn hay làm gì?',
+      [['used to', 'would'], ['kid', 'child', 'young', 'little'], ['play', 'go', 'visit', 'watch', 'help']],
+      ['When I was a kid, I used to play football with my cousins and visit my grandparents.', 'I used to go fishing with my dad when I was young.']),
+    F('b1-classmate-report', 'en-classmate', 'jake', 'en-b1-04', 'Jake nghỉ học. Kể lại lời cô giáo: thứ Hai nộp bài, mang theo từ điển.', 'What did the teacher say today?', 'Hôm nay cô giáo nói gì vậy?',
+      [['said', 'told', 'asked'], ['monday'], ['homework', 'assignment', 'essay', 'hand in'], ['dictionary']],
+      ['She said we had to hand in the homework on Monday and told us to bring a dictionary.', 'The teacher told us the essay was due Monday, and she asked us to bring a dictionary.']),
+    F('b1-hospital-feel', 'en-hospital', 'anna', 'en-b1-05', 'Bác sĩ hỏi mấy hôm nay bạn thấy thế nào. Tả cảm giác (mệt, lo lắng) và lý do.', 'How have you been feeling these past few days?', 'Mấy hôm nay bạn thấy trong người thế nào?',
+      [['tired', 'exhausted', 'worn out', 'stressed', 'anxious', 'worried'], ['because', 'since', 'so'], ['sleep', 'sleeping', 'work', 'working', 'pain', 'eat', 'eating']],
+      ['I\'ve been really exhausted because I can\'t sleep well at night.', 'Honestly, I\'ve been quite stressed and worried, so I haven\'t been eating much.']),
+    F('b1-bank-complain', 'en-bank', 'grant', 'en-b1-07', 'Tháng này ngân hàng thu phí bạn không biết. Khiếu nại lịch sự và đề nghị hoàn lại.', 'Good morning. What can I do for you today?', 'Chào buổi sáng. Hôm nay tôi giúp gì được bạn?',
+      [['afraid', 'sorry', 'excuse me', 'problem'], ['fee', 'charge', 'charged'], ['refund', 'money back', 'remove', 'return']],
+      ['I\'m afraid there\'s a problem. I was charged a fee I didn\'t know about. Could I get a refund?', 'Sorry, but there\'s a charge on my account that I don\'t understand. Can you remove it?']),
+    F('b1-post-report', 'en-post', 'ivy', 'en-b1-08', 'Báo bưu điện: gói hàng của bạn được gửi tuần trước nhưng chưa được giao.', 'Hi! How can I help?', 'Chào! Tôi giúp gì được?',
+      [['package', 'parcel'], ['was sent', 'sent', 'posted', 'shipped'], ['last week'], ['hasn\'t been', 'not delivered', 'still', 'never arrived', 'hasn\'t arrived']],
+      ['My package was sent last week, but it hasn\'t been delivered yet.', 'A parcel was posted to me last week, and it still hasn\'t arrived.']),
+    F('b1-gym-refund', 'en-gym', 'max', 'en-b1-09', 'Bạn bị chấn thương, không tập được 2 tháng. Xin tạm dừng thẻ hoặc hoàn tiền.', 'Hey, I haven\'t seen you in a while. Everything okay?', 'Này, lâu rồi không thấy bạn. Ổn chứ?',
+      [['injured', 'injury', 'hurt', 'broke'], ['two months', '2 months', 'couple of months'], ['pause', 'freeze', 'hold', 'refund', 'money back']],
+      ['I hurt my knee, so I can\'t train for two months. Could I pause my membership?', 'I\'m injured and can\'t come for about two months. Is it possible to get a refund?']),
+    F('b1-neighbor-calm', 'en-neighbor', 'ben', 'en-b1-11', 'Xe của hàng xóm chắn cổng nhà bạn lần thứ ba. Nói bình tĩnh nhưng rõ ràng.', 'Oh, morning! You look upset. What\'s wrong?', 'Ồ, chào buổi sáng! Trông cháu bực mình. Có chuyện gì thế?',
+      [['car'], ['block', 'blocking', 'blocked', 'in front of'], ['gate', 'driveway', 'door'], ['again', 'third time', 'please', 'could you']],
+      ['Your car is blocking my gate again. Could you please park somewhere else?', 'Sorry, but this is the third time your car has blocked my driveway. Please move it.']),
+    F('b1-cafe-salary', 'en-cafe', 'leo', 'en-b1-15', 'Bạn làm ở quán được 6 tháng. Đề nghị Leo tăng lương, nêu lý do.', 'You wanted to talk to me about something?', 'Bạn muốn nói chuyện gì với tôi à?',
+      [['raise', 'pay rise', 'more money', 'salary', 'increase'], ['six months', '6 months', 'half a year'], ['because', 'since', 'i have', 'i\'ve']],
+      ['I\'ve worked here for six months, and I\'ve trained two new staff. Could I get a raise?', 'I was hoping for a salary increase, since I\'ve been here six months and I often work extra hours.']),
+    F('b1-market-deal', 'en-market', 'rosa', 'en-b1-17', 'Bà Rosa không giảm giá. Đề nghị: mua 2 thùng nếu bà giao tận nhà miễn phí.', 'Sorry, dear, I really can\'t lower the price.', 'Xin lỗi cháu, bà thật sự không giảm giá được.',
+      [['if', 'as long as', 'provided'], ['two boxes', '2 boxes', 'two', 'more'], ['deliver', 'delivery', 'bring'], ['free']],
+      ['What if I buy two boxes? Could you deliver them for free?', 'I\'ll take two boxes, as long as the delivery is free.']),
+    F('b1-club-propose', 'en-club', 'zoe', 'en-b1-14', 'Đề xuất CLB tổ chức một buổi giao lưu tiếng Anh mỗi tháng, nêu một lợi ích.', 'Anyone have an idea for the club?', 'Có ai có ý tưởng gì cho câu lạc bộ không?',
+      [['how about', 'why don\'t we', 'we could', 'what if', 'i suggest', 'let\'s'], ['english', 'language'], ['month', 'monthly'], ['help', 'improve', 'practice', 'meet']],
+      ['How about an English meetup every month? It would help us practice speaking.', 'I suggest we hold a monthly English evening so members can meet new people and improve.']),
+    F('b1-work-deal', 'work', 'grant', 'en-b1-18', 'Chốt lại thoả thuận với khách: giá, hạn giao, bước tiếp theo.', 'So, are we all agreed?', 'Vậy là mọi người thống nhất rồi chứ?',
+      [['price', 'cost', 'dollars'], ['deliver', 'delivery', 'deadline', 'by'], ['next step', 'send', 'contract', 'sign', 'confirm']],
+      ['Just to confirm: the price is five thousand dollars, delivery by March. I\'ll send the contract today.', 'Let me summarize. We agreed on the price and the deadline. The next step is to sign the contract.']),
+    F('b1-library-opinion', 'en-library', 'owen', 'en-b1-19', 'Thầy Owen hỏi: nên đọc sách giấy hay sách điện tử? Nêu quan điểm và một lý do.', 'Paper books or e-books — which do you prefer?', 'Sách giấy hay sách điện tử, bạn thích loại nào hơn?',
+      [['i think', 'personally', 'in my opinion', 'i prefer', 'i\'d say'], ['paper', 'e-book', 'ebook', 'e-books', 'books'], ['because', 'since', 'as']],
+      ['Personally, I prefer paper books because they\'re easier on my eyes.', 'I think e-books are better, since I can carry hundreds of them on my phone.']),
+    F('b1-pharmacy-reason', 'en-pharmacy', 'lee', 'en-b1-20', 'Chị Lee hỏi vì sao bạn muốn ngủ đủ giấc hơn. Nêu lý do và một ví dụ.', 'Why do you want something to help you sleep?', 'Sao bạn lại muốn thuốc giúp ngủ?',
+      [['because', 'the reason', 'since'], ['for example', 'for instance', 'like', 'such as'], ['sleep', 'tired', 'awake']],
+      ['Because I can\'t sleep well. For example, last night I was awake until three.', 'The reason is I\'m always tired. For instance, I fell asleep at my desk yesterday.']),
+    F('b1-hospital-compare', 'en-hospital', 'anna', 'en-b1-21', 'Bác sĩ hỏi bạn chọn tập vật lý trị liệu hay uống thuốc. So sánh và chọn.', 'Physical therapy or medicine — what would you prefer?', 'Tập vật lý trị liệu hay uống thuốc, bạn thích cách nào?',
+      [['therapy', 'exercise', 'medicine', 'pills'], ['but', 'however', 'on the other hand', 'whereas'], ['prefer', 'choose', 'i\'d rather', 'i\'ll go with', 'better']],
+      ['Medicine is faster, but therapy is safer in the long run, so I\'d prefer therapy.', 'Therapy takes more time; on the other hand, it has no side effects. I\'ll choose therapy.']),
+    F('b1-work-disagree', 'work', 'nora', 'en-b1-22', 'Quản lý muốn họp mỗi sáng. Phản biện lịch sự và đề xuất họp 2 lần một tuần.', 'I think we should have a meeting every morning. Thoughts?', 'Tôi nghĩ ta nên họp mỗi sáng. Mọi người thấy sao?',
+      [['i see', 'i understand', 'good point', 'i agree', 'that\'s true'], ['but', 'however', 'although'], ['twice', 'two times', '2 times'], ['week']],
+      ['I see your point, but every day might be too much. How about twice a week?', 'That\'s true, we need to talk more. However, meeting twice a week would save time.'])
+  ]);
+
   for (var k in ADD) {
     var L = G.LIFE && G.LIFE[k]; if (!L) continue;
     ADD[k].forEach(function (t) {

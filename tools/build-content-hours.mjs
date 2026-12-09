@@ -36,7 +36,8 @@ for (const k in G.LIFE) {
   }
 }
 [1, 2, 3].forEach((f) => { C[f].noi += free * 6 / 3; C[f].hoiThoai += free / 3; });
-(G.FREE_TALK || []).forEach((_, i) => { C[(i % 3) + 2].noi += 3; });
+(G.FREE_TALK || []).filter((f) => !f.mo).forEach((_, i) => { C[(i % 3) + 2].noi += 3; });
+(G.FREE_TALK || []).filter((f) => f.mo).forEach((f) => { C[floorOf(f.mo)].noi += 3; });   // đề Tầng 4 (data/life_b1.js) tính vào tầng của buổi đó
 if (G.PRON_EN && G.PRON_EN.pairs) for (const k in G.PRON_EN.pairs) C[1].bai += G.PRON_EN.pairs[k].length;
 const LVF = { A1: 2, A2: 3, B1: 4, B2: 4 };
 for (const s of JSON.parse(fs.readFileSync('data/stories/index.json', 'utf8'))) {

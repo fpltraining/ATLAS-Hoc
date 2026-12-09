@@ -294,7 +294,9 @@ var G = window.G || (window.G = {});
       freeCard(body, list[k], function (sc) { sum += sc; k++; one(); });
     })();
   };
-  G.freeFor = function (placeId) { return (/^zh-/.test(placeId) ? G.FREE_ZH || [] : G.FREE_TALK).filter(function (f) { return f.place === placeId; }); };
+  /* đề có `mo` (Nói tự do Tầng 4, data/life_b1.js): mở khi qua buổi đó, đầu vào từ B2 mở hết */
+  G.freeOpen = function (f) { return !f.mo || G.roomPassed(f.mo) || !!(G.S.dauVao && G.S.dauVao.lv >= 5); };
+  G.freeFor = function (placeId) { return (/^zh-/.test(placeId) ? G.FREE_ZH || [] : G.FREE_TALK).filter(function (f) { return f.place === placeId && G.freeOpen(f); }); };
 
   /* ---------- 3. kiểm tra tuần ---------- */
   function lifeTurns() {
@@ -316,7 +318,7 @@ var G = window.G || (window.G = {});
     var pool = G.shuffle(lifeTurns()), allOk = [], allVi = [];
     for (var i = 0; i < pool.length; i++) { allOk.push(pool[i].u.ok.replace(/\{name\}/g, nm)); allVi.push(pool[i].u.vi.replace(/\{name\}/g, nm)); }
     var listen = pool.slice(0, 6), reads = G.shuffle(G.READ_TASKS).slice(0, 4);
-    var work = G.shuffle(G.FREE_TALK.filter(function (f) { return f.place === 'work'; })), life = G.shuffle(G.FREE_TALK.filter(function (f) { return f.place !== 'work'; }));
+    var work = G.shuffle(G.FREE_TALK.filter(function (f) { return f.place === 'work' && !f.mo; })), life = G.shuffle(G.FREE_TALK.filter(function (f) { return f.place !== 'work' && !f.mo; }));   // kiểm tra tuần: đề Tầng 4 không vào
     var speak = [life[0], work[0], life[1]];
     var sc = { nghe: 0, doc: 0, noi: 0 };
     function others(arr, right, n) { var o = G.shuffle(arr.filter(function (x) { return x !== right; })); var u = []; for (var i = 0; i < o.length && u.length < n; i++) if (u.indexOf(o[i]) < 0) u.push(o[i]); return u; }

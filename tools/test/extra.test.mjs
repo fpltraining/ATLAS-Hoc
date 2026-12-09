@@ -2,8 +2,8 @@
 import { loadGame, eq, ok, done } from './harness.mjs';
 const G = loadGame(['js/util.js', 'js/save.js', 'data/en_a2.js', 'data/en_a2_more.js', 'data/en_b1.js', 'data/en_b1_more.js', 'js/world.js']);
 const R = G.ROOMS, ids = [];
-for (let i = 25; i <= 32; i++) { ids.push('en-a2-' + i); ids.push('en-b1-' + i); }
-ok('16 buổi luyện thêm đều có', ids.every((id) => R[id] && R[id].extra && R[id].lang === 'en'));
+for (let i = 25; i <= 40; i++) { ids.push('en-a2-' + i); ids.push('en-b1-' + i); }
+ok('32 buổi luyện thêm đều có', ids.every((id) => R[id] && R[id].extra && R[id].lang === 'en'));
 ok('phòng cha là phòng nhóm và có buổi trong extra', ids.every((id) => R[R[id].parent] && R[R[id].parent].group && R[R[id].parent].extra.indexOf(id) >= 0));
 ok('buổi luyện thêm không nằm trong group (không chặn cửa)', ids.every((id) => R[R[id].parent].group.indexOf(id) < 0));
 ok('mỗi buổi 15 câu đủ nghĩa và ví dụ', ids.every((id) => R[id].items.length === 15 && R[id].items.every((it) => it.en && it.vi && it.ex && it.exVi)));
@@ -11,7 +11,7 @@ ok('mỗi buổi có ngữ pháp với 4 câu mẫu', ids.every((id) => R[id].gr
 ok('giáo viên trùng phòng cha', ids.every((id) => R[id].teacher === R[R[R[id].parent].group[0]].teacher));
 const seen = {}; let dup = [];
 Object.keys(R).filter((id) => /^en-(a2|b1)-/.test(id) && !R[id].group && !/test/.test(id)).forEach((id) => R[id].items.forEach((it) => { const k = it.en.toLowerCase(); if (seen[k]) dup.push(k + ' (' + seen[k] + ', ' + id + ')'); else seen[k] = id; }));
-eq('câu buổi luyện thêm không trùng câu đã có ở Tầng 3–4', dup.filter((d) => /-(2[5-9]|3[0-2])\)/.test(d)), []);
+eq('câu buổi luyện thêm không trùng câu đã có ở Tầng 3–4', dup.filter((d) => /-(2[5-9]|3[0-9]|40)\)/.test(d)), []);
 // mở khoá
 G.S = { phong: {}, dangHoc: {} };
 ok('chưa qua phòng: buổi luyện thêm khoá', !G.extraOpen('en-a2-1'));
