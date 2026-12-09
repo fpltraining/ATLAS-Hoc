@@ -115,7 +115,7 @@ async function newLearner(dev, maxLv, tag) {
   }, 80);
   await quest('noi', () => {
     const q = window.__qa; let s;
-    if ((s = q.all('#panel-body .menu3 button.big:not(.done)')[0]) && !document.querySelector('.chatlog')) { s.click(); return 'talk'; }
+    if ((s = q.all('#panel-body .menu3 button.big:not(.done):not(.off)')[0]) && !document.querySelector('.chatlog')) { s.click(); return 'talk'; }
     const o = q.all('#panel-body .chatopts .opt').filter((x) => x.className.indexOf(' no') < 0)[0]; if (o) { o.click(); return 'reply'; }
     return document.querySelector('#panel-body .result') ? 'done' : 'wait';
   }, 80);
@@ -279,7 +279,7 @@ async function zhFlow() {
   await P.ev(() => { G.closeLesson(); G.S.phong['zh-l002'] = { sao: 1, diem: 8 }; G.openLife('zh-school'); }); await wait(900);
   zx.talk = await loop(P, () => {
     const q = window.__qa; let s;
-    if ((s = q.all('#panel-body .menu3 button.big:not(.done)')[0]) && !document.querySelector('.chatlog')) { s.click(); return 'talk'; }
+    if ((s = q.all('#panel-body .menu3 button.big:not(.done):not(.off)')[0]) && !document.querySelector('.chatlog')) { s.click(); return 'talk'; }
     window.__zhTalkPy = Math.max(window.__zhTalkPy || 0, document.querySelectorAll('#panel-body .chatlog .py').length);
     const o = q.all('#panel-body .chatopts .opt').filter((x) => x.className.indexOf(' no') < 0)[0]; if (o) { o.click(); return 'reply'; }
     return document.querySelector('#panel-body .result') ? 'done' : 'wait';

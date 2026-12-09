@@ -4,7 +4,7 @@
 //   buổi học: 1,2 phút / câu (nghe, nhại, thẻ) + 10 phút luyện + 5 phút kiểm tra
 //   ôn lặp lại: 1,5 phút / câu (khoảng 6 lần ôn × 15 giây)
 //   thi cuối tầng: 30 phút (20 câu hiểu + 5 tình huống nói + chuẩn bị)
-//   hội thoại ngoài phố: 6 phút / cuộc (nói + nghe lại); nói tự do: 3 phút / đề
+//   hội thoại ngoài phố: 6 phút / cuộc (nói + nghe lại), tình huống có `need` tính vào tầng của buổi đó; nói tự do: 3 phút / đề
 //   truyện: số chữ / 50 + 3 phút mỗi chương (đọc, nghe cả chương, câu hỏi, nói thử); A1 → Tầng 2, A2 → Tầng 3, B1–B2 → Tầng 4
 //   khoá phát âm: 1 phút / cặp từ, tính vào Tầng 1
 // Từ theo chủ đề tính riêng (G.topicHours). Chạy: node tools/build-content-hours.mjs (từ thư mục gốc)
@@ -12,7 +12,7 @@ import fs from 'fs';
 import vm from 'vm';
 
 const ctx = { window: {} }; ctx.window.G = {}; ctx.G = ctx.window.G; vm.createContext(ctx);
-for (const f of ['en_found', 'en_a1', 'en_a1_more', 'en_a2', 'en_a2_more', 'en_b1', 'en_b1_more', 'cert_en', 'final_en', 'life', 'life_morning', 'life_school', 'life_after', 'pron_en', 'practice_en'])
+for (const f of ['en_found', 'en_a1', 'en_a1_more', 'en_a2', 'en_a2_more', 'en_b1', 'en_b1_more', 'cert_en', 'final_en', 'life', 'life_morning', 'life_school', 'life_after', 'life_vi', 'life_b1', 'pron_en', 'practice_en'])
   vm.runInContext(fs.readFileSync(`game/data/${f}.js`, 'utf8'), ctx);
 const G = ctx.G;
 const floorOf = (id) => /^en-n/.test(id) ? 1 : /^en-a1/.test(id) ? 2 : /^en-a2/.test(id) ? 3 : /^en-b1/.test(id) ? 4 : 0;
@@ -29,8 +29,11 @@ for (const id in G.ROOMS) {
 let free = 0;
 for (const k in G.LIFE) {
   const L = G.LIFE[k]; if (L.lang !== 'en') continue;
-  const n = (L.talks || []).length, f = L.unlock ? floorOf(L.unlock) : 0;
-  if (f) { C[f].noi += n * 6; C[f].hoiThoai += n; } else free += n;
+  const f = L.unlock ? floorOf(L.unlock) : 0;
+  for (const t of L.talks || []) {
+    const ft = t.need ? floorOf(t.need) : f;   // tình huống có `need` (data/life_b1.js) tính vào tầng của buổi đó
+    if (ft) { C[ft].noi += 6; C[ft].hoiThoai++; } else free++;
+  }
 }
 [1, 2, 3].forEach((f) => { C[f].noi += free * 6 / 3; C[f].hoiThoai += free / 3; });
 (G.FREE_TALK || []).forEach((_, i) => { C[(i % 3) + 2].noi += 3; });
