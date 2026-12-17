@@ -11,6 +11,9 @@ var G = window.G || (window.G = {});
   var R3 = G.R3 = {}, A = null, loader = null, CACHE = {}, ANIMS = {}, animQ = [];
   var BASE = 'assets3d/';
   var HOUSES = [], CHARS = [], WALK = [], CARS = [], T = 0;
+  /* người 3D (bản Kenney) anh Han thấy chưa đẹp (17/12/2026): người, Kai vẫn là tấm giấy vẽ tay; bật lại khi có mô hình người đẹp hơn */
+  var PEOPLE3D = false;
+  R3.people = function () { return PEOPLE3D; };
   R3.on = function (d) { return !!(G.real3dOn && G.real3dOn() && window.THREE && THREE.GLTFLoader && (!d || d.id === 'home_en')); };
   function url(p) { return (G.assetBase ? G.assetBase() : '') + BASE + p + '?v=' + (G.APP_VER || '1'); }
 
@@ -82,6 +85,10 @@ var G = window.G || (window.G = {});
     A = api;
     loader = new THREE.GLTFLoader();
     A.R.toneMapping = THREE.NoToneMapping;
+    ((G.PEOPLE && G.PEOPLE.home_en) || []).forEach(function (o) {
+      var f = OFF[o.npc]; if (!f || o.r3moved) return;
+      o.x += f[0]; o.y += f[1]; o.r3moved = 1;
+    });
   };
   /* nhà: "Nhà của bạn", phòng gym, hai nhà hàng xóm (chỉ để ngắm, có chặn đường: G.SCENES.home_en.deco) */
   var BLD = { home: { m: 's/building-type-k.glb', w: 3.1 } };
@@ -123,7 +130,7 @@ var G = window.G || (window.G = {});
   /* người dân đứng ở nơi nói chuyện; quán có hình toà nhà (phòng gym) thì dựng nhà 3D */
   var SKIN = { ben: ['character-large', 'street-masculine'], mia: ['character-feminine', 'skater-feminine'], carlos: ['character-large', 'skater-masculine'],
     dan: ['character-medium', 'skater-masculine'], max: ['character-large', 'adventurer'] };
-  var OFF = { dan: [-40, 0] };   // người đứng sát mép đường: lùi vào vỉa hè cho xe 3D đi qua
+  var OFF = { dan: [-60, 0], carlos: [30, 0] };   // người đứng sát mép đường: lùi vào vỉa hè cho xe 3D đi qua (dời luôn chỗ nói chuyện, R3.init)
   R3.person = function (d, o, e) {
     if (o.bimg) {
       house(d, o.x, o.y + 14, 's/building-type-t.glb', (o.bs || 260) * A.U, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
@@ -131,10 +138,10 @@ var G = window.G || (window.G = {});
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
     }
-    var n = G.NPCS[o.npc]; if (!n) return false;
+    var n = G.NPCS[o.npc]; if (!n || !PEOPLE3D) return false;
     var sk = SKIN[o.npc] || ['character-medium', 'adventurer'];
     var DIRY = { down: 0, up: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 };
-    var off = OFF[o.npc] || [0, 0];
+    var off = [0, 0];   // chỗ đứng đã dời trong R3.init
     var c = char(sk[0], sk[1], d.ox + o.x + off[0], d.oy + o.y + off[1], 1.18, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
     c.yaw = c.want = DIRY[o.dir] || 0; c.npc = true;
     A.plate(n.name, d.ox + o.x + off[0], d.oy + o.y + off[1] + 22, { a: 1 });
@@ -272,9 +279,9 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- mỗi khung ---------- */
-  R3.frame = function (dt, FX, FZ, P3, YAW) {
+  R3.frame = function (dt, FX, FZ, P3, YAW, more) {
     T += dt;
-    var peds = WALK.slice(); if (P3 && P3.g.visible) peds.push(P3);
+    var peds = WALK.concat(more || []); if (P3 && P3.g.visible) peds.push(P3);
     updateWalk(dt, FX, FZ);
     updateCars(dt, FX, FZ, peds);
     for (var i = 0; i < CHARS.length; i++) {

@@ -433,7 +433,7 @@ var G = window.G || (window.G = {});
     if (W3.city === 'zh') return;   // người đi đường Brightford không sang Trường Lạc trấn; ở đó có 8 người dân đứng ở nơi nói chuyện
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
-      var n = d.id === 'home_en' ? (R3ON && G.R3.on(d) ? 0 : 4) : 6;
+      var n = d.id === 'home_en' ? (R3ON && G.R3.people() && G.R3.on(d) ? 0 : 4) : 6;
       if (!n) G.R3.walkers(d);
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
@@ -767,10 +767,10 @@ var G = window.G || (window.G = {});
   /* ---------- nhân vật chính, Kai ---------- */
   var avCanvas = null, avTex = null, avMesh = null;
   function ensurePlayer(who) {
-    var base = R3ON ? 'r3' : who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
+    var base = R3ON && G.R3.people() ? 'r3' : who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
     if (P3 && P3.base === base) return;
     if (P3) { SC.remove(P3.g); SC.remove(P3.blob); if (P3.um) SC.remove(P3.um); }
-    if (R3ON) {   // thành phố 3D thật: nhân vật của mình là người 3D, Kai không đi theo (bản thử)
+    if (base === 'r3') {   // thành phố 3D thật: nhân vật của mình là người 3D, Kai không đi theo (bản thử)
       P3 = G.R3.player();
       if (K3) { SC.remove(K3.g); SC.remove(K3.blob); if (K3.um) SC.remove(K3.um); K3 = null; }
       return;
@@ -1041,7 +1041,7 @@ var G = window.G || (window.G = {});
     var d = G.WORLD3D[st.id];
     if (SH && SH.phase !== 'come') { FX = SH.x * U; FZ = SH.y * U; } else { FX = (d.ox + st.P.x) * U; FZ = (d.oy + st.P.y) * U; }
     drawPlayer(st);
-    updateNpcs(dt, st); if (R3ON) G.R3.frame(dt, FX, FZ, P3, YAW); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
+    updateNpcs(dt, st); if (R3ON) G.R3.frame(dt, FX, FZ, P3, YAW, K3 && K3.g.visible ? TOWN.concat([K3]) : TOWN); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
     var wind = 1 + wxNow.gather * 2 + wxNow.rain * 1.4;   // gió mạnh trước cơn mưa: cây lắc nhiều hơn
     for (var i = 0; i < SWAY.length; i++) { var sw = SWAY[i]; sw.g.rotation.z = (Math.sin(T * 1.3 * sw.k * Math.min(1.8, wind) + sw.ph) * 0.025 + Math.sin(T * 0.37 + sw.ph) * 0.012) * wind; }
     for (i = 0; i < STAND.length; i++) { var sd = STAND[i]; sd.g.scale.y = 1.24 * (1 + Math.sin(T * 1.6 + sd.ph) * 0.012); }
