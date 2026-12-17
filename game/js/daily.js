@@ -8,6 +8,7 @@ var G = window.G || (window.G = {});
   var GOAL_MIN = 40;    // chưa chọn mốc thời gian: 40 phút, khớp với thẻ Kế hoạch ("Chặng đường đang ước tính theo 40 phút mỗi ngày", G.goalCard)
   /* phút cần học hôm nay: theo mốc thời gian người học chọn (G.planToday), chưa chọn mốc thì theo số phút đã đặt */
   function goalMin() {
+    if (G.isKid && G.isKid()) return G.kidMin ? G.kidMin() : KID_MIN;
     var pt = G.planToday && G.planToday();
     if (pt && !pt.xong && !pt.het) return pt.phut;
     return (G.S && G.S.caiDat && G.S.caiDat.phutNgay) || GOAL_MIN;
@@ -28,7 +29,14 @@ var G = window.G || (window.G = {});
     { id: 'doc', ic3: 'book', name: 'Đọc 1 chương truyện', hint: 'Truyện tiếng Trung có pinyin và nghĩa', min: 20 },
     { id: 'viet', ic3: 'pencil', name: 'Viết 5 chữ Hán', hint: 'Xem nét, tô theo rồi tự viết từng nét', min: 10 }
   ];
-  function tasks() { return G.lang && G.lang() === 'zh' ? TASKS_ZH : TASKS; }
+  /* Chế độ Bé (kid.js, trẻ 4–7 tuổi): 3 việc nhỏ, khoảng 20 phút */
+  var TASKS_BE = [
+    { id: 'be', ic3: 'star', name: 'Học buổi của bé', hint: 'Góc của Bé hoặc vào trường ở Brightford', min: 10 },
+    { id: 'beOn', ic3: 'repeat', name: 'Trò chơi ôn hình', hint: 'Nghe và chạm đúng hình đã học', min: 5 },
+    { id: 'beNoi', ic3: 'mic', name: 'Bé nói tiếng Anh', hint: 'Nói chuyện với một người ở Brightford hoặc nói 5 từ', min: 5 }
+  ];
+  var KID_MIN = 20;   // bố mẹ đổi được 15 / 20 / 30 phút ở Kế hoạch của bé (G.kidMin, kid.js)
+  function tasks() { return G.lang && G.lang() === 'zh' ? TASKS_ZH : G.isKid && G.isKid() ? TASKS_BE : TASKS; }
 
   function today() {
     var k = G.vnDay(), n = G.S.ngay || (G.S.ngay = {});
@@ -121,6 +129,8 @@ var G = window.G || (window.G = {});
      xong cả 5 thì mở rương +30 XP. Dùng ở Sảnh, bảng Hôm nay và ô nhiệm vụ ngoài phố (G.updateHud). ---------- */
   var CHEST_XP = 30;
   function hintOf(t) {
+    if (t.id === 'be') { var kn = G.kidNext && G.kidNext(), pd = G.kidPerDay ? G.kidPerDay() : 1, bn = today().beN || 0; return (kn ? (kn.lv === 2 ? 'Bé 2 · ' : '') + 'Buổi ' + kn.n + ': ' + kn.name : 'Học lại một buổi bé thích') + (pd > 1 ? ' · hôm nay ' + Math.min(bn, pd) + '/' + pd + ' buổi' : ''); }
+    if ((t.id === 'beOn' || t.id === 'beNoi') && G.kidLearned && G.kidLearned().length < 4) return 'Mở sau buổi học đầu tiên';
     if (t.id === 'bai') { var nl = G.nextLesson && G.nextLesson(); return nl ? nl.label + (nl.teacher ? ' với ' + nl.teacher : '') : t.hint; }
     if (t.id === 'noi' && G.lang() === 'zh') { var zl = G.zhNextLife && G.zhNextLife(), ZL = zl && G.LIFE[zl]; return ZL ? ZL.title + ' · nói với ' + ((G.NPCS[ZL.npc] || {}).name || '') : t.hint; }
     if (t.id === 'noi') { var lf = G.nextLifeId && G.nextLifeId(), L = lf && G.LIFE[lf]; return L ? L.title + ' · nói với ' + ((G.NPCS[L.npc] || {}).name || '') : t.hint; }
@@ -131,6 +141,9 @@ var G = window.G || (window.G = {});
   G.questHint = function (id) { for (var i = 0; i < tasks().length; i++) if (tasks()[i].id === id) return hintOf(tasks()[i]); return ''; };
   Object.defineProperty(G, 'QUESTS', { configurable: true, get: tasks });   // nhiệm vụ theo thứ tiếng đang học
   G.questAct = function (id) {
+    if (id === 'be' || ((id === 'beOn' || id === 'beNoi') && G.kidLearned().length < 4)) { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); return; }
+    if (id === 'beOn') { G.openKidReview(); return; }
+    if (id === 'beNoi') { G.openKidSpeak(); return; }
     if (id === 'bai') { var nl = G.nextLesson && G.nextLesson(); if (nl && G.openLesson) G.openLesson(nl.id); else G.toast('Đã học hết các phòng đang mở. Ôn lại một phòng bất kỳ ở trường nhé.'); }
     else if (id === 'doc') G.openReader();
     else if (id === 'noi' && G.lang() === 'zh') { if (G.zhSpeakQuest) G.zhSpeakQuest(); }

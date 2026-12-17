@@ -28,8 +28,55 @@ var G = window.G || (window.G = {});
     if (!root) { root = G.el('div', { id: 'placement' }); document.body.appendChild(root); }
     root.style.display = 'block';
     G._placementOpen = true;
-    intro();
+    if (opts.first) who(); else intro();
   };
+  /* ---------- lần đầu mở app: ai đang học? (anh Han 17/12/2026: bé 5–6 tuổi vào là học được, người lớn biết bắt đầu từ đâu) ----------
+     Bé 4–7 tuổi → Góc của Bé (kid.js), không làm bài kiểm tra. Chưa biết tiếng Anh → Tầng 1 Buổi 1, không làm bài kiểm tra.
+     Đã biết ít nhiều → kiểm tra nhanh vốn từ (3 phút) để xếp tầng. */
+  function who() {
+    screen();
+    head('Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng chỗ bắt đầu. Đổi lại được bất cứ lúc nào ở Sảnh.');
+    var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
+    box.appendChild(G.el('div.pl-whos',
+      opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
+      opt('seedling', 'Mới bắt đầu, chưa biết tiếng Anh', 'Khỏi làm bài kiểm tra. Học từ Tầng 1 · Buổi 1: phát âm và những từ dùng nhiều nhất.', function () { begin('moi'); }),
+      opt('target', 'Đã học tiếng Anh rồi', 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
+    if (G.cloudReady && G.cloudReady() && !G.cloudUser())
+      box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
+  }
+  /* bắt đầu không cần bài kiểm tra: ghi trình độ A0 (tự chọn), rồi màn "Bạn bắt đầu ở đây" */
+  function st0() { return G.S.be || (G.S.be = {}); }
+  function begin(kind) {
+    var rec = { lv: 0, tv: 0, nghe: null, doc: null, gt: null, noi: null, luc: G.vnNow(), dung: 0, tong: 0, ban: 2, nhanh: 1, tuChon: 1 };
+    if (kind === 'be') rec.be = 1;
+    G.S.dauVao = rec;
+    G.S.dauVaoLs = (G.S.dauVaoLs || []).concat([rec]).slice(-12);
+    G.S.tangEn = 1;
+    if (G.setKid) G.setKid(kind === 'be'); else G.save();
+    G.save();
+    if (G.track) G.track('dau_vao', { lv: 0, tuChon: kind });
+    screen();
+    if (kind === 'be') {
+      var s1 = G.KID_EN && G.KID_EN.sessions[0];
+      var b2 = G.KID_EN && G.KID_EN.b2 && G.KID_EN.b2[0], cap2 = !!(G.S.be && G.S.be.cap === 2);
+      head('Bé bắt đầu ở đây', cap2 && b2 ? 'Góc của Bé · Bé 2 · Buổi 1: ' + b2.name : 'Góc của Bé · Bé 1 · Buổi 1' + (s1 ? ': ' + s1.name : ''), cap2 ? 'Bé 2: chữ cái, đọc từ, hỏi đáp, truyện ngắn. Mỗi buổi khoảng 12 phút.' : '16 buổi, mỗi buổi khoảng 10 phút. Không cần biết đọc: bé nghe, chạm vào hình, rồi nói theo.');
+      box.appendChild(G.el('div.pl-plan', G.el('b', 'Lộ trình của bé:'), G.el('ul',
+        G.el('li', (cap2 ? 'Bé 1 (bỏ qua vì bé đã biết): ' : 'Bé 1 · Nghe và nói (4–7 tuổi): ') + '16 buổi, khoảng 130 từ quen thuộc (chào hỏi, màu, số, con vật, gia đình, đồ ăn…) và 16 câu ngắn như “I like apples.”.'),
+        G.el('li', 'Bé 2 · Chữ cái và đọc (6–9 tuổi): 16 buổi, chữ cái A–Z, đọc từ, hỏi đáp, truyện ngắn. Xong Bé 2 là lên Tầng 1 Nền tảng như người lớn.'),
+        G.el('li', 'Mỗi ngày 3 việc nhỏ, khoảng 20 phút: học 1 buổi, chơi trò ôn hình, nói tiếng Anh (cả khi đi dạo Brightford). Bố mẹ đổi số phút và ngày học ở Góc của Bé.'))));
+      if (!cap2 && b2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { st0().cap = 2; G.save(); begin('be'); } }, 'Bé đã biết màu, số, con vật bằng tiếng Anh? Bắt đầu ở Bé 2 ›'));
+      if (cap2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { delete st0().cap; G.save(); begin('be'); } }, 'Bắt đầu lại từ Bé 1'));
+      box.appendChild(G.el('p.small.faint', 'Bố mẹ ngồi cùng bé. Bé nói chưa rõ vẫn được khen và đi tiếp, không bị kẹt. Có micro thì máy nghe bé nói, không có thì bố mẹ bấm “Bé nói rồi”.'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, 'Tiếp: chọn nhân vật cho bé ›'));
+    } else {
+      var nl = G.nextLesson && G.nextLesson(), st = G.ROADMAP_EN && G.ROADMAP_EN[0];
+      head('Bạn bắt đầu ở đây', (st ? st.name : 'Tầng 1 · Nền tảng') + (nl ? ' · ' + nl.label : ''), 'Bắt đầu từ con số 0: phát âm cho chuẩn và những từ, câu dùng nhiều nhất.');
+      box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(0).map(function (t) { return G.el('li', t); }))));
+      box.appendChild(G.goalCard());
+      box.appendChild(G.el('p.small.faint', 'Học được một thời gian, thấy dễ thì làm bài đầu vào ở Sảnh để lên tầng cao hơn. Tiến độ không mất.'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, 'Tiếp: chọn nhân vật ›'));
+    }
+  }
   function close() {
     root.style.display = 'none'; root.innerHTML = ''; G._placementOpen = false;
     if (G.hush) G.hush();
@@ -546,6 +593,11 @@ var G = window.G || (window.G = {});
     if (res.tv !== null && res.tv !== undefined && lv < skillMid(res)) box.appendChild(G.el('p.small.pl-cap', 'Nghe, đọc, giao tiếp của bạn ở mức ' + P.levels[skillMid(res)] + ', nhưng vốn từ mới ở mức ' + P.levels[res.tv] + '. Trình độ chung tính theo vốn từ, vì thiếu từ nền thì học lên cao sẽ hổng. Học từ ở tầng dưới nhanh thôi, thấy dễ thì thi vượt.'));
     if (opts.quick) box.appendChild(G.el('p.small.pl-cap', 'Đây là kết quả nhanh theo vốn từ. Khi rảnh, làm bài đầy đủ 4 kỹ năng ở Sảnh (12–15 phút) để xếp chính xác hơn, giỏi thì lên thẳng Tầng 4.'));
     box.appendChild(G.el('div.pl-can', G.el('b', 'Bạn đang ở mức: '), P.cando[lv]));
+    // bắt đầu ở đâu: tầng và buổi học đầu tiên (người mới mở app là biết bấm vào đâu)
+    if (!prev || G.floorForLevel(lv) === floorWas) {
+      var nl0 = G.nextLesson && G.nextLesson(), st0 = G.ROADMAP_EN && G.ROADMAP_EN[G.floorForLevel(lv) - 1];
+      if (st0) box.appendChild(G.el('div.pl-can.pl-start', G.el('b', G.ic3('pin', 'ic3-s'), ' Bạn bắt đầu ở: '), st0.name + (nl0 ? ' · ' + nl0.label : '') + '. Các tầng dưới vẫn mở để ôn lại.'));
+    }
     // tầng nên học theo kết quả này; khác tầng đang học thì cho chọn (tiến độ cũ giữ nguyên, thang máy vẫn đi được tầng đã học)
     var fl = G.floorForLevel(lv), moveBtn = null;
     if (prev && fl !== floorWas) {

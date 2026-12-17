@@ -43,7 +43,7 @@ var G = window.G || (window.G = {});
     try {
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
+      u.lang = lang === 'zh' ? 'zh-CN' : lang === 'vi' ? 'vi-VN' : 'en-US';
       u.rate = typeof slow === 'number' ? 0.85 * slow : slow ? 0.55 : 0.85;
       u.volume = 0.6;   // giọng máy to hơn giọng AI: hạ xuống cho đều
       var vs = speechSynthesis.getVoices();

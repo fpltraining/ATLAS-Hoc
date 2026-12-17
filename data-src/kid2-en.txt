@@ -1,0 +1,197 @@
+# Bé 2 · Chữ cái và đọc (6–9 tuổi): tầng nối Góc của Bé → Tầng 1 Nền tảng. 16 buổi.
+# Dựng cùng Góc của Bé: node tools/build-kid.mjs <thư mục package @iconify-json/fluent-emoji-flat>
+# "## mã | tên buổi | icon 3D | chữ cái của buổi (A a, B b; để trống ở buổi ôn)"
+# Từ: "từ | nghĩa | icon Fluent | mạo từ a / an / - (không đếm được) | chữ (khi không bắt đầu bằng chữ đó)"
+# "? câu hỏi | nghĩa | câu trả lời mẫu ({a} {w}) | nghĩa ({vi})"  · hỏi đáp dùng từ có mạo từ a / an
+# "> câu truyện | nghĩa | icon"  · "?? câu hỏi | nghĩa | icon đúng | 2 icon nhiễu"
+## b2-01 | Chữ A và B | books | A a, B b
+apple | quả táo | red-apple | an
+ant | con kiến | ant | an
+arm | cánh tay | flexed-biceps | an
+ball | quả bóng | soccer-ball | a
+bus | xe buýt | bus | a
+bed | cái giường | bed | a
+? What's this? | Đây là cái gì? | It's {a} {w}. | Đó là {vi}.
+> Tom has a ball. | Tom có một quả bóng. | soccer-ball
+> The ball is on the bed. | Quả bóng ở trên giường. | bed
+> Look! An ant is on the ball! | Nhìn kìa! Một con kiến ở trên quả bóng! | ant
+?? What is on the ball? | Cái gì ở trên quả bóng? | ant | bed, bus
+## b2-02 | Chữ C và D | books | C c, D d
+cat | con mèo | cat | a
+car | ô tô | automobile | a
+cake | bánh ngọt | birthday-cake | a
+dog | con chó | dog | a
+duck | con vịt | duck | a
+door | cửa ra vào | door | a
+? What's that? | Kia là cái gì? | That's {a} {w}. | Kia là {vi}.
+> This is Mia. | Đây là Mia. | girl
+> Mia has a cat and a dog. | Mia có một con mèo và một con chó. | cat
+> The dog likes cake! | Con chó thích bánh ngọt! | birthday-cake
+?? What does the dog like? | Con chó thích gì? | birthday-cake | red-apple, duck
+## b2-03 | Chữ E và F | books | E e, F f
+egg | quả trứng | egg | an
+elephant | con voi | elephant | an
+envelope | phong bì | envelope | an
+fish | con cá | fish | a
+frog | con ếch | frog | a
+foot | bàn chân | foot | a
+? Is it {a} {w}? | Nó có phải là {vi} không? | Yes, it is. | Đúng rồi.
+> A frog is in the water. | Một con ếch ở dưới nước. | frog
+> The frog sees a fish. | Con ếch nhìn thấy một con cá. | fish
+> Jump, frog, jump! | Nhảy đi ếch, nhảy đi! | water-wave
+?? What does the frog see? | Con ếch nhìn thấy gì? | fish | egg, elephant
+## b2-04 | Chữ G và H | books | G g, H h
+goat | con dê | goat | a
+grapes | chùm nho | grapes | -
+guitar | đàn ghi-ta | guitar | a
+hat | cái mũ | billed-cap | a
+horse | con ngựa | horse | a
+hand | bàn tay | raised-hand | a
+? What do you have? | Con có gì? | I have {a} {w}. | Con có {vi}.
+> Tom has a hat. | Tom có một cái mũ. | billed-cap
+> The goat likes the hat! | Con dê thích cái mũ! | goat
+> Oh no! The goat eats the hat! | Ôi không! Con dê ăn cái mũ! | boy
+?? What does the goat eat? | Con dê ăn gì? | billed-cap | guitar, grapes
+## b2-05 | Chữ I và J | books | I i, J j
+ice | đá lạnh | ice | -
+ice cream | kem | soft-ice-cream | an
+ice skate | giày trượt băng | ice-skate | an
+juice | nước ép | beverage-box | -
+jellyfish | con sứa | jellyfish | a
+juggle | tung hứng | person-juggling | -
+? What do you want? | Con muốn gì? | I want {a} {w}, please. | Con muốn {vi} ạ.
+> It is hot today. | Hôm nay trời nóng. | sun
+> Mia wants an ice cream. | Mia muốn một cây kem. | soft-ice-cream
+> Tom wants juice with ice. | Tom muốn nước ép có đá. | beverage-box
+?? What does Mia want? | Mia muốn gì? | soft-ice-cream | jellyfish, ice-skate
+## b2-06 | Chữ K và L | books | K k, L l
+kite | con diều | kite | a
+key | chìa khoá | key | a
+kangaroo | con chuột túi | kangaroo | a
+lion | con sư tử | lion | a
+lemon | quả chanh | lemon | a
+leaf | chiếc lá | leaf-fluttering-in-wind | a
+? What can you see? | Con nhìn thấy gì? | I can see {a} {w}. | Con nhìn thấy {vi}.
+> Tom has a kite. | Tom có một con diều. | kite
+> The kite is up in the sky. | Con diều bay trên trời. | cloud
+> Oh! The kite is in the tree. | Ôi! Con diều mắc trên cây. | deciduous-tree
+?? Where is the kite? | Con diều ở đâu? | deciduous-tree | key, lion
+## b2-07 | Chữ M và N | books | M m, N n
+monkey | con khỉ | monkey | a
+moon | mặt trăng | crescent-moon | a
+mouse | con chuột | mouse | a
+nose | cái mũi | nose | a
+nest | cái tổ chim | nest-with-eggs | a
+nine | số chín | keycap-9 | -
+? Where is the {w}? | {vi} ở đâu? | The {w} is here! | {vi} ở đây!
+> It is night. | Trời tối rồi. | crescent-moon
+> A little mouse can't sleep. | Một chú chuột nhỏ không ngủ được. | mouse
+> The mouse looks at the moon. | Chú chuột ngắm mặt trăng. | crescent-moon
+?? Who can't sleep? | Ai không ngủ được? | mouse | monkey, nose
+## b2-08 | Chữ O và P | books | O o, P p
+octopus | con bạch tuộc | octopus | an
+ox | con bò đực | ox | an
+orange | quả cam | tangerine | an
+pig | con lợn | pig | a
+pen | cái bút | pen | a
+pizza | bánh pizza | pizza | a
+? Is this {a} {w}? | Đây có phải là {vi} không? | Yes, it is. It's {a} {w}. | Đúng rồi. Đó là {vi}.
+> The pig is hungry. | Chú lợn đói bụng. | pig
+> The pig has a big pizza. | Chú lợn có một cái bánh pizza to. | pizza
+> Yum! The pig is happy now. | Ngon quá! Giờ chú lợn vui rồi. | grinning-face-with-smiling-eyes
+?? What does the pig have? | Chú lợn có gì? | pizza | tangerine, pen
+## b2-09 | Chữ Q và R | books | Q q, R r
+queen | nữ hoàng | crown | a
+quiet | im lặng | shushing-face | -
+rabbit | con thỏ | rabbit | a
+robot | rô bốt | robot | a
+ring | cái nhẫn | ring | a
+rain | mưa | cloud-with-rain | -
+? Can you see {a} {w}? | Con có nhìn thấy {vi} không? | Yes, I can. | Có ạ.
+> The queen has a ring. | Nữ hoàng có một chiếc nhẫn. | ring
+> A rabbit takes the ring! | Một chú thỏ lấy mất chiếc nhẫn! | rabbit
+> Run, rabbit, run! | Chạy đi thỏ, chạy đi! | person-running
+?? Who takes the ring? | Ai lấy chiếc nhẫn? | rabbit | robot, crown
+## b2-10 | Chữ S và T | books | S s, T t
+sun | mặt trời | sun | a
+snake | con rắn | snake | a
+sandwich | bánh mì kẹp | sandwich | a
+tiger | con hổ | tiger | a
+tree | cái cây | deciduous-tree | a
+turtle | con rùa | turtle | a
+? Do you have {a} {w}? | Con có {vi} không? | Yes, I do. | Có ạ.
+> A turtle is slow. | Chú rùa đi chậm. | turtle
+> A tiger is fast. | Con hổ chạy nhanh. | tiger
+> The turtle and the tiger sit under a tree. | Rùa và hổ ngồi dưới gốc cây. | deciduous-tree
+?? Who is slow? | Ai đi chậm? | turtle | tiger, snake
+## b2-11 | Chữ U và V | books | U u, V v
+umbrella | cái ô | umbrella | an
+unicorn | con kỳ lân | unicorn | a
+UFO | đĩa bay | flying-saucer | a
+violin | đàn vi-ô-lông | violin | a
+volcano | núi lửa | volcano | a
+? What's in the picture? | Trong tranh có gì? | It's {a} {w}. | Đó là {vi}.
+> It is raining. | Trời đang mưa. | cloud-with-rain
+> Mia has an umbrella. | Mia có một cái ô. | umbrella
+> Tom has no umbrella. He is wet! | Tom không có ô. Bạn ấy bị ướt! | boy
+?? What does Mia have? | Mia có gì? | umbrella | violin, unicorn
+## b2-12 | Chữ W và X | books | W w, X x
+water | nước | droplet | -
+watch | đồng hồ đeo tay | watch | a
+wolf | con sói | wolf | a
+box | cái hộp | package | a | x
+six | số sáu | keycap-6 | - | x
+fox | con cáo | fox | a | x
+? What's in the box? | Trong hộp có gì? | It's {a} {w}! | Là {vi}!
+> Tom has a big box. | Tom có một cái hộp to. | package
+> In the box is a little fox. | Trong hộp là một chú cáo nhỏ. | fox
+> The fox wants water. | Chú cáo muốn uống nước. | droplet
+?? What is in the box? | Trong hộp có gì? | fox | wolf, watch
+## b2-13 | Chữ Y và Z | books | Y y, Z z
+yo-yo | cái yo-yo | yo-yo | a
+yellow | màu vàng | yellow-circle | -
+yarn | cuộn len | yarn | -
+yacht | du thuyền | motor-boat | a
+zebra | con ngựa vằn | zebra | a
+zero | số không | keycap-0 | -
+? Look! What's this? | Nhìn này! Đây là gì? | It's {a} {w}. I like it! | Đó là {vi}. Con thích nó!
+> We go to the zoo. | Chúng mình đi sở thú. | national-park
+> We see a zebra. | Chúng mình thấy một con ngựa vằn. | zebra
+> Mia has a yellow yo-yo. | Mia có một cái yo-yo màu vàng. | yo-yo
+?? What do we see at the zoo? | Ở sở thú chúng mình thấy gì? | zebra | yarn, keycap-0
+## b2-14 | Âm sh và ch | books | sh, ch
+ship | con tàu | ship | a
+shell | vỏ ốc | spiral-shell | a
+sheep | con cừu | ewe | a
+cheese | phô mai | cheese-wedge | -
+chick | gà con | baby-chick | a
+cherries | quả anh đào | cherries | -
+? What's that? | Kia là gì? | It's {a} {w}. | Đó là {vi}.
+> We are at the sea. | Chúng mình ở biển. | beach-with-umbrella
+> Tom finds a shell. | Tom tìm thấy một vỏ ốc. | spiral-shell
+> Look! A big ship! | Nhìn kìa! Một con tàu to! | ship
+?? What does Tom find? | Tom tìm thấy gì? | spiral-shell | ewe, cheese-wedge
+## b2-15 | Âm th và wh | books | th, wh
+three | số ba | keycap-3 | -
+think | suy nghĩ | thinking-face | -
+bath | bồn tắm | bathtub | a | th
+whale | cá voi | spouting-whale | a
+wheel | bánh xe | wheel | a
+white | màu trắng | white-circle | -
+? Is it {a} {w}? | Nó có phải là {vi} không? | Yes, it is. It's {a} {w}. | Đúng rồi. Đó là {vi}.
+> A whale lives in the sea. | Cá voi sống ở biển. | spouting-whale
+> The whale is very big. | Cá voi rất to. | spouting-whale
+> Three little fish swim with the whale. | Ba chú cá nhỏ bơi cùng cá voi. | fish
+?? Who lives in the sea? | Ai sống ở biển? | spouting-whale | wheel, bathtub
+## b2-16 | Bé đọc câu | book |
+cat | con mèo | cat | a
+sun | mặt trời | sun | a
+fox | con cáo | fox | a
+bus | xe buýt | bus | a
+pig | con lợn | pig | a
+hat | cái mũ | billed-cap | a
+? Can you see {a} {w}? | Con có thấy {vi} không? | Yes, I can. I can see {a} {w}. | Có ạ. Con thấy {vi}.
+> Hello! I am Kai. | Xin chào! Mình là Kai. | robot
+> I have a red hat and a little pig. | Mình có một cái mũ đỏ và một chú lợn nhỏ. | pig
+> We go to school by bus. | Chúng mình đi học bằng xe buýt. | bus
+?? How do they go to school? | Các bạn đi học bằng gì? | bus | cat, sun

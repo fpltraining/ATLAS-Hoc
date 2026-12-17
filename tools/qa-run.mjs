@@ -129,6 +129,72 @@ async function newLearner(dev, maxLv, tag) {
   await P.ctx.close();
 }
 
+// ---------- 1b. Ai đang học? Bé 4–7 tuổi (Góc của Bé) và người mới chọn "Mới bắt đầu" ----------
+async function kidFlow() {
+  const kidLoop = async (P, max) => { let r = ''; for (let i = 0; i < max; i++) { const c = await P.ev(() => __qa.common()); if (c) { await wait(400); continue; } r = await P.ev(() => __qa.kid()); if (r === 'done' || r === 'closed') break; await wait(r === 'tap' ? 1400 : r === 'said' ? 1800 : 500); } return r; };
+  const P = await page('iPhone 15');
+  await P.ev(() => __qa.byText('#placement .pl-who', /Bé 4/).click()); await wait(600);
+  await P.ev(() => document.querySelector('#placement .pl-go').click()); await wait(800);
+  await P.ev(() => { const i = document.querySelector('.cr-name'); if (i) i.value = 'Bin'; const b = document.querySelector('.cr-go'); if (b) b.click(); });
+  await wait(2500);
+  const auto = await P.ev(() => document.getElementById('panel').classList.contains('open'));
+  const r1 = await kidLoop(P, 300);
+  await P.shot('be-1-buoi1');
+  const log = { be: r1 };
+  for (const q of ['beOn', 'beNoi']) {
+    await P.ev(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));
+    await P.ev((x) => G.questAct(x), q); await wait(1500);
+    log[q] = await kidLoop(P, 200);
+  }
+  await P.ev(() => { G.closeLesson(); G.claimChest(); }); await wait(1500);
+  await P.ev(() => __qa.common()); await P.ev(() => G.goLobby()); await wait(1200); await P.shot('be-2-lobby');
+  const st = await P.ev(() => ({ kid: G.isKid(), b: Object.keys(G.S.be.b), p: G.dayProgress(), chest: !!G.today().ruong, tuChon: G.S.dauVao && G.S.dauVao.tuChon }));
+  report.push(`Bé 4–7 tuổi: ${st.kid ? 'Chế độ Bé' : 'CHƯA BẬT Chế độ Bé'}, buổi 1 ${r1}${auto ? ' (tự mở)' : ''}, ôn ${log.beOn}, nói ${log.beNoi}, nhiệm vụ ${st.p.done}/${st.p.all}, rương ${st.chest ? 'đã mở' : 'chưa'}`);
+  if (!(st.kid && st.b.indexOf('be-01') >= 0 && auto && st.p.done === st.p.all && st.chest && log.beOn === 'done' && log.beNoi === 'done')) problems.push('Bé 4–7 tuổi chưa chạy hết ngày học đầu');
+  // cầu nối Bé 2: xong Bé 1 thì lên Bé 2, học trọn buổi b2-01 (chữ cái, đọc từ, hỏi đáp, truyện ngắn); xong Bé 2 thì có nút lên Tầng 1
+  await P.ev(() => { G.KID_EN.sessions.forEach((s) => { G.S.be.b[s.id] = G.S.be.b[s.id] || { sao: 2 }; }); G.save(); G.openKid(); }); await wait(1200);
+  const lv2 = await P.ev(() => ({ lv: G.kidLevel(), nx: G.kidNext().id, plan: !!document.querySelector('#panel-body .kd-plan') }));
+  await P.ev(() => G.openKidSession('b2-01')); await wait(1200);
+  const r2 = await kidLoop(P, 300); await P.shot('be-3-be2');
+  const b2 = await P.ev(() => ({ done: !!G.S.be.b['b2-01'], nx: G.kidNext() && G.kidNext().id }));
+  await P.ev(() => { G.KID_EN.b2.forEach((s) => { G.S.be.b[s.id] = G.S.be.b[s.id] || { sao: 2 }; }); G.save(); G.closeLesson(); G.goLobby(); }); await wait(1200);
+  const up = await P.ev(() => ({ lv: G.kidLevel(), btn: !!__qa.byText('#lobby button', /Lên Tầng 1/) }));
+  report.push(`Bé 2: lên Bé 2 ${lv2.lv === 2 ? 'đúng' : 'SAI'} (tiếp ${lv2.nx}, ${lv2.plan ? 'có' : 'THIẾU'} Kế hoạch của bé), buổi b2-01 ${r2}, tiếp theo ${b2.nx}; xong Bé 2: ${up.lv === 3 && up.btn ? 'có nút Lên Tầng 1' : 'THIẾU nút Lên Tầng 1'}`);
+  if (!(lv2.lv === 2 && lv2.nx === 'b2-01' && lv2.plan && r2 === 'done' && b2.done && b2.nx === 'b2-02' && up.lv === 3 && up.btn)) problems.push('Bé 2 (cầu nối lên Tầng 1) chưa chạy hết');
+  // bé vào thành phố: nhiệm vụ chỉ tới trường, vào trường mở buổi của bé, gặp người dân nói chuyện kiểu bé
+  await P.ev(() => { delete G.S.be.b['b2-16']; G.today().viec = {}; G.save(); document.querySelectorAll('.modal, .cgate').forEach((m) => m.remove()); G.goCity('en'); }); await wait(6000);
+  await P.ev(() => __qa.common());
+  const kc = { goal: await P.ev(() => G.debugState().goal) };
+  await P.ev(() => { const b = G.SCENES.campus_en.buildings.filter((x) => x.id === 'school')[0]; G.enterScene('campus_en', { x: b.x, y: b.y + 40, dir: 'up' }); }); await wait(1500);
+  kc.near = await P.ev(() => G.debugState().near);
+  await P.ev(() => document.getElementById('act').click()); await wait(1500);
+  kc.school = await P.ev(() => document.getElementById('panel').classList.contains('open') && document.getElementById('panel-title').textContent);
+  await P.ev(() => { G.closeLesson(); const p = G.PEOPLE.home_en.filter((x) => G.NPCS[x.npc])[0]; G.enterScene('home_en', { x: p.x, y: p.y + 60, dir: 'up' }); }); await wait(1500);
+  kc.near2 = await P.ev(() => G.debugState().near);
+  await P.ev(() => document.getElementById('act').click()); await wait(1500);
+  kc.talk = await P.ev(() => document.getElementById('panel-title').textContent);
+  kc.r = await kidLoop(P, 120); await P.shot('be-4-city-talk');
+  kc.noi = await P.ev(() => !!G.today().viec.beNoi);
+  report.push(`Bé vào Brightford: nhiệm vụ "${kc.goal}"; trường → "${kc.school}"; gặp người dân (${kc.near2}) → "${kc.talk}" ${kc.r}${kc.noi ? ', tính việc Nói' : ''}`);
+  if (!(/trường/.test(kc.goal || '') && /Bé 2 · /.test(kc.school || '') && /^Nói chuyện với/.test(kc.talk || '') && kc.r === 'done' && kc.noi)) problems.push('Bé vào thành phố chưa chạy đúng (trường / nói chuyện)');
+  P.errs.forEach((e) => problems.push('be lỗi JS: ' + e)); [...new Set(P.fails)].forEach((f) => problems.push('be tệp hỏng: ' + f));
+  await P.ctx.close();
+  // người mới chọn "Mới bắt đầu": khỏi kiểm tra, vào thẳng Tầng 1 Buổi 1
+  const Q = await page('iPad Pro 11 landscape');
+  await Q.ev(() => __qa.byText('#placement .pl-who', /Mới bắt đầu/).click()); await wait(600);
+  const title = await Q.ev(() => document.querySelector('#placement h1').textContent);
+  await Q.ev(() => document.querySelector('#placement .pl-go').click()); await wait(800);
+  await Q.ev(() => { const i = document.querySelector('.cr-name'); if (i) i.value = 'Lan'; const b = document.querySelector('.cr-go'); if (b) b.click(); });
+  await wait(600);
+  for (let i = 0; i < 10; i++) { const t = await Q.ev(() => { const b = __qa.byText('.modal button', /Tiếp|Ra khỏi nhà/); if (!b) return null; b.click(); return 1; }); if (!t) break; await wait(350); }
+  await wait(9000);
+  const nq = await Q.ev(() => ({ kid: G.isKid(), lv: G.S.dauVao.lv, tu: G.S.dauVao.tuChon, open: document.getElementById('panel').classList.contains('open'), nl: G.nextLesson().id }));
+  report.push(`Mới bắt đầu (không kiểm tra): "${title}", buổi đầu ${nq.nl}${nq.open ? ' tự mở' : ' CHƯA MỞ'}`);
+  if (nq.kid || nq.lv !== 0 || !nq.tu || !nq.open || !/Buổi 1/.test(title)) problems.push('Người mới chọn "Mới bắt đầu" chưa vào đúng Tầng 1 Buổi 1');
+  Q.errs.forEach((e) => problems.push('moi-bat-dau lỗi JS: ' + e)); [...new Set(Q.fails)].forEach((f) => problems.push('moi-bat-dau tệp hỏng: ' + f));
+  await Q.ctx.close();
+}
+
 // ---------- 2. đầu ra ----------
 async function outcome() {
   const P = await page('iPhone 15 landscape', seed({ hhTang: 2, rank: 3, dauVao: dv(2) }));
@@ -424,10 +490,11 @@ async function cloudFlow() {
   await ctx.close();
 }
 
-// node tools/qa-run.mjs [moi|moi1|dau-ra|quet|may|zh] để chạy riêng một phần (moi1: một người học A1, khoảng 3 phút; may: lưu trên mây; zh: Trường Lạc trấn, cả bản đồ 3D)
+// node tools/qa-run.mjs [moi|moi1|be|dau-ra|quet|may|zh] để chạy riêng một phần (moi1: một người học A1, khoảng 3 phút; be: bé 4–7 tuổi và người chọn Mới bắt đầu; may: lưu trên mây; zh: Trường Lạc trấn, cả bản đồ 3D)
 const ONLY = process.argv[2] || '';
 if (!ONLY || ONLY === 'may') await cloudFlow();
 if (!ONLY || ONLY === 'zh') await zhFlow();
+if (!ONLY || ONLY === 'be') await kidFlow();
 if (ONLY === 'moi1') await newLearner('iPhone 15 landscape', 2, 'A1-iPhone-ngang');
 if (!ONLY || ONLY === 'moi') {
   await newLearner('iPhone 15', 0, 'moi-tinh-iPhone-doc');

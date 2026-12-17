@@ -85,7 +85,7 @@ var G = window.G || (window.G = {});
     if (scene.buildings) {
       for (var i = 0; i < scene.buildings.length; i++) {
         var b = scene.buildings[i];
-        var lb = b.ride === 'bus' ? 'Đợi xe buýt' + (b.toward === 'home' ? ' về nhà' : ' tới trường') : b.shuttle ? 'Gọi xe đưa đón ' + (b.shuttle === 'school' ? 'tới trường' : 'về nhà') : b.home ? 'Vào nhà · đọc truyện, ôn từ' : 'Vào ' + b.name;
+        var lb = b.ride === 'bus' ? 'Đợi xe buýt' + (b.toward === 'home' ? ' về nhà' : ' tới trường') : b.shuttle ? 'Gọi xe đưa đón ' + (b.shuttle === 'school' ? 'tới trường' : 'về nhà') : b.home ? (kidOn() ? 'Vào nhà · Góc của Bé' : 'Vào nhà · đọc truyện, ôn từ') : 'Vào ' + b.name;
         list.push({ x: b.x, y: b.y + 18, r: 70, label: lb, act: (function (bb) { return function () { useBuilding(bb); }; })(b) });
       }
     }
@@ -100,7 +100,7 @@ var G = window.G || (window.G = {});
     if (scene.kind === 'shop') {
       var nid = scene.npc;
       var tp = talkPt();
-      list.push({ x: tp.x, y: tp.y, r: 120, npc: nid, label: 'Nói chuyện với ' + G.NPCS[nid].name, act: function () { G.openLife(scene.life); } });
+      list.push({ x: tp.x, y: tp.y, r: 120, npc: nid, label: 'Nói chuyện với ' + G.NPCS[nid].name, act: function () { if (kidOn()) G.openKidTalk(nid); else G.openLife(scene.life); } });
       (scene.boards || []).forEach(function (bd) { list.push({ x: bd.x, y: Math.max(scene.walk.y0 + 20, bd.y + 120), r: 110, board: bd, label: 'Đọc bảng ' + bd.title, act: function () { G.openBoard(bd); } }); });
     }
     if (scene.kind === 'classroom' && G.currentRoom) {
@@ -113,7 +113,8 @@ var G = window.G || (window.G = {});
     for (var pi = 0; pi < PP.length; pi++) {
       var pp = PP[pi], pn = G.NPCS[pp.npc];
       var shop = G.SHOPS && G.SHOPS[pp.life];
-      if (shop) list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, tall: pp.bs, label: 'Vào ' + shop.title, act: (function (sh, q) { return function () { enterShop(sh, q); }; })(shop, pp) });
+      if (kidOn() && pn) list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, tall: pp.bs, label: 'Nói chuyện với ' + pn.name, act: (function (id) { return function () { G.openKidTalk(id); }; })(pp.npc) });   // Chế độ Bé: gặp ai cũng nói chuyện kiểu bé
+      else if (shop) list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, tall: pp.bs, label: 'Vào ' + shop.title, act: (function (sh, q) { return function () { enterShop(sh, q); }; })(shop, pp) });
       else list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, label: 'Nói chuyện với ' + pn.name, act: (function (lf, nm) { return function () {
         var L = G.LIFE[lf];
         if (L && L.lang === 'zh' && G.zhPlaceOpen && !G.zhPlaceOpen(lf)) { G.sfx('wrong'); G.kaiSay(nm + ' đang bận. ' + (L.unlockText || 'Học thêm vài bài ở Học viện để mở.')); return; }   // Trường Lạc trấn: mở theo bài đã học
@@ -140,7 +141,16 @@ var G = window.G || (window.G = {});
   function doorSfx() { if (!(G.sfxFile && G.sfxFile('sfx_door_wood', 0.45))) G.sfx('door'); }
   var bellAt = 0;   // chuông vào lớp: tối đa 5 phút một lần
   function bellSfx() { var n = Date.now(); if (n - bellAt < 300000 || !G.sfxFile) return; bellAt = n; setTimeout(function () { G.sfxFile('sfx_school_bell', 0.3); }, 700); }
+  /* Chế độ Bé (kid.js): nhà mở Góc của Bé, trường mở buổi tiếp theo của bé, cửa hàng / nơi nói chuyện thì nói chuyện kiểu bé */
+  function kidOn() { return !!(G.isKid && G.isKid() && scene && scene.city !== 'zh'); }
+  function kidBuilding(b) {
+    if (b.home) { doorSfx(); G.openKid(); return true; }
+    if (b.go && /hall/.test(b.go.scene)) { doorSfx(); bellSfx(); var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); return true; }
+    if (b.life && G.LIFE[b.life]) { doorSfx(); G.openKidTalk(G.LIFE[b.life].npc); return true; }
+    return false;
+  }
   function useBuilding(b) {
+    if (kidOn() && kidBuilding(b)) return;
     if (b.shuttle) { startShuttle(b.shuttle); return; }
     if (b.ride) { G.sfx('door'); G.openRide(b.ride, b.toward); return; }
     if (b.fly) { G.sfx('door'); G.openFlight(scene.city, b.fly); return; }
@@ -834,8 +844,32 @@ var G = window.G || (window.G = {});
     var pp = want.life && personOf(want.life);
     return pp ? { text: want.text + ' (+20 XP mỗi tình huống)', x: pp.x, y: pp.y + 40, h: pp.bs ? pp.bs * 0.75 : 150, label: 'Nói chuyện với ' + G.NPCS[pp.npc].name } : null;
   }
+  /* Chế độ Bé: chưa học buổi hôm nay → tới trường; chưa nói → người gần nhất; chưa chơi trò ôn → về nhà */
+  function kidGoal() {
+    var td = G.today().viec, nx = G.kidNext(), id = sceneId, g = null;
+    if (!td.be && nx) {
+      var what = (nx.lv === 2 ? 'Bé 2 · ' : '') + 'Buổi ' + nx.n + ': ' + nx.name;
+      var sc = bld('school');
+      if (sc) return { text: 'Vào trường học ' + what, x: sc.x, y: sc.y + 18, h: 330, label: 'Vào ' + sc.name };
+      g = id === 'city_en' ? gateTo('campus_en') : id === 'home_en' ? (gateTo('river_en') || gateTo('city_en')) : gateTo('city_en');
+      if (g) return { text: 'Đi tới trường học ' + what, x: g.x, y: g.y, h: 170, label: g.label };
+    }
+    if (!td.beNoi) {
+      var PP = people(), best = null, bd = 1e12;
+      for (var i = 0; i < PP.length; i++) { var n = G.NPCS[PP[i].npc]; if (!n) continue; var dx = PP[i].x - P.x, dy = PP[i].y - P.y; if (dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = PP[i]; } }
+      if (best) return { text: 'Chào ' + G.NPCS[best.npc].name + ' bằng tiếng Anh', x: best.x, y: best.y + 40, h: best.bs ? best.bs * 0.75 : 150, label: 'Nói chuyện với ' + G.NPCS[best.npc].name };
+    }
+    if (!td.beOn && G.kidLearned().length >= 4) {
+      var hm = bld('home');
+      if (hm) return { text: 'Về nhà chơi trò ôn hình', x: hm.x, y: hm.y + 18, h: 260, label: 'Vào nhà · Góc của Bé' };
+      g = id === 'city_en' ? (gateTo('river_en') || gateTo('home_en')) : gateTo('home_en') || gateTo('city_en');
+      if (g) return { text: 'Về nhà chơi trò ôn hình', x: g.x, y: g.y, h: 170, label: g.label };
+    }
+    return null;
+  }
   function goal() {
     if (scene.city === 'zh' && G.ZH_CITY && G.ZH_CITY.indexOf(sceneId) >= 0) return zhGoal();
+    if (kidOn() && scene.kind !== 'hall' && scene.kind !== 'classroom') return kidGoal();
     var nr = nextRoom(), lf = nr ? null : nextLife();
     var tName = nr ? G.NPCS[G.ROOM_TEACHER[nr.door.room]].name : '';
     var ses = nr && G.ROOMS[nr.door.room].group ? G.ROOMS[G.curSession(nr.door.room)] : null;   // phòng nhóm: buổi đang học

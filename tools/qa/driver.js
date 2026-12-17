@@ -11,6 +11,7 @@ window.__qa = (function () {
   function hookSay() { if (G.say && !G.say.__qa) { var o = G.say; G.say = function (t) { said.push(t); return o.apply(this, arguments); }; G.say.__qa = 1; } }
   function vocab(maxLv) {
     var pl = document.getElementById('placement'); if (!pl || pl.style.display === 'none') return 'gone';
+    var who = byText('#placement .pl-who', /Đã học tiếng Anh/); if (who) { click(who); return 'who'; }   // màn Ai đang học? (lần đầu mở app)
     var go = byText('#placement button', /^Bắt đầu/); if (go) { click(go); return 'start'; }
     var grid = pl.querySelector('.pl-yn');
     if (grid && vis(grid)) {
@@ -182,5 +183,21 @@ window.__qa.zhTest = function () {
   }
   if ((s = q.byText('#panel-body button.seal', /^Xong ›$/))) return 'done';
   if ((s = q.byText('#panel-body button.seal', /^Thi lại ›$/))) return 'fail';
+  return 'wait';
+};
+// Góc của Bé (kid.js): chạm đúng hình theo từ máy vừa đọc, bấm Tiếp / Bé nói rồi
+window.__qa.kid = function () {
+  var q = window.__qa, s; q.hook();
+  if (!document.getElementById('panel').classList.contains('open')) return 'closed';
+  if (document.querySelector('#panel-body .kd-end')) return 'done';
+  var grid = document.querySelector('#panel-body .kd-opts');
+  if (grid) {
+    if (grid.querySelector('.kd-opt.ok')) return 'wait';
+    var b = q.all('.kd-opt', grid).filter(function (o) { return o.getAttribute('aria-label') === grid.getAttribute('data-w'); })[0];
+    if (b) { b.click(); return 'tap'; }
+    return 'wait';
+  }
+  if ((s = q.byText('#panel-body button', /^Bé nói rồi/))) { s.click(); return 'said'; }
+  if ((s = document.querySelector('#panel-body .kd-next'))) { s.click(); return 'next'; }
   return 'wait';
 };
