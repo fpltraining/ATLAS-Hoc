@@ -30,7 +30,7 @@ var G = window.G || (window.G = {});
   var R, SC, CAM, HEMI, SUN, cv3, Wc = 1, Hc = 1, loader, TEX = {}, TEXF = {}, MATS = {}, DMATS = {};
   var PLANE, FOLD_T, FOLD_B, BLOBG, BLOBM, GLOW, DIST = [];
   var FLATS = [], POPS = [], BUILD = [], SWAY = [], LAMPS = [], FADE = [], PLATES = [], TLS = [], NPCW = [], TOWN = [], CARS = [], BIRDS = [], PICK = [], STAND = [];
-  var P3 = null, K3 = null, mark, ring, PIN, T = 0, night = 0, wxNow = { cloud: 0.1, rain: 0, gather: 0, kind: 'clear' };
+  var R3ON = false, P3 = null, K3 = null, mark, ring, PIN, T = 0, night = 0, wxNow = { cloud: 0.1, rain: 0, gather: 0, kind: 'clear' };
   var FX = 0, FZ = 0, zoomK = 1, camPos, camLook, snap = true, ST = null, isTouch = 'ontouchstart' in window;
   /* góc camera: YAW quay quanh nhân vật (0 = nhìn về phía bắc như bản cũ), PITCH nâng / hạ góc nhìn (lệch so với mặc định) */
   var YAW = 0, PITCH = 0, BILL = [], billYaw = null;
@@ -280,6 +280,8 @@ var G = window.G || (window.G = {});
       gm.rotation.x = -Math.PI / 2; gm.position.set((d.ox + s.w / 2) * U, 0, (d.oy + s.h / 2) * U); gm.receiveShadow = true; SC.add(gm);
     });
     buildShadows();
+    R3ON = !!(G.R3 && G.R3.on() && W3.city === 'en');   // thành phố 3D thật (bản thử, real3d.js): khu Nhà mình dựng bằng mô hình 3D
+    if (R3ON) G.R3.init({ SC: SC, U: U, R: R, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove });
     DIST.forEach(buildDistrict);
     buildCountry();
     buildTown(); buildCars(); buildBirds(); buildSky(); buildRiver();
@@ -358,8 +360,9 @@ var G = window.G || (window.G = {});
     }
   }
   function buildDistrict(d) {
-    var s = d.s;
+    var s = d.s, r3 = R3ON && G.R3.on(d);
     (s.buildings || []).forEach(function (b) {
+      if (r3 && G.R3.building(d, b)) { BUILD.push({ x: (d.ox + b.x) * U, z: (d.oy + b.y + 20) * U, b: b }); return; }
       var S = b.s || 300, g = card(b.img, d.ox + b.x, d.oy + b.y, S, 0.975, { own: true, fold: 'b' });
       FADE.push(g); blob(S * U * 0.38).position.set((d.ox + b.x) * U, 0.012, (d.oy + b.y - 10) * U);
       BUILD.push({ x: (d.ox + b.x) * U, z: (d.oy + b.y + 20) * U, b: b });
@@ -372,6 +375,7 @@ var G = window.G || (window.G = {});
         fm.scale.set(p.s * U, 1, p.s * U); fm.position.set((d.ox + p.x) * U, 0.02, (d.oy + p.y) * U); fm.renderOrder = 1; SC.add(fm); FLATS.push({ m: fm, ph: Math.random() * 6 });
         return;
       }
+      if (r3 && (G.R3.prop(d, p) || p.r3hide)) return;
       var tree = /tree|willow|plum|bamboo/.test(p.img);   // cây Trường Lạc trấn (liễu, mai, trúc) đung đưa, mờ đi khi che người như cây Brightford
       var g = card(p.img, d.ox + p.x, d.oy + p.y, p.s, 0.96, { own: tree || /fountain|zh_gate/.test(p.img), fold: tree || /bush/.test(p.img) ? 'tree' : /fountain|kiosk|cart|news|chess|well/.test(p.img) ? 'b' : null });
       if (tree) { SWAY.push({ g: g, ph: Math.random() * 6, k: 0.6 + Math.random() * 0.5 }); FADE.push(g); }
@@ -387,6 +391,7 @@ var G = window.G || (window.G = {});
     });
     ((G.PEOPLE && G.PEOPLE[d.id]) || []).forEach(function (o) {
       var n = G.NPCS[o.npc], e = { o: o, d: d, bub: talkBubble() };
+      if (r3 && G.R3.person(d, o, e)) return;
       if (o.bimg) {   // tiệm nhỏ có hình toà nhà: người bán ở bên trong
         var bs = o.bs || 210, g = card(o.bimg, d.ox + o.x, d.oy + o.y + 14, bs, 0.975, { own: true, fold: 'b' }); FADE.push(g);
         g.userData.mesh.userData.pick = { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }; PICK.push(g.userData.mesh);
@@ -408,6 +413,7 @@ var G = window.G || (window.G = {});
       if (o.simg) { var cs = o.ss || 280; card(o.simg, d.ox + o.x, d.oy + o.y + 12, cs, 0.975); }
       e.py = py; NPCW.push(e);
     });
+    if (r3) G.R3.deco(d);
   }
 
   /* ---------- người đi đường: mỗi khu vài người, đi tới điểm ngẫu nhiên rồi dừng nghỉ, gặp người chơi thì chào ---------- */
@@ -427,7 +433,8 @@ var G = window.G || (window.G = {});
     if (W3.city === 'zh') return;   // người đi đường Brightford không sang Trường Lạc trấn; ở đó có 8 người dân đứng ở nơi nói chuyện
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
-      var n = d.id === 'home_en' ? 4 : 6;
+      var n = d.id === 'home_en' ? (R3ON && G.R3.people() && G.R3.on(d) ? 0 : 4) : 6;
+      if (!n) G.R3.walkers(d);
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
         w.d = d; w.wait = Math.random() * 2; w.sp = 1.0 + Math.random() * 0.35; w.t = Math.random() * 3; w.talkCd = 6 + Math.random() * 14; w.sayT = 0;
@@ -469,6 +476,7 @@ var G = window.G || (window.G = {});
     return { g: g, b: b, w: w };
   }
   function buildCars() {
+    if (R3ON) DIST.forEach(function (d) { if (G.R3.on(d)) G.R3.cars(d); });
     // khu có đường xe chạy: Phố mua sắm (Brightford) hoặc khu ghi "road" trong dữ liệu (Khu mới Trường Lạc trấn: làn, vạch qua đường, loại xe)
     var st = null; DIST.forEach(function (d) { if (!st && (d.s.road || d.id === 'street_en')) st = d; });
     if (!st) return;
@@ -759,9 +767,14 @@ var G = window.G || (window.G = {});
   /* ---------- nhân vật chính, Kai ---------- */
   var avCanvas = null, avTex = null, avMesh = null;
   function ensurePlayer(who) {
-    var base = who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
+    var base = R3ON && G.R3.people() ? 'r3' : who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
     if (P3 && P3.base === base) return;
     if (P3) { SC.remove(P3.g); SC.remove(P3.blob); if (P3.um) SC.remove(P3.um); }
+    if (base === 'r3') {   // thành phố 3D thật: nhân vật của mình là người 3D, Kai không đi theo (bản thử)
+      P3 = G.R3.player();
+      if (K3) { SC.remove(K3.g); SC.remove(K3.blob); if (K3.um) SC.remove(K3.um); K3 = null; }
+      return;
+    }
     if (base === 'custom') {   // nhân vật tự tạo: ghép lớp hình lên một tấm canvas, cập nhật mỗi khung
       avCanvas = document.createElement('canvas'); avCanvas.width = avCanvas.height = 256;
       avTex = new THREE.CanvasTexture(avCanvas); avTex.encoding = THREE.sRGBEncoding;
@@ -780,6 +793,7 @@ var G = window.G || (window.G = {});
   function drawPlayer(st) {
     var p = st.P, d = G.WORLD3D[st.id];
     var px = (d.ox + p.x) * U, pz = (d.oy + p.y) * U;
+    if (P3.base === 'r3') { G.R3.drawPlayer(P3, px, pz, !!p.moving, p.dir, st.dt || 0, !!p.hidden); return; }
     headTo(P3, px, pz, p.dir, p.moving);
     P3.x = px; P3.z = pz; P3.moving = p.moving; P3.t = p.t;
     P3.g.visible = P3.blob.visible = !p.hidden;
@@ -983,7 +997,7 @@ var G = window.G || (window.G = {});
     }
     applyYaw();
     var cy = Math.cos(YAW), sy = Math.sin(YAW);
-    var hd0 = 8.4 * zoomK + 0.6, vh0 = 5.2 * zoomK - 0.7, Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
+    var hd0 = R3ON ? 6.4 * zoomK + 0.4 : 8.4 * zoomK + 0.6, vh0 = R3ON ? 3.3 * zoomK - 0.2 : 5.2 * zoomK - 0.7, Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
     var lx = FX - sy * 0.6, lz = FZ - cy * 0.6, k = snap ? 1 : 1 - Math.exp(-dt * 6);
     // nhìn thẳng về phía bắc (góc cũ): không để lộ khoảng giấy trắng ngoài mép bản đồ; xoay đi thì bớt dần việc giữ mép;
     // ra đồng cỏ ngoài các tờ bản đồ thì thôi giữ mép trong 1,5 đơn vị đầu: camera theo người ra tới vòng cảnh xa
@@ -999,7 +1013,7 @@ var G = window.G || (window.G = {});
       if (zMax) cz0 = Math.min(cz0, zMax - 0.6 - 3.48 * zoomK);
       lx += (cx0 - lx) * wgt; lz += (cz0 - lz) * wgt;
     }
-    camLook.x += (lx - camLook.x) * k; camLook.y = 0.7; camLook.z += (lz - camLook.z) * k;
+    camLook.x += (lx - camLook.x) * k; camLook.y = R3ON ? 1.0 : 0.7; camLook.z += (lz - camLook.z) * k;
     var hd = Rr * Math.cos(el), vh = Rr * Math.sin(el);
     camPos.set(camLook.x + sy * hd, camLook.y + vh, camLook.z + cy * hd);
     CAM.position.copy(camPos); CAM.lookAt(camLook);
@@ -1027,7 +1041,7 @@ var G = window.G || (window.G = {});
     var d = G.WORLD3D[st.id];
     if (SH && SH.phase !== 'come') { FX = SH.x * U; FZ = SH.y * U; } else { FX = (d.ox + st.P.x) * U; FZ = (d.oy + st.P.y) * U; }
     drawPlayer(st);
-    updateNpcs(dt, st); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
+    updateNpcs(dt, st); if (R3ON) G.R3.frame(dt, FX, FZ, P3, YAW, K3 && K3.g.visible ? TOWN.concat([K3]) : TOWN); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
     var wind = 1 + wxNow.gather * 2 + wxNow.rain * 1.4;   // gió mạnh trước cơn mưa: cây lắc nhiều hơn
     for (var i = 0; i < SWAY.length; i++) { var sw = SWAY[i]; sw.g.rotation.z = (Math.sin(T * 1.3 * sw.k * Math.min(1.8, wind) + sw.ph) * 0.025 + Math.sin(T * 0.37 + sw.ph) * 0.012) * wind; }
     for (i = 0; i < STAND.length; i++) { var sd = STAND[i]; sd.g.scale.y = 1.24 * (1 + Math.sin(T * 1.6 + sd.ph) * 0.012); }
@@ -1089,7 +1103,8 @@ var G = window.G || (window.G = {});
       country: W3.countryN || 0, far: FARS.length, farShown: FARS.filter(function (f) { return f.g.visible; }).length,
       fx: FX / U, fz: FZ / U, shuttle: SH ? { x: Math.round(SH.x), y: Math.round(SH.y), phase: SH.phase, face: SH.face } : null,
       birdFlip: BIRDS.map(function (b) { return (b.sp.material.map === b.tf ? 'flip' : 'norm') + (b.dir > 0 ? '>' : '<') + b.k; }),
-      player: P3 ? { map: P3.g.userData.mesh.material.map.image ? P3.g.userData.mesh.material.map.image.src.split('/').pop().split('?')[0] : '', y: +P3.g.position.y.toFixed(4) } : null };
+      r3: R3ON ? G.R3.state() : null,
+      player: P3 && P3.base === 'r3' ? { map: 'r3', y: 0 } : P3 ? { map: P3.g.userData.mesh.material.map.image ? P3.g.userData.mesh.material.map.image.src.split('/').pop().split('?')[0] : '', y: +P3.g.position.y.toFixed(4) } : null };
   };
   W3.debugTime = function (dt) { T += dt; };
 })();
