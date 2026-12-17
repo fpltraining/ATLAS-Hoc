@@ -1,10 +1,11 @@
-/* Thành phố 3D thật (bản thử, anh Han 17/12/2026: "muốn app như đang chơi GTA"): khu Nhà mình (home_en) dựng bằng mô hình 3D
-   thay cho tấm giấy: nhà, phòng gym, cây, hàng rào, đèn đường, biển, xe chạy trên con đường cong, người dân và người đi đường
-   có xương, đứng thở, đi, chạy; nhân vật của mình là người 3D, camera thấp sau lưng.
+/* Thành phố 3D thật (bản thử, anh Han 17/12/2026: "muốn app như đang chơi GTA"): các khu Brightford dựng bằng mô hình 3D
+   thay cho tấm giấy: nhà, cửa hàng, bệnh viện, trường, cây, hàng rào, đèn đường, biển, xe chạy (đường cong khu Nhà mình,
+   đường thẳng Phố mua sắm có đèn giao thông); camera thấp sau lưng. Người vẫn là tấm giấy vẽ tay (PEOPLE3D).
    Bật / tắt ở Sảnh → Cài đặt (G.real3dOn, lưu trong máy). Tắt thì app như cũ.
-   Mô hình: Kenney (CC0) City Kit Suburban, City Kit Roads, Car Kit, Animated Characters Protagonists, ở game/assets3d/.
+   Mô hình: Kenney (CC0) City Kit Suburban (s/), City Kit Commercial (m/), City Kit Roads (r/), Car Kit (c/),
+   Animated Characters Protagonists (p/), ở game/assets3d/. Nhà phố thương mại tô màu riêng từng cửa hàng (tint).
    Nạp bằng GLTFLoader (vendor/GLTFLoader.min.js, three.js r128). world3d.js gọi các hàm G.R3.* khi dựng và mỗi khung.
-   Vật chưa có mô hình (bến xe buýt, xe bánh, ghế, thùng rác, đá) vẫn là tấm giấy. */
+   Vật chưa có mô hình (bến xe buýt, xe bánh, ghế, thùng rác, đá, chợ, sân bay, đèn giao thông) vẫn là tấm giấy. */
 var G = window.G || (window.G = {});
 
 (function () {
@@ -14,7 +15,8 @@ var G = window.G || (window.G = {});
   /* người 3D (bản Kenney) anh Han thấy chưa đẹp (17/12/2026): người, Kai vẫn là tấm giấy vẽ tay; bật lại khi có mô hình người đẹp hơn */
   var PEOPLE3D = false;
   R3.people = function () { return PEOPLE3D; };
-  R3.on = function (d) { return !!(G.real3dOn && G.real3dOn() && window.THREE && THREE.GLTFLoader && (!d || d.id === 'home_en')); };
+  var KHU = { home_en: 1, river_en: 1, city_en: 1, street_en: 1, campus_en: 1 };   // các khu Brightford dựng 3D
+  R3.on = function (d) { return !!(G.real3dOn && G.real3dOn() && window.THREE && THREE.GLTFLoader && (!d || KHU[d.id])); };
   function url(p) { return (G.assetBase ? G.assetBase() : '') + BASE + p + '?v=' + (G.APP_VER || '1'); }
 
   /* ---------- nạp mô hình ---------- */
@@ -26,11 +28,12 @@ var G = window.G || (window.G = {});
     if (!own) MAT[key] = n;
     return n;
   }
-  function prep(o, own) {
+  function prep(o, own, tint) {
     o.traverse(function (m) {
       if (!m.isMesh) return;
       m.castShadow = true; m.receiveShadow = true;
       m.material = Array.isArray(m.material) ? m.material.map(function (x) { return lambert(x, own, m.isSkinnedMesh); }) : lambert(m.material, own, m.isSkinnedMesh);
+      if (tint) (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (x) { x.color.multiply(new THREE.Color(tint)); });
     });
     return o;
   }
@@ -90,18 +93,33 @@ var G = window.G || (window.G = {});
       o.x += f[0]; o.y += f[1]; o.r3moved = 1;
     });
   };
-  /* nhà: "Nhà của bạn", phòng gym, hai nhà hàng xóm (chỉ để ngắm, có chặn đường: G.SCENES.home_en.deco) */
-  var BLD = { home: { m: 's/building-type-k.glb', w: 3.1 } };
+  /* nhà: "Nhà của bạn", quán cà phê, bệnh viện, trường; hai nhà hàng xóm ở khu Nhà mình (chỉ để ngắm, có chặn đường: G.SCENES.home_en.deco).
+     Chợ (sạp mở), sân bay (đang xây), bến xe vẫn là tấm giấy vẽ tay. w: bề ngang mặt tiền (đơn vị 3D), k: so với cỡ tấm giấy b.s */
+  var BLD = {
+    home: { m: 's/building-type-k.glb', w: 3.1 },
+    cafe: { m: 'm/building-e.glb', k: 1, tint: 0xf0b98a, parasol: 1 },
+    hospital: { m: 'm/building-n.glb', k: 1, tint: 0xd8f0e4, park: 'c/ambulance.glb' },
+    school: { m: 'm/building-j.glb', k: 0.95, tint: 0xf0d394 }
+  };
   R3.building = function (d, b) {
     var B = BLD[b.id]; if (!B) return false;
-    house(d, b.x, b.y, B.m, B.w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 });
+    var w = B.w || (b.s || 260) * A.U * B.k;
+    house(d, b.x, b.y, B.m, w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint);
     A.plate(b.name, d.ox + b.x, d.oy + b.y + 26, { a: 1 });
+    if (B.parasol) [-0.32, 0.32].forEach(function (f) {   // bàn ô trước quán
+      var h = holder(d.ox + b.x + f * w / A.U, d.oy + b.y + 70, 0);
+      glb('m/detail-parasol-a.glb', function (o) { prep(o); fit(o, { h: 1.15 }); h.add(o); });
+    });
+    if (B.park) {   // xe cứu thương đỗ bên hông bệnh viện
+      var ph = holder(d.ox + b.x + w / A.U * 0.62, d.oy + b.y + 10, Math.PI);
+      glb(B.park, function (o) { prep(o); fit(o, { w: 1.7 }); ph.add(o); });
+    }
     return true;
   };
-  function house(d, x, y, m, w, pk) {
+  function house(d, x, y, m, w, pk, tint) {
     var h = holder(d.ox + x, d.oy + y, 0), e = { h: h, x: (d.ox + x) * A.U, z: (d.oy + y) * A.U, w: w, mats: [] };
     glb(m, function (o) {
-      prep(o, true); fit(o, { wx: w, front: true }); h.add(o);
+      prep(o, true, tint); fit(o, { wx: w, front: true }); h.add(o);
       // chân nhà thật của mô hình thành ô chặn đường (engine.js blockedIn đọc scene.r3box khi bật bản 3D thật)
       h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
       (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
@@ -127,13 +145,22 @@ var G = window.G || (window.G = {});
     glb(m, function (q) { prep(q); fit(q, o); h.add(q); });
     return true;
   };
-  /* người dân đứng ở nơi nói chuyện; quán có hình toà nhà (phòng gym) thì dựng nhà 3D */
+  /* người dân đứng ở nơi nói chuyện; quán có hình toà nhà (phòng gym, các tiệm Phố mua sắm) thì dựng nhà 3D, mỗi tiệm một màu */
+  var SHOP = {
+    'pc_gym.png': { m: 's/building-type-t.glb', k: 1 },
+    'pc_post.png': { m: 'm/building-b.glb', k: 0.92, tint: 0xe8957a },
+    'pc_bank.png': { m: 'm/building-g.glb', k: 0.92, tint: 0xe9d49a },
+    'pc_pharmacy.png': { m: 'm/building-d.glb', k: 0.92, tint: 0x9fd49a },
+    'pc_barber.png': { m: 'm/building-a.glb', k: 0.92, tint: 0xf0b070 },
+    'pc_super.png': { m: 'm/building-k.glb', k: 1.05, tint: 0xf6dc78 }
+  };
   var SKIN = { ben: ['character-large', 'street-masculine'], mia: ['character-feminine', 'skater-feminine'], carlos: ['character-large', 'skater-masculine'],
     dan: ['character-medium', 'skater-masculine'], max: ['character-large', 'adventurer'] };
   var OFF = { dan: [-60, 0], carlos: [30, 0] };   // người đứng sát mép đường: lùi vào vỉa hè cho xe 3D đi qua (dời luôn chỗ nói chuyện, R3.init)
   R3.person = function (d, o, e) {
-    if (o.bimg) {
-      house(d, o.x, o.y + 14, 's/building-type-t.glb', (o.bs || 260) * A.U, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
+    var S = o.bimg && SHOP[o.bimg];
+    if (S) {
+      house(d, o.x, o.y + 14, S.m, (o.bs || 260) * A.U * S.k, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }, S.tint);
       A.plate(o.stall, d.ox + o.x, d.oy + o.y + 40, { a: 1 });
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
@@ -223,7 +250,11 @@ var G = window.G || (window.G = {});
   /* ---------- xe chạy trên con đường cong của khu Nhà mình (đường tâm đo từ tờ bản đồ, px) ---------- */
   var ROAD = [[1200, -60], [1168, 0], [1092, 48], [998, 96], [907, 144], [813, 192], [747, 240], [714, 288], [700, 336], [705, 384], [724, 432], [751, 480],
     [780, 528], [807, 576], [824, 624], [831, 672], [822, 720], [800, 768], [760, 816], [678, 864], [557, 912], [443, 960], [328, 1008], [250, 1045], [130, 1100]];
-  var LANE = [], CAR_M = ['c/sedan.glb', 'c/taxi.glb', 'c/suv.glb', 'c/van.glb', 'c/hatchback-sports.glb'];
+  var LANE = [], CAR_M = ['c/sedan.glb', 'c/taxi.glb', 'c/suv.glb', 'c/van.glb', 'c/hatchback-sports.glb', 'c/delivery.glb'];
+  /* xe 3D cho đường thẳng Phố mua sắm (world3d.js lái xe, dừng đèn đỏ): g là nhóm đã có trong cảnh, mũi xe hướng +z */
+  R3.carModel = function (g) {
+    glb(CAR_M[Math.floor(Math.random() * CAR_M.length)], function (o) { prep(o); fit(o, { w: 1.6 }); g.add(o); });
+  };
   function lanes(d) {
     [-1, 1].forEach(function (side) {   // side 1: làn bên phải theo chiều đi xuống
       var pts = [], len = [0];
@@ -247,6 +278,7 @@ var G = window.G || (window.G = {});
     CARS.push(c);
   }
   R3.cars = function (d) {
+    if (d.id !== 'home_en') return;
     lanes(d);
     LANE.forEach(function (L) { spawn(L, L.total * (0.25 + Math.random() * 0.2)); spawn(L, L.total * (0.65 + Math.random() * 0.2)); });
   };
@@ -294,7 +326,7 @@ var G = window.G || (window.G = {});
     var cy = Math.cos(YAW), sy = Math.sin(YAW);
     HOUSES.forEach(function (h) {
       var rx = h.x - FX, rz = h.z - FZ, fz = rx * sy + rz * cy, fx = rx * cy - rz * sy;
-      var hide = fz > 0.1 && fz < 3.6 && Math.abs(fx) < h.w * 0.6, want = hide ? 0.3 : 1;
+      var hide = fz > 0.1 && fz < 3.6 && Math.abs(fx) < h.w * 0.6, want = hide ? 0.15 : 1;
       h.mats.forEach(function (m) {
         if (Math.abs(m.opacity - want) < 0.01) { if (want === 1 && m.transparent) { m.transparent = false; m.depthWrite = true; m.opacity = 1; } return; }
         m.transparent = true; m.depthWrite = want === 1; m.opacity += (want - m.opacity) * Math.min(1, dt * 6);

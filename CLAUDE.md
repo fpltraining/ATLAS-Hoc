@@ -119,10 +119,11 @@ Từ 24/11/2026 anh Han dùng app để tự học trước, phần UI/UX tính 
 
 ## Thành phố 3D thật (bản thử, anh Han 17/12/2026: "như đang chơi GTA")
 
-- Bật ở Sảnh → Cài đặt → "Thành phố 3D thật (bản thử)" (`G.real3dOn`, `G.setReal3d`, localStorage `cl-real3d`, lưu theo máy; đổi khi đã vào thành phố thì nạp lại trang). Tắt là app như cũ. Chỉ Brightford.
+- Bật ở Sảnh → Cài đặt → "Thành phố 3D thật (bản thử)" (`G.real3dOn`, `G.setReal3d`, localStorage `cl-real3d`, lưu theo máy; đổi khi đã vào thành phố thì nạp lại trang). Tắt là app như cũ. Chỉ Brightford (cả 5 khu).
 - Khi bật, main.js `need3d` nạp thêm `vendor/GLTFLoader.min.js` (three r128, MIT) và `js/real3d.js` (`G.R3`) trước world3d.js. Khu Nhà mình (home_en) dựng bằng mô hình 3D Kenney (CC0, `game/assets3d/`, ghi nguồn ở `game/vendor/CREDITS.md`, ngoại lệ của luật "không vẽ hình bằng code" vì là mô hình làm sẵn): nhà mình, phòng gym, 2 nhà hàng xóm (`G.SCENES.home_en.deco`), cây, chậu cây, hàng rào, đèn, biển; xe 3D chạy hai làn theo đường tâm vẽ tay `ROAD`, phanh khi có người trước mũi xe; camera thấp hơn; nhà 3D che mình thì mờ đi. Người (mình, Kai, người dân, người đi đường) vẫn là tấm giấy vẽ tay: anh Han chê người 3D Kenney (17/12/2026), mã người 3D còn trong real3d.js, bật bằng `PEOPLE3D` khi có mô hình đẹp hơn (định dựng từ chính hình nhân vật của app bằng Higgsfield image_to_3d có xương, khoảng 35–38 credit mỗi nhân vật, chờ anh nạp credit). Officer Dan, Carlos đứng sát mép đường nên dời lên vỉa hè khi bật (`OFF`, dời cả chỗ nói chuyện).
-- Chân nhà 3D thành ô chặn đường tính từ mô hình (`scene.r3box`, engine.js `blockedIn`, chỉ khi bật). Vật chưa có mô hình (bến xe buýt, xe bánh mì, ghế, thùng rác, đá, nấm, hòm thư) vẫn là tấm giấy.
-- Làm tiếp nếu anh Han duyệt: các khu khác, nhân vật theo màn tạo nhân vật, Kai 3D, đèn tối, kiểm thử QA có bật cờ.
+- **Cả 5 khu Brightford** (17/12/2026, `KHU` trong real3d.js): Phố mua sắm có 5 tiệm là nhà phố Kenney City Kit Commercial (`assets3d/m/`), mỗi tiệm một màu (`SHOP` theo `bimg`, `tint`), xe 3D chạy đường thẳng của world3d.js (`CAR3`, `G.R3.carModel`, vẫn dừng đèn đỏ, phanh khi có người); Trung tâm: quán cà phê có bàn ô, bệnh viện có xe cứu thương đỗ bên hông (`BLD`), chợ và sân bay vẫn là tấm giấy; Khuôn viên: trường nhiều tầng; Bờ sông: cây, đèn 3D. Cây, bụi, đèn, biển mọi khu thay bằng mô hình (`R3.prop`).
+- Chân nhà 3D thành ô chặn đường tính từ mô hình (`scene.r3box`, engine.js `blockedIn`, chỉ khi bật). Vật chưa có mô hình (bến xe buýt, xe bánh mì, ghế, thùng rác, đá, nấm, hòm thư, đèn giao thông, đài phun nước, cầu, thuyền) vẫn là tấm giấy.
+- Làm tiếp nếu anh Han duyệt: nhân vật theo màn tạo nhân vật, Kai 3D, đèn tối, Trường Lạc trấn, kiểm thử QA có bật cờ.
 
 ## Quy tắc làm việc
 
