@@ -24,7 +24,9 @@ var G = window.G || (window.G = {});
   function lambert(m, own, skin) {   // vật liệu Lambert (nhẹ cho iPad) giữ màu và hình của mô hình
     var key = m.uuid + (skin ? 's' : '');
     if (!own && MAT[key]) return MAT[key];
-    var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, skinning: !!skin, side: THREE.FrontSide });
+    // tự sáng một phần như tấm giấy (world3d.js carCard): bóng đổ nhẹ, màu không xỉn xám; bảng màu đã chỉnh sang tông giấy kem (tools/art/grade3d.py)
+    var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, skinning: !!skin, side: THREE.FrontSide,
+      emissive: skin ? 0x000000 : 0x3e3a35, emissiveMap: skin ? null : m.map || null });
     if (!own) MAT[key] = n;
     return n;
   }
@@ -33,7 +35,7 @@ var G = window.G || (window.G = {});
       if (!m.isMesh) return;
       m.castShadow = true; m.receiveShadow = true;
       m.material = Array.isArray(m.material) ? m.material.map(function (x) { return lambert(x, own, m.isSkinnedMesh); }) : lambert(m.material, own, m.isSkinnedMesh);
-      if (tint) (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (x) { x.color.multiply(new THREE.Color(tint)); });
+      if (tint) (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (x) { x.color.multiply(new THREE.Color(tint)); x.emissive.multiply(new THREE.Color(tint)); });
     });
     return o;
   }
@@ -132,16 +134,13 @@ var G = window.G || (window.G = {});
   R3.deco = function (d) {
     (d.s.deco || []).forEach(function (q) { house(d, q.x, q.y, q.m, q.w * A.U, null); });
   };
-  /* cây, hàng rào, đèn, biển: có mô hình thì thay tấm giấy */
+  /* cây, hàng rào: có mô hình thì thay tấm giấy. Đèn đường, biển gỗ, bụi hoa giữ tấm giấy vẽ tay (anh Han 17/12/2026: hợp màu tranh hơn) */
   R3.prop = function (d, p) {
     var m = null, o = {};
     if (/tree/.test(p.img)) { m = p.s >= 240 ? 's/tree-large.glb' : 's/tree-small.glb'; o.h = p.s * A.U * 0.95; }
-    else if (/bush|flowerbox/.test(p.img)) { m = 's/planter.glb'; o.w = p.s * A.U * 0.75; }
     else if (/fence/.test(p.img)) { m = 's/fence-1x3.glb'; o.w = p.s * A.U; }
-    else if (/lamp/.test(p.img)) { m = 'r/light-curved.glb'; o.h = p.s * A.U * 1.15; }
-    else if (/signpost/.test(p.img)) { m = 'r/road-sign-street.glb'; o.h = p.s * A.U * 1.05; }
     if (!m) return false;
-    var h = holder(d.ox + p.x, d.oy + p.y, /lamp/.test(p.img) ? Math.PI / 2 : 0);
+    var h = holder(d.ox + p.x, d.oy + p.y, 0);
     glb(m, function (q) { prep(q); fit(q, o); h.add(q); });
     return true;
   };

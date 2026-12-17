@@ -377,7 +377,8 @@ var G = window.G || (window.G = {});
       }
       if (r3 && (G.R3.prop(d, p) || p.r3hide)) return;
       var tree = /tree|willow|plum|bamboo/.test(p.img);   // cây Trường Lạc trấn (liễu, mai, trúc) đung đưa, mờ đi khi che người như cây Brightford
-      var g = card(p.img, d.ox + p.x, d.oy + p.y, p.s, 0.96, { own: tree || /fountain|zh_gate/.test(p.img), fold: tree || /bush/.test(p.img) ? 'tree' : /fountain|kiosk|cart|news|chess|well/.test(p.img) ? 'b' : null });
+      // đài phun nước tròn: bản 3D thật (camera thấp) không gập đôi tấm giấy, gập thì vành hồ bị méo (anh Han 17/12/2026)
+      var g = card(p.img, d.ox + p.x, d.oy + p.y, p.s, 0.96, { own: tree || /fountain|zh_gate/.test(p.img), fold: tree || /bush/.test(p.img) ? 'tree' : r3 && /fountain/.test(p.img) ? null : /fountain|kiosk|cart|news|chess|well/.test(p.img) ? 'b' : null });
       if (tree) { SWAY.push({ g: g, ph: Math.random() * 6, k: 0.6 + Math.random() * 0.5 }); FADE.push(g); }
       else if (/zh_gate/.test(p.img)) FADE.push(g);   // cổng chào: đi qua thì mờ đi, không che người
       if (/traffic_light/.test(p.img)) TLS.push({ x: (d.ox + p.x) * U, z: (d.oy + p.y) * U, s: p.s, pop: g.userData.pop });
