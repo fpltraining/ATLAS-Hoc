@@ -71,12 +71,22 @@ var G = window.G || (window.G = {});
   /* thư viện 3D (three.js ~600 KB) và js/world3d.js chỉ nạp khi vào thành phố (taste-skill perf: mở app nhẹ hơn);
      nạp sẵn ở nền vài giây sau khi mở app để lúc bấm "Vào Brightford" không phải chờ. SW giữ sẵn hai tệp này để chạy offline. */
   var goCity0 = G.goCity, load3dQ = null;
+  /* thành phố 3D thật (bản thử khu Nhà mình, anh Han 17/12/2026): bật ở Sảnh → Cài đặt, lưu trong máy này */
+  G.real3dOn = function () { try { return localStorage.getItem('cl-real3d') === '1'; } catch (e) { return false; } };
+  G.setReal3d = function (on) {
+    try { if (on) localStorage.setItem('cl-real3d', '1'); else localStorage.removeItem('cl-real3d'); } catch (e) {}
+    if (window.G.W3D && G.W3D.ready) location.reload();   // bản 3D đã dựng: nạp lại trang để dựng theo cách mới
+  };
   function need3d(cb) {
     if (window.THREE && G.W3D) { cb(); return; }
     if (load3dQ) { load3dQ.push(cb); return; }
     load3dQ = [cb];
     var done = function () { var q = load3dQ; load3dQ = null; for (var i = 0; i < q.length; i++) q[i](); };
-    G.loadScript('vendor/three.min.js', function () { G.loadScript('js/world3d.js', done); });
+    G.loadScript('vendor/three.min.js', function () {
+      if (!G.real3dOn()) { G.loadScript('js/world3d.js', done); return; }
+      // thành phố 3D thật (bản thử): thêm bộ đọc mô hình glTF và real3d.js trước world3d.js
+      G.loadScript('vendor/GLTFLoader.min.js', function () { G.loadScript('js/real3d.js', function () { G.loadScript('js/world3d.js', done); }); });
+    });
     setTimeout(function () { if (load3dQ) done(); }, 15000);   // mạng hỏng: vẫn vào được thành phố (vẽ 2D)
   }
   G.need3d = need3d;

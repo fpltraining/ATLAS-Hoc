@@ -5,6 +5,8 @@ Anh Han duyệt dùng ngày 21/11/2026 (sau khi xem "Phòng thử ConnectLife").
 | Tệp | Nguồn | Phiên bản | Giấy phép | Dùng ở đâu |
 |---|---|---|---|---|
 | `three.min.js` | github.com/mrdoob/three.js | | MIT (`three.LICENSE`) | Bản đồ 3D |
+| `GLTFLoader.min.js` | github.com/mrdoob/three.js (examples/js/loaders/GLTFLoader.js, thu gọn bằng terser) | r128 | MIT (`three.LICENSE`) | Đọc mô hình 3D `.glb` cho Thành phố 3D thật (real3d.js), nạp khi bật |
+| `../assets3d/**` (nhà, cây, đèn, biển, xe, người có xương và hoạt ảnh Idle / Walk / Run) | Kenney: City Kit Suburban, City Kit Roads, Car Kit, Animated Characters Protagonists (kenney.nl, tải qua opengameart.org) | | CC0 (`../assets3d/LICENSE-kenney.txt`) | Thành phố 3D thật, bản thử khu Nhà mình (real3d.js) |
 | `lottie_light.min.js` | github.com/airbnb/lottie-web | 5.13.0 | MIT (`lottie.LICENSE`) | Phát hoạt ảnh làm sẵn (pháo giấy `G.confetti`), nạp khi cần |
 | `anime.min.js` | github.com/juliangarnier/anime | 3.2.2 (bản ES5) | MIT (`anime.LICENSE`) | `G.enter`, `G.pop`, `G.countUp` (util.js) |
 | `auto-animate.js` | github.com/formkit/auto-animate | 0.10.2 | MIT (`auto-animate.LICENSE`) | Trò xếp câu (lesson.js). Bọc lại thành `window.autoAnimate` |

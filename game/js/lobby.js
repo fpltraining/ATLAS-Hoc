@@ -380,6 +380,7 @@ var G = window.G || (window.G = {});
     P.set.appendChild(G.el('div.tg-list',
       !zh && G.setKid ? G.switchRow('child', 'Chế độ Bé (4–7 tuổi)', 'Bé chưa biết đọc: học bằng hình, nghe và nói ở Góc của Bé. Tắt khi bé đọc được chữ để học Tầng 1.', G.isKid(), function (on) { G.setKid(on); G.renderLobby(); }) : null,
       G.switchRow('bell', 'Âm thanh', 'Tiếng bấm, tiếng đúng sai, tiếng ăn mừng', G.S.caiDat.amThanh !== false, function (on) { G.S.caiDat.amThanh = on; G.save(); }),
+      !zh && G.setReal3d ? G.switchRow('map', 'Thành phố 3D thật (bản thử)', 'Khu Nhà mình ở Brightford dựng bằng mô hình 3D: nhà, cây, xe chạy, người dân cử động. Máy yếu thì tắt.', G.real3dOn(), function (on) { G.setReal3d(on); }) : null,
       G.switchRow('piano', 'Nhạc nền', 'Nhạc nhẹ khi đi trong thành phố', G.musicOn(), function (on) { G.setMusic(on); }),
       G.canListen ? G.switchRow('mic', 'Dùng micro khi luyện nói', 'Máy nghe bạn nói và chấm điểm phát âm', G.micOn(), function (on) { G.setMic(on); }) : null,
       G.track ? G.switchRow('chart', 'Gửi số liệu ẩn danh', 'Giúp sửa lỗi và làm bài tốt hơn. Không gửi tên, email hay câu bạn nói.', G.S.caiDat.soLieu !== false, function (on) { G.S.caiDat.soLieu = on; G.save(); }) : null));
