@@ -42,13 +42,34 @@ var G = window.G || (window.G = {});
     return { k: k, all: all };
   }
   /* "Bắt đầu từ đây": một việc nên làm ngay bây giờ (đầu vào → nhiệm vụ hôm nay theo thứ tự → rương → đi dạo) */
+  /* Chế độ Bé: việc tiếp theo trong 3 việc của bé, rồi rương, rồi Góc của Bé */
+  function kidHere() {
+    var d = G.today(), p = G.dayProgress(), Q = G.QUESTS || [];
+    for (var j = 0; j < Q.length; j++) if (!d.viec[Q[j].id]) {
+      var q = Q[j];
+      return { ic: q.ic3, k: 'Việc ' + (p.done + 1) + '/' + p.all, t: q.name, s: G.questHint(q.id) + ' · khoảng ' + q.min + ' phút', go: function () { G.questAct(q.id); }, b: 'Học ngay' };
+    }
+    if (!d.ruong && G.claimChest) return { ic: 'gift', t: 'Mở rương hôm nay', s: '+30 XP vì bé xong cả ' + p.all + ' việc', go: function () { G.claimChest(); G.goLobby(); }, b: 'Mở rương' };
+    return { ic: 'star', t: 'Bé xong việc hôm nay rồi!', s: 'Chơi thêm ở Góc của Bé hoặc vào Brightford đi dạo cùng Kai.', go: G.openKid, b: 'Góc của Bé' };
+  }
+  /* Sảnh của bé: Góc của Bé (buổi tiếp theo, 16 buổi), thống kê */
+  function kidHome(el) {
+    var ks = G.kidStats(), nx = G.kidNext();
+    el.appendChild(G.el('h2.sec', 'Góc của Bé'));
+    el.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openKid }, G.bigIc('child', 'Góc của Bé · ' + ks.done + '/' + ks.all + ' buổi'),
+      G.el('span', nx ? 'Tiếp: Buổi ' + nx.n + ' · ' + nx.name + ' · nghe, chạm hình, nói theo, không cần biết đọc' : 'Bé học xong cả ' + ks.all + ' buổi · chơi trò ôn hình và nói mỗi ngày')));
+    el.appendChild(G.el('p.small.faint', 'Dành cho bé 4–7 tuổi. Bé đọc được chữ rồi thì tắt Chế độ Bé ở tab Cài đặt để học tiếp Tầng 1 Nền tảng như người lớn (tiến độ của bé vẫn giữ).'));
+    el.appendChild(G.el('h2.sec', 'Thống kê'));
+    if (G.studyChart) el.appendChild(G.studyChart());
+  }
   function startHere() {
+    if (G.isKid && G.isKid()) return kidHere();
     var dv = G.S.dauVao, place = function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); };
     if (G.openPlacement && !dv) return { ic: 'target', t: 'Làm bài kiểm tra đầu vào', s: 'Khoảng 12–15 phút · app xếp bạn vào đúng tầng', go: place, b: 'Bắt đầu' };
     if (G.openPlacement && !dv.ban) return { ic: 'target', t: 'Làm lại bài kiểm tra đầu vào', s: 'Bài mới có phần Từ vựng và chấm chặt hơn để xếp đúng tầng · khoảng 12–15 phút', go: place, b: 'Làm lại' };
     var d = G.today(), p = G.dayProgress(), Q = G.QUESTS || [], order = ['bai', 'tu', 'on', 'doc', 'noi'];
     // đã học xong buổi đầu bằng kết quả nhanh: mời làm bài đầy đủ một lần
-    if (G.openPlacement && dv.nhanh && d.viec.bai) return { ic: 'target', t: 'Làm bài đầu vào đầy đủ', s: 'Nghe, Đọc, Giao tiếp, Nói · 12–15 phút · xếp tầng chính xác hơn, giỏi thì lên thẳng Tầng 4', go: place, b: 'Làm bài' };
+    if (G.openPlacement && dv.nhanh && !dv.tuChon && d.viec.bai) return { ic: 'target', t: 'Làm bài đầu vào đầy đủ', s: 'Nghe, Đọc, Giao tiếp, Nói · 12–15 phút · xếp tầng chính xác hơn, giỏi thì lên thẳng Tầng 4', go: place, b: 'Làm bài' };
     for (var i = 0; i < order.length; i++) {
       if (d.viec[order[i]]) continue;
       for (var j = 0; j < Q.length; j++) if (Q[j].id === order[i]) {
@@ -130,6 +151,7 @@ var G = window.G || (window.G = {});
           : G.el('button.clay-btn', { onclick: function () { G.goCity(lastCity()); } }, 'Vào Brightford ›'),
         sh0 ? G.el('button.hero-next', { onclick: sh0.go }, G.ic3(sh0.ic, 'ic3-s'), G.el('span', 'Việc nên làm: ' + sh0.t + ' ›')) : null,
         G.el('p.hero-prog', zh ? (function () { var f = G.zhFloorNow(), c = G.zhFloorCount(f), st = G.ROADMAP_ZH[f - 1]; return st.name + ' · ' + c.k + '/' + c.all + ' phòng · ' + G.S.xp + ' XP'; })()
+          : G.isKid && G.isKid() ? 'Góc của Bé · ' + G.kidStats().done + '/' + G.kidStats().all + ' buổi · ' + G.S.xp + ' XP'
           : (function () { var f = G.enFloorNow(), c = floorCount(f), st = G.ROADMAP_EN && G.ROADMAP_EN[f - 1]; return (st ? st.name : 'Tầng ' + f) + ' · ' + c.k + '/' + c.all + ' buổi · ' + G.S.xp + ' XP'; })())
       )
     ));
@@ -160,6 +182,24 @@ var G = window.G || (window.G = {});
 
     // lộ trình tới đầu ra giao tiếp: mỗi tầng một Chứng chỉ ConnectLife, cuối cùng là Tốt nghiệp ConnectLife
     if (zh) G.zhRoad(P.road);
+    else if (G.isKid && G.isKid()) {
+      var kst = G.kidStats(), knx = G.kidNext(), kb = G.el('i');
+      kb.style.transform = 'scaleX(' + (kst.all ? kst.done / kst.all : 0) + ')';
+      P.road.appendChild(G.el('div.here-card',
+        G.el('span.sh-k', G.ic3('pin', 'ic3-s'), 'Bé đang ở đây'),
+        G.el('div.here-h', G.el('b', 'Góc của Bé'), G.el('span.road-cefr', '4–7 tuổi')),
+        G.el('div.here-n', G.el('b', kst.done + '/' + kst.all), G.el('span', ' buổi đã học')),
+        G.el('span.qs-bar', kb),
+        G.el('div.small', 'Bé nghe hiểu và nói được khoảng 130 từ quen thuộc (màu, số, con vật, gia đình, đồ ăn…) và 16 câu ngắn như “I like apples.”, “I can run.”.'),
+        knx ? G.el('button.btn.seal.sh-go', { onclick: function () { G.openKidSession(knx.id); } }, 'Học tiếp: Buổi ' + knx.n + ' · ' + knx.name + ' ›') : null));
+      P.road.appendChild(G.el('div.road', [
+        ['1', 'Góc của Bé', '4–7 tuổi', 'Nghe, chạm hình, nói theo: 16 buổi, không cần biết đọc.', kst.done >= kst.all ? 'Đã xong' : 'Đang học'],
+        ['2', 'Tầng 1 · Nền tảng', 'A0 – A1', 'Khi bé đã đọc được chữ: tắt Chế độ Bé ở Cài đặt, học tiếp như người lớn.', 'Sau Góc của Bé']
+      ].map(function (r, i) {
+        return G.el('div.road-step' + (i === 0 ? (kst.done >= kst.all ? '.got' : '.here') : ''), G.el('div.road-dot', r[0]),
+          G.el('div.road-body', G.el('b', r[1] + ' '), G.el('span.road-cefr', r[2]), G.el('div.small', r[3]), G.el('span.road-tag', G.ic3(i === 0 ? 'pin' : 'lock', 'ic3-s'), r[4])));
+      })));
+    }
     else if (G.ROADMAP_EN) {
       var cur = G.enFloorNow(), certs = (G.S.totNghiep && G.S.totNghiep.en) || {};
       // Bạn đang ở đây: tầng đang học, đã qua bao nhiêu buổi, buổi tiếp theo (một nút cam)
@@ -252,7 +292,9 @@ var G = window.G || (window.G = {});
         G.el('button.btn.seal.sh-go', { onclick: sh.go }, sh.b + ' ›')));
       // 2. Nhiệm vụ hôm nay: 5 việc, mỗi việc một nút Làm ngay, rương +30 XP
       if (G.questList) P.home.appendChild(G.questList({ noSeal: true, more: true, onChange: function () { G.goLobby(); } }));
-      // 3. Học thêm, ôn, đo trình độ
+      // 3. Học thêm, ôn, đo trình độ (Chế độ Bé: Góc của Bé thay các phần của người lớn)
+      if (!zh && G.isKid && G.isKid()) kidHome(P.home);
+      else {
       P.home.appendChild(G.el('h2.sec', 'Học thêm và ôn tập'));
       if (zh) {
         var zf = G.zhFloorNow(), zc = G.zhFloorCount(zf), due = G.srsDue ? G.srsDue().length : 0;
@@ -283,7 +325,7 @@ var G = window.G || (window.G = {});
         var dv = G.S.dauVao;
         P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); } },
           G.bigIc('target', 'Trình độ đầu vào' + (dv ? ': ' + G.levelName(dv.lv) : '')),
-          G.el('span', dv && !dv.ban ? 'Bài đầu vào đã sửa (thêm phần Từ vựng, chấm chặt hơn) · nên làm lại để xếp đúng tầng' : dv && dv.nhanh ? 'Kết quả nhanh theo vốn từ · làm bài đầy đủ 4 kỹ năng để xếp chính xác hơn' : dv ? 'Làm ngày ' + dv.luc.slice(8, 10) + '/' + dv.luc.slice(5, 7) + (dv.tv !== undefined && dv.tv !== null ? ' · Từ vựng ' + G.PLACE_EN.levels[dv.tv] : '') + ' · Nghe ' + G.PLACE_EN.levels[dv.nghe] + ' · Đọc ' + G.PLACE_EN.levels[dv.doc] + ' · Giao tiếp ' + G.PLACE_EN.levels[dv.gt] + ' · Nói ' + (dv.noi === null ? 'chưa đo' : G.PLACE_EN.levels[dv.noi]) + ' · bấm để làm lại'
+          G.el('span', dv && !dv.ban ? 'Bài đầu vào đã sửa (thêm phần Từ vựng, chấm chặt hơn) · nên làm lại để xếp đúng tầng' : dv && dv.tuChon ? 'Bạn chọn bắt đầu từ đầu · học một thời gian thấy dễ thì làm bài để lên tầng cao hơn' : dv && dv.nhanh ? 'Kết quả nhanh theo vốn từ · làm bài đầy đủ 4 kỹ năng để xếp chính xác hơn' : dv ? 'Làm ngày ' + dv.luc.slice(8, 10) + '/' + dv.luc.slice(5, 7) + (dv.tv !== undefined && dv.tv !== null ? ' · Từ vựng ' + G.PLACE_EN.levels[dv.tv] : '') + ' · Nghe ' + G.PLACE_EN.levels[dv.nghe] + ' · Đọc ' + G.PLACE_EN.levels[dv.doc] + ' · Giao tiếp ' + G.PLACE_EN.levels[dv.gt] + ' · Nói ' + (dv.noi === null ? 'chưa đo' : G.PLACE_EN.levels[dv.noi]) + ' · bấm để làm lại'
             : 'Chưa làm · 4 kỹ năng theo CEFR, 3–12 phút')));
       }
       // luyện phát âm theo lỗi của mình (bắt lỗi trước nếu chưa làm)
@@ -296,6 +338,7 @@ var G = window.G || (window.G = {});
       P.home.appendChild(G.el('h2.sec', 'Thống kê'));
       if (G.studyChart) P.home.appendChild(G.studyChart());
       P.home.appendChild(G.weeklyChart());
+      }
       }
     }
     P.me.appendChild(G.el('h2.sec', 'Rank và huy hiệu'));
@@ -329,6 +372,7 @@ var G = window.G || (window.G = {});
     ));
     // cài đặt dạng nút gạt (mẫu "toggles" của taste-skill)
     P.set.appendChild(G.el('div.tg-list',
+      !zh && G.setKid ? G.switchRow('child', 'Chế độ Bé (4–7 tuổi)', 'Bé chưa biết đọc: học bằng hình, nghe và nói ở Góc của Bé. Tắt khi bé đọc được chữ để học Tầng 1.', G.isKid(), function (on) { G.setKid(on); G.renderLobby(); }) : null,
       G.switchRow('bell', 'Âm thanh', 'Tiếng bấm, tiếng đúng sai, tiếng ăn mừng', G.S.caiDat.amThanh !== false, function (on) { G.S.caiDat.amThanh = on; G.save(); }),
       G.switchRow('piano', 'Nhạc nền', 'Nhạc nhẹ khi đi trong thành phố', G.musicOn(), function (on) { G.setMusic(on); }),
       G.canListen ? G.switchRow('mic', 'Dùng micro khi luyện nói', 'Máy nghe bạn nói và chấm điểm phát âm', G.micOn(), function (on) { G.setMic(on); }) : null,

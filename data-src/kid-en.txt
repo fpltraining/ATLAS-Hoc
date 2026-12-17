@@ -1,0 +1,150 @@
+# Góc của Bé (4–7 tuổi, chưa cần biết đọc): 16 buổi × 8 từ có hình + 1 câu nói mẫu.
+# Dựng: node tools/build-kid.mjs <thư mục gói @iconify-json/fluent-emoji-flat đã giải nén>
+# Dòng "## mã | tên buổi | icon 3D (G.ic3) | câu mẫu | nghĩa câu"
+# Dòng từ: "từ tiếng Anh | nghĩa | tên icon Fluent Emoji Flat"
+## be-01 | Chào hỏi | wave | Hello! How are you? | Xin chào! Bạn khoẻ không?
+hello | xin chào | waving-hand
+goodbye | tạm biệt | smiling-face-with-smiling-eyes
+thank you | cảm ơn | folded-hands
+yes | vâng, có | thumbs-up
+no | không | cross-mark
+good morning | chào buổi sáng | sunrise
+good night | chúc ngủ ngon | night-with-stars
+I love you | con yêu bố mẹ | red-heart
+## be-02 | Màu sắc | sparkles | It's red. | Nó màu đỏ.
+red | màu đỏ | red-circle
+blue | màu xanh dương | blue-circle
+yellow | màu vàng | yellow-circle
+green | màu xanh lá | green-circle
+orange | màu cam | orange-circle
+purple | màu tím | purple-circle
+pink | màu hồng | pink-heart
+brown | màu nâu | brown-circle
+## be-03 | Đếm số | numbers | I am five. | Con lên năm tuổi.
+one | số một | keycap-1
+two | số hai | keycap-2
+three | số ba | keycap-3
+four | số bốn | keycap-4
+five | số năm | keycap-5
+six | số sáu | keycap-6
+seven | số bảy | keycap-7
+eight | số tám | keycap-8
+nine | số chín | keycap-9
+ten | số mười | keycap-10
+## be-04 | Con vật trong nhà | house | It's a cat. | Đó là con mèo.
+cat | con mèo | cat
+dog | con chó | dog
+fish | con cá | fish
+bird | con chim | bird
+duck | con vịt | duck
+chicken | con gà | chicken
+pig | con lợn | pig
+cow | con bò | cow
+## be-05 | Gia đình | people | I love my mom. | Con yêu mẹ của con.
+mom | mẹ | woman
+dad | bố | man
+sister | chị, em gái | girl
+brother | anh, em trai | boy
+baby | em bé | baby
+grandma | bà | old-woman
+grandpa | ông | old-man
+family | gia đình | people-hugging
+## be-06 | Trái cây | apple | I like apples. | Con thích ăn táo.
+apple | quả táo | red-apple
+banana | quả chuối | banana
+orange | quả cam | tangerine
+grapes | quả nho | grapes
+mango | quả xoài | mango
+watermelon | quả dưa hấu | watermelon
+strawberry | quả dâu tây | strawberry
+pineapple | quả dứa | pineapple
+## be-07 | Cơ thể | child | Touch your nose. | Chạm vào mũi nào.
+eye | con mắt | eye
+ear | cái tai | ear
+nose | cái mũi | nose
+mouth | cái miệng | mouth
+hand | bàn tay | raised-hand
+foot | bàn chân | foot
+leg | cái chân | leg
+tooth | cái răng | tooth
+## be-08 | Ăn và uống | coffee | I want milk, please. | Con muốn uống sữa ạ.
+milk | sữa | glass-of-milk
+water | nước | droplet
+rice | cơm | cooked-rice
+egg | quả trứng | egg
+bread | bánh mì | bread
+cake | bánh ngọt | birthday-cake
+ice cream | kem | soft-ice-cream
+juice | nước ép | beverage-box
+## be-09 | Đồ chơi | gift | This is my ball. | Đây là quả bóng của con.
+ball | quả bóng | soccer-ball
+teddy bear | gấu bông | teddy-bear
+kite | con diều | kite
+balloon | quả bóng bay | balloon
+robot | rô bốt | robot
+crayon | bút sáp màu | crayon
+puzzle | trò xếp hình | puzzle-piece
+drum | cái trống | drum
+## be-10 | Quần áo | bags | Put on your hat. | Đội mũ vào nào.
+hat | cái mũ | billed-cap
+shirt | áo phông | t-shirt
+dress | váy | dress
+pants | quần dài | jeans
+socks | đôi tất | socks
+shoes | đôi giày | running-shoe
+coat | áo khoác | coat
+glasses | kính mắt | glasses
+## be-11 | Bé làm gì? | rocket | I can run. | Con chạy được.
+run | chạy | person-running
+walk | đi bộ | person-walking
+swim | bơi | person-swimming
+sleep | ngủ | sleeping-face
+eat | ăn | fork-and-knife-with-plate
+drink | uống | cup-with-straw
+sing | hát | microphone
+dance | nhảy múa | woman-dancing
+## be-12 | Cảm xúc | star | I am happy. | Con đang vui.
+happy | vui | grinning-face-with-smiling-eyes
+sad | buồn | crying-face
+angry | tức giận | angry-face
+scared | sợ | fearful-face
+tired | mệt | tired-face
+hungry | đói | face-savoring-food
+sleepy | buồn ngủ | sleepy-face
+surprised | ngạc nhiên | astonished-face
+## be-13 | Trời và cây cỏ | sun | Look at the sun! | Nhìn ông mặt trời kìa!
+sun | mặt trời | sun
+moon | mặt trăng | crescent-moon
+star | ngôi sao | star
+cloud | đám mây | cloud
+rain | mưa | cloud-with-rain
+rainbow | cầu vồng | rainbow
+tree | cái cây | deciduous-tree
+flower | bông hoa | cherry-blossom
+## be-14 | Sở thú | ticket | I see a lion. | Con nhìn thấy con sư tử.
+lion | con sư tử | lion
+tiger | con hổ | tiger
+elephant | con voi | elephant
+monkey | con khỉ | monkey
+bear | con gấu | bear
+giraffe | con hươu cao cổ | giraffe
+zebra | con ngựa vằn | zebra
+rabbit | con thỏ | rabbit
+## be-15 | Xe cộ | bus | I go by bus. | Con đi xe buýt.
+car | ô tô | automobile
+bus | xe buýt | bus
+bike | xe đạp | bicycle
+train | tàu hoả | locomotive
+plane | máy bay | airplane
+boat | con thuyền | sailboat
+taxi | xe taxi | taxi
+truck | xe tải | delivery-truck
+## be-16 | Trong nhà | door | Where is the cup? | Cái cốc đâu rồi?
+bed | cái giường | bed
+chair | cái ghế | chair
+door | cửa ra vào | door
+window | cửa sổ | window
+clock | đồng hồ | mantelpiece-clock
+cup | cái cốc | teacup-without-handle
+spoon | cái thìa | spoon
+toothbrush | bàn chải đánh răng | toothbrush

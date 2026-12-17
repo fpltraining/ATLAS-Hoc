@@ -312,13 +312,19 @@ var G = window.G || (window.G = {});
     })();
   };
   var askT = 0;
+  /* chọn nhân vật xong: bé vào thẳng Buổi 1 của Góc của Bé; người lớn nghe lời mở đầu, vào thành phố và mở buổi học đầu */
+  function afterCreate() {
+    if (G.isKid && G.isKid()) { G.goLobby(); setTimeout(function () { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); }, 700); return; }
+    G.introStory(function () { G.goCity('en'); firstLesson(); });
+  }
   function flow() {
     if (!G.S.nhanVat && !G.S.dauVao) {
       // lần đầu: kiểm tra nhanh 3 phút (Từ vựng) → chọn nhân vật → lời mở đầu → vào thành phố và mở ngay buổi học đầu
-      G.openPlacement(function () { G.openCreator(function () { G.introStory(function () { G.goCity('en'); firstLesson(); }); }); }, { first: true, quick: true });
+      // lần đầu: Ai đang học? (bé 4–7 tuổi → Góc của Bé, mới bắt đầu → Tầng 1 Buổi 1, đã biết → kiểm tra nhanh 3 phút)
+      G.openPlacement(function () { G.openCreator(afterCreate); }, { first: true, quick: true });
     } else if (!G.S.nhanVat) {
       // đã làm bài kiểm tra nhưng thoát trước khi chọn nhân vật
-      G.openCreator(function () { G.introStory(function () { G.goCity('en'); firstLesson(); }); });
+      G.openCreator(afterCreate);
     } else {
       // người đang học: chưa có kết quả đầu vào thì phải làm trước khi vào sảnh
       G.renderLobby();

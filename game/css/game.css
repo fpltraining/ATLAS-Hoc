@@ -1528,3 +1528,77 @@ html:not(.in-city) .rotate { display: none !important; }
 .wr-tools { flex-wrap: wrap; gap: 6px; }
 .wr-tools .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
 .wr-next { margin-top: 8px; min-height: 48px; }
+
+/* ---------- Ai đang học? (lần đầu mở app) và Góc của Bé (kid.js, trẻ 4–7 tuổi) ---------- */
+.pl-whos { display: grid; gap: 12px; }
+.pl-who { text-align: left; }
+.pl-start { border-color: var(--coral); }
+.kd-hello { display: flex; gap: 12px; align-items: center; background: var(--paper); border: 1.5px solid var(--line); border-radius: 18px; padding: 10px 14px; }
+.kd-hello div { display: flex; flex-direction: column; gap: 2px; }
+.kd-hello b { font-size: 19px; }
+.kd-kai { width: 72px; height: 72px; object-fit: contain; flex: none; }
+.kd-go { margin-top: 12px; width: 100%; }
+.kd-pic { display: inline-grid; place-items: center; }
+.kd-pic svg { width: 100%; height: 100%; display: block; }
+.kd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.kd-ses { min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; background: var(--paper); border: 1.5px solid var(--line); border-radius: 16px; text-align: center; }
+.kd-ses.done { border-color: var(--jade); background: var(--jade-soft); }
+.kd-ses.next { border-color: var(--coral); }
+.kd-ses.lock { opacity: .55; }
+.kd-ses b { font-size: 14px; line-height: 1.3; }
+.kd-pic-s { width: 44px; height: 44px; }
+.kd-stars { display: inline-flex; gap: 2px; }
+.kd-star .ic3 { width: 20px; height: 20px; filter: grayscale(1); opacity: .35; }
+.kd-star.on .ic3 { filter: none; opacity: 1; }
+.kd-parent { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; background: var(--cream); border: 1.5px dashed var(--line); border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+.kd-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.kd-steps span { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--line); color: var(--soft); }
+.kd-steps span.on { background: var(--coral); color: #fff; }
+.kd-steps span.done { background: var(--jade-soft); color: var(--jade); }
+.kd-box { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.kd-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 14px; background: var(--paper); border: 1.5px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-2); }
+.kd-pic-big { width: min(46vw, 200px); height: min(46vw, 200px); }
+.kd-pic-m { width: 64px; height: 64px; }
+.kd-pics { display: flex; gap: 10px; }
+.kd-word { font-size: 34px; line-height: 1.2; text-align: center; }
+.kd-say .kd-word { font-size: 28px; }
+.kd-vi { color: var(--soft); font-size: 16px; text-align: center; }
+.kd-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; width: 100%; }
+.kd-row .btn { min-height: 56px; font-size: 18px; padding: 10px 22px; }
+.kd-again { display: inline-flex; align-items: center; gap: 6px; }
+.kd-dots { display: flex; gap: 6px; justify-content: center; }
+.kd-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.kd-dots i.on { background: var(--jade); }
+.kd-dots i.cur { background: var(--coral); }
+.kd-listen { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 22px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--paper); font-size: 18px; font-weight: 650; }
+.kd-listen .ic3 { width: 40px; height: 40px; }
+.kd-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 440px; }
+.kd-opts.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kd-opt { aspect-ratio: 1; display: grid; place-items: center; padding: 14%; background: var(--paper); border: 2px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-2); transition: transform .2s var(--ease-ui), border-color .2s var(--ease-ui); }
+.kd-opt .kd-pic { width: 100%; height: 100%; }
+.kd-opt:active { transform: translateY(1px) scale(.985); }
+.kd-opt.ok { border-color: var(--jade); background: var(--jade-soft); }
+.kd-opt.no { border-color: var(--coral); animation: kdShake .4s var(--ease-ui); }
+.kd-opt.hint { border-color: var(--jade); }
+@keyframes kdShake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.kd-mic { display: inline-flex; align-items: center; gap: 8px; min-height: 64px; padding: 10px 26px; border-radius: 99px; border: 0; background: var(--coral); color: #fff; font-size: 19px; font-weight: 700; }
+.kd-mic .ic3 { width: 36px; height: 36px; }
+.kd-mic.on { background: var(--jade); }
+.kd-skip { font-size: 15px; }
+.kd-fb { min-height: 28px; font-size: 18px; font-weight: 650; text-align: center; }
+.kd-fb.good { color: var(--jade); }
+.kd-fb.try { color: var(--coral); }
+.kd-end { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 10px 0; }
+.kd-end .btn { width: 100%; max-width: 420px; }
+.kd-cup, .kd-end .lot { width: 96px; height: 96px; }
+.kd-end .kd-star .ic3 { width: 34px; height: 34px; }
+@media (prefers-reduced-motion: reduce) { .kd-opt.no { animation: none; } }
+/* màn thấp (iPhone nằm ngang): hình chọn xếp một hàng, hình thẻ nhỏ lại để thấy đủ nút */
+@media (max-height: 520px) {
+  .kd-opts { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 620px; }
+  .kd-opts.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 480px; }
+  .kd-pic-big { width: 110px; height: 110px; }
+  .kd-card { padding: 10px 14px; gap: 2px; }
+  .kd-word { font-size: 28px; }
+  .kd-box { gap: 10px; }
+}
