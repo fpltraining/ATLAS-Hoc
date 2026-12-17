@@ -265,7 +265,7 @@ G.SCENES.home_en.props = [
   { img: 'pc_tree_green.png', x: 1470, y: 1000, s: 290, r: 24 }, { img: 'pc_tree_birch.png', x: 940, y: 1000, s: 270, r: 22 },
   { img: 'pc_tree_maple.png', x: 120, y: 930, s: 240, r: 20 },
   { img: 'pc_bush_orange.png', x: 60, y: 560, s: 120, r: 34 }, { img: 'pc_bush_white.png', x: 430, y: 760, s: 120, r: 34 },
-  { img: 'pc_bush_orange.png', x: 900, y: 280, s: 110, r: 32 }, { img: 'pc_bush_white.png', x: 1330, y: 780, s: 110, r: 32 },
+  { img: 'pc_bush_orange.png', x: 900, y: 280, s: 110, r: 32 }, { img: 'pc_bush_white.png', x: 1330, y: 780, s: 110, r: 32, r3hide: true },
   { img: 'pc_flowerbox.png', x: 120, y: 640, s: 110, r: 34 }, { img: 'pc_mailbox.png', x: 415, y: 625, s: 100, r: 14 },
   { img: 'pc_fence.png', x: 330, y: 790, s: 130, r: 46 }, { img: 'pc_fence.png', x: 200, y: 790, s: 130, r: 46 },
   { img: 'pc_signpost.png', x: 590, y: 330, s: 130, r: 12 },
@@ -274,6 +274,12 @@ G.SCENES.home_en.props = [
   { img: 'pc_bin.png', x: 990, y: 515, s: 80, r: 14 },
   { img: 'pc_rock.png', x: 1050, y: 980, s: 90, r: 26 }, { img: 'pc_rock_moss.png', x: 300, y: 960, s: 110, r: 30 },
   { img: 'pc_mushroom.png', x: 30, y: 760, s: 90, r: 18 }, { img: 'pc_mushroom.png', x: 1340, y: 960, s: 80, r: 16 }
+];
+/* Thành phố 3D thật (bản thử, real3d.js): hai nhà hàng xóm chỉ để ngắm trên bãi cỏ bên phải và bãi đất nâu; chỉ chặn đường khi bật bản 3D thật
+   (x, y: giữa mặt trước nhà, w: bề ngang px; ô chặn đường tính từ mô hình: scene.r3box) */
+G.SCENES.home_en.deco = [
+  { m: 's/building-type-c.glb', x: 1290, y: 455, w: 200 },
+  { m: 's/building-type-f.glb', x: 1180, y: 880, w: 280 }
 ];
 
 /* Khu đời sống Brightford: vào trong là gặp người bán / bác sĩ */
