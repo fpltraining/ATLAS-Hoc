@@ -45,6 +45,7 @@ var G = window.G || (window.G = {});
       box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
   }
   /* bắt đầu không cần bài kiểm tra: ghi trình độ A0 (tự chọn), rồi màn "Bạn bắt đầu ở đây" */
+  function st0() { return G.S.be || (G.S.be = {}); }
   function begin(kind) {
     var rec = { lv: 0, tv: 0, nghe: null, doc: null, gt: null, noi: null, luc: G.vnNow(), dung: 0, tong: 0, ban: 2, nhanh: 1, tuChon: 1 };
     if (kind === 'be') rec.be = 1;
@@ -57,11 +58,14 @@ var G = window.G || (window.G = {});
     screen();
     if (kind === 'be') {
       var s1 = G.KID_EN && G.KID_EN.sessions[0];
-      head('Bé bắt đầu ở đây', 'Góc của Bé · Buổi 1' + (s1 ? ': ' + s1.name : ''), '16 buổi, mỗi buổi khoảng 10 phút. Không cần biết đọc: bé nghe, chạm vào hình, rồi nói theo.');
+      var b2 = G.KID_EN && G.KID_EN.b2 && G.KID_EN.b2[0], cap2 = !!(G.S.be && G.S.be.cap === 2);
+      head('Bé bắt đầu ở đây', cap2 && b2 ? 'Góc của Bé · Bé 2 · Buổi 1: ' + b2.name : 'Góc của Bé · Bé 1 · Buổi 1' + (s1 ? ': ' + s1.name : ''), cap2 ? 'Bé 2: chữ cái, đọc từ, hỏi đáp, truyện ngắn. Mỗi buổi khoảng 12 phút.' : '16 buổi, mỗi buổi khoảng 10 phút. Không cần biết đọc: bé nghe, chạm vào hình, rồi nói theo.');
       box.appendChild(G.el('div.pl-plan', G.el('b', 'Lộ trình của bé:'), G.el('ul',
-        G.el('li', 'Góc của Bé: 16 buổi, khoảng 130 từ quen thuộc (chào hỏi, màu, số, con vật, gia đình, đồ ăn…) và 16 câu ngắn như “I like apples.”.'),
-        G.el('li', 'Mỗi ngày 3 việc nhỏ, khoảng 20 phút: học 1 buổi, chơi trò ôn hình, nói 5 từ.'),
-        G.el('li', 'Bé đọc được chữ rồi: tắt Chế độ Bé ở Sảnh → Cài đặt để học tiếp Tầng 1 Nền tảng.'))));
+        G.el('li', (cap2 ? 'Bé 1 (bỏ qua vì bé đã biết): ' : 'Bé 1 · Nghe và nói (4–7 tuổi): ') + '16 buổi, khoảng 130 từ quen thuộc (chào hỏi, màu, số, con vật, gia đình, đồ ăn…) và 16 câu ngắn như “I like apples.”.'),
+        G.el('li', 'Bé 2 · Chữ cái và đọc (6–9 tuổi): 16 buổi, chữ cái A–Z, đọc từ, hỏi đáp, truyện ngắn. Xong Bé 2 là lên Tầng 1 Nền tảng như người lớn.'),
+        G.el('li', 'Mỗi ngày 3 việc nhỏ, khoảng 20 phút: học 1 buổi, chơi trò ôn hình, nói tiếng Anh (cả khi đi dạo Brightford). Bố mẹ đổi số phút và ngày học ở Góc của Bé.'))));
+      if (!cap2 && b2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { st0().cap = 2; G.save(); begin('be'); } }, 'Bé đã biết màu, số, con vật bằng tiếng Anh? Bắt đầu ở Bé 2 ›'));
+      if (cap2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { delete st0().cap; G.save(); begin('be'); } }, 'Bắt đầu lại từ Bé 1'));
       box.appendChild(G.el('p.small.faint', 'Bố mẹ ngồi cùng bé. Bé nói chưa rõ vẫn được khen và đi tiếp, không bị kẹt. Có micro thì máy nghe bé nói, không có thì bố mẹ bấm “Bé nói rồi”.'));
       box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, 'Tiếp: chọn nhân vật cho bé ›'));
     } else {

@@ -54,11 +54,13 @@ var G = window.G || (window.G = {});
   }
   /* Sảnh của bé: Góc của Bé (buổi tiếp theo, 16 buổi), thống kê */
   function kidHome(el) {
-    var ks = G.kidStats(), nx = G.kidNext();
+    var ks = G.kidStats(), nx = G.kidNext(), L = G.kidLevel();
     el.appendChild(G.el('h2.sec', 'Góc của Bé'));
-    el.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openKid }, G.bigIc('child', 'Góc của Bé · ' + ks.done + '/' + ks.all + ' buổi'),
-      G.el('span', nx ? 'Tiếp: Buổi ' + nx.n + ' · ' + nx.name + ' · nghe, chạm hình, nói theo, không cần biết đọc' : 'Bé học xong cả ' + ks.all + ' buổi · chơi trò ôn hình và nói mỗi ngày')));
-    el.appendChild(G.el('p.small.faint', 'Dành cho bé 4–7 tuổi. Bé đọc được chữ rồi thì tắt Chế độ Bé ở tab Cài đặt để học tiếp Tầng 1 Nền tảng như người lớn (tiến độ của bé vẫn giữ).'));
+    el.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openKid }, G.bigIc('child', 'Góc của Bé · ' + (L === 3 ? 'xong Bé 2' : G.kidLvName() + ' · ' + ks.done + '/' + ks.all + ' buổi')),
+      G.el('span', nx ? 'Tiếp: ' + (nx.lv === 2 ? 'Bé 2 · ' : '') + 'Buổi ' + nx.n + ' · ' + nx.name : 'Bé xong Bé 2 · sẵn sàng lên Tầng 1 Nền tảng')));
+    if (L === 3) el.appendChild(G.el('button.btn.seal', { onclick: G.kidToFloor1 }, 'Lên Tầng 1 · Nền tảng ›'));
+    if (G.kidPlanCard) el.appendChild(G.kidPlanCard());
+    el.appendChild(G.el('p.small.faint', 'Bé 1 (4–7 tuổi): nghe, chạm hình, nói theo. Bé 2 (6–9 tuổi): chữ cái, đọc từ, truyện ngắn, là cầu nối lên Tầng 1. Bé cũng vào được Brightford: vào trường học buổi tiếp theo, gặp ai cũng nói chuyện được.'));
     el.appendChild(G.el('h2.sec', 'Thống kê'));
     if (G.studyChart) el.appendChild(G.studyChart());
   }
@@ -151,7 +153,7 @@ var G = window.G || (window.G = {});
           : G.el('button.clay-btn', { onclick: function () { G.goCity(lastCity()); } }, 'Vào Brightford ›'),
         sh0 ? G.el('button.hero-next', { onclick: sh0.go }, G.ic3(sh0.ic, 'ic3-s'), G.el('span', 'Việc nên làm: ' + sh0.t + ' ›')) : null,
         G.el('p.hero-prog', zh ? (function () { var f = G.zhFloorNow(), c = G.zhFloorCount(f), st = G.ROADMAP_ZH[f - 1]; return st.name + ' · ' + c.k + '/' + c.all + ' phòng · ' + G.S.xp + ' XP'; })()
-          : G.isKid && G.isKid() ? 'Góc của Bé · ' + G.kidStats().done + '/' + G.kidStats().all + ' buổi · ' + G.S.xp + ' XP'
+          : G.isKid && G.isKid() ? 'Góc của Bé · ' + (G.kidLevel() === 2 ? 'Bé 2 · ' : '') + G.kidStats().done + '/' + G.kidStats().all + ' buổi · ' + G.S.xp + ' XP'
           : (function () { var f = G.enFloorNow(), c = floorCount(f), st = G.ROADMAP_EN && G.ROADMAP_EN[f - 1]; return (st ? st.name : 'Tầng ' + f) + ' · ' + c.k + '/' + c.all + ' buổi · ' + G.S.xp + ' XP'; })())
       )
     ));
@@ -183,21 +185,25 @@ var G = window.G || (window.G = {});
     // lộ trình tới đầu ra giao tiếp: mỗi tầng một Chứng chỉ ConnectLife, cuối cùng là Tốt nghiệp ConnectLife
     if (zh) G.zhRoad(P.road);
     else if (G.isKid && G.isKid()) {
-      var kst = G.kidStats(), knx = G.kidNext(), kb = G.el('i');
+      var kst = G.kidStats(), knx = G.kidNext(), kL = G.kidLevel(), kb = G.el('i'), k1 = G.kidStats(1), k2 = G.kidStats(2), ke = G.kidEta();
       kb.style.transform = 'scaleX(' + (kst.all ? kst.done / kst.all : 0) + ')';
       P.road.appendChild(G.el('div.here-card',
         G.el('span.sh-k', G.ic3('pin', 'ic3-s'), 'Bé đang ở đây'),
-        G.el('div.here-h', G.el('b', 'Góc của Bé'), G.el('span.road-cefr', '4–7 tuổi')),
+        G.el('div.here-h', G.el('b', kL === 3 ? 'Xong Bé 2' : G.kidLvName()), G.el('span.road-cefr', kL >= 2 ? '6–9 tuổi' : '4–7 tuổi')),
         G.el('div.here-n', G.el('b', kst.done + '/' + kst.all), G.el('span', ' buổi đã học')),
         G.el('span.qs-bar', kb),
-        G.el('div.small', 'Bé nghe hiểu và nói được khoảng 130 từ quen thuộc (màu, số, con vật, gia đình, đồ ăn…) và 16 câu ngắn như “I like apples.”, “I can run.”.'),
-        knx ? G.el('button.btn.seal.sh-go', { onclick: function () { G.openKidSession(knx.id); } }, 'Học tiếp: Buổi ' + knx.n + ' · ' + knx.name + ' ›') : null));
+        G.el('div.small', ke.r1 + ke.r2 ? 'Theo kế hoạch hiện tại (' + G.kidPerDay() + ' buổi mỗi ngày, ' + ke.dpw + ' ngày một tuần): bé lên Tầng 1 khoảng ' + ke.d2 + '.' : 'Bé sẵn sàng lên Tầng 1 Nền tảng.'),
+        knx ? G.el('button.btn.seal.sh-go', { onclick: function () { G.openKidSession(knx.id); } }, 'Học tiếp: ' + (knx.lv === 2 ? 'Bé 2 · ' : '') + 'Buổi ' + knx.n + ' · ' + knx.name + ' ›')
+          : G.el('button.btn.seal.sh-go', { onclick: G.kidToFloor1 }, 'Lên Tầng 1 · Nền tảng ›')));
+      P.road.appendChild(G.kidPlanCard());
       P.road.appendChild(G.el('div.road', [
-        ['1', 'Góc của Bé', '4–7 tuổi', 'Nghe, chạm hình, nói theo: 16 buổi, không cần biết đọc.', kst.done >= kst.all ? 'Đã xong' : 'Đang học'],
-        ['2', 'Tầng 1 · Nền tảng', 'A0 – A1', 'Khi bé đã đọc được chữ: tắt Chế độ Bé ở Cài đặt, học tiếp như người lớn.', 'Sau Góc của Bé']
-      ].map(function (r, i) {
-        return G.el('div.road-step' + (i === 0 ? (kst.done >= kst.all ? '.got' : '.here') : ''), G.el('div.road-dot', r[0]),
-          G.el('div.road-body', G.el('b', r[1] + ' '), G.el('span.road-cefr', r[2]), G.el('div.small', r[3]), G.el('span.road-tag', G.ic3(i === 0 ? 'pin' : 'lock', 'ic3-s'), r[4])));
+        ['1', 'Bé 1 · Nghe và nói', '4–7 tuổi', 'Không cần biết đọc: 16 buổi, khoảng 130 từ quen thuộc và 16 câu ngắn như “I like apples.”.', k1.done >= k1.all ? 'Đã xong' : kL === 1 ? 'Đang học · ' + k1.done + '/' + k1.all : 'Bỏ qua (bé đã biết)', kL === 1],
+        ['2', 'Bé 2 · Chữ cái và đọc', '6–9 tuổi', 'Cầu nối lên Tầng 1: chữ cái A–Z, âm sh ch th wh, đọc từ, hỏi đáp, truyện ngắn 3 câu. 16 buổi.', k2.done >= k2.all ? 'Đã xong' : kL === 2 ? 'Đang học · ' + k2.done + '/' + k2.all : 'Sau Bé 1', kL === 2],
+        ['3', 'Tầng 1 · Nền tảng', 'A0 – A1', 'Học như người lớn: phát âm, từ và câu dùng nhiều nhất, theo kế hoạch từng ngày.', kL === 3 ? 'Sẵn sàng' : 'Sau Bé 2', kL === 3]
+      ].map(function (r) {
+        var got = /^Đã xong|^Bỏ qua/.test(r[4]);
+        return G.el('div.road-step' + (got ? '.got' : r[5] ? '.here' : ''), G.el('div.road-dot', r[0]),
+          G.el('div.road-body', G.el('b', r[1] + ' '), G.el('span.road-cefr', r[2]), G.el('div.small', r[3]), G.el('span.road-tag', G.ic3(got ? 'check' : r[5] ? 'pin' : 'lock', 'ic3-s'), r[4])));
       })));
     }
     else if (G.ROADMAP_EN) {

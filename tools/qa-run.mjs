@@ -151,6 +151,32 @@ async function kidFlow() {
   const st = await P.ev(() => ({ kid: G.isKid(), b: Object.keys(G.S.be.b), p: G.dayProgress(), chest: !!G.today().ruong, tuChon: G.S.dauVao && G.S.dauVao.tuChon }));
   report.push(`Bé 4–7 tuổi: ${st.kid ? 'Chế độ Bé' : 'CHƯA BẬT Chế độ Bé'}, buổi 1 ${r1}${auto ? ' (tự mở)' : ''}, ôn ${log.beOn}, nói ${log.beNoi}, nhiệm vụ ${st.p.done}/${st.p.all}, rương ${st.chest ? 'đã mở' : 'chưa'}`);
   if (!(st.kid && st.b.indexOf('be-01') >= 0 && auto && st.p.done === st.p.all && st.chest && log.beOn === 'done' && log.beNoi === 'done')) problems.push('Bé 4–7 tuổi chưa chạy hết ngày học đầu');
+  // cầu nối Bé 2: xong Bé 1 thì lên Bé 2, học trọn buổi b2-01 (chữ cái, đọc từ, hỏi đáp, truyện ngắn); xong Bé 2 thì có nút lên Tầng 1
+  await P.ev(() => { G.KID_EN.sessions.forEach((s) => { G.S.be.b[s.id] = G.S.be.b[s.id] || { sao: 2 }; }); G.save(); G.openKid(); }); await wait(1200);
+  const lv2 = await P.ev(() => ({ lv: G.kidLevel(), nx: G.kidNext().id, plan: !!document.querySelector('#panel-body .kd-plan') }));
+  await P.ev(() => G.openKidSession('b2-01')); await wait(1200);
+  const r2 = await kidLoop(P, 300); await P.shot('be-3-be2');
+  const b2 = await P.ev(() => ({ done: !!G.S.be.b['b2-01'], nx: G.kidNext() && G.kidNext().id }));
+  await P.ev(() => { G.KID_EN.b2.forEach((s) => { G.S.be.b[s.id] = G.S.be.b[s.id] || { sao: 2 }; }); G.save(); G.closeLesson(); G.goLobby(); }); await wait(1200);
+  const up = await P.ev(() => ({ lv: G.kidLevel(), btn: !!__qa.byText('#lobby button', /Lên Tầng 1/) }));
+  report.push(`Bé 2: lên Bé 2 ${lv2.lv === 2 ? 'đúng' : 'SAI'} (tiếp ${lv2.nx}, ${lv2.plan ? 'có' : 'THIẾU'} Kế hoạch của bé), buổi b2-01 ${r2}, tiếp theo ${b2.nx}; xong Bé 2: ${up.lv === 3 && up.btn ? 'có nút Lên Tầng 1' : 'THIẾU nút Lên Tầng 1'}`);
+  if (!(lv2.lv === 2 && lv2.nx === 'b2-01' && lv2.plan && r2 === 'done' && b2.done && b2.nx === 'b2-02' && up.lv === 3 && up.btn)) problems.push('Bé 2 (cầu nối lên Tầng 1) chưa chạy hết');
+  // bé vào thành phố: nhiệm vụ chỉ tới trường, vào trường mở buổi của bé, gặp người dân nói chuyện kiểu bé
+  await P.ev(() => { delete G.S.be.b['b2-16']; G.today().viec = {}; G.save(); document.querySelectorAll('.modal, .cgate').forEach((m) => m.remove()); G.goCity('en'); }); await wait(6000);
+  await P.ev(() => __qa.common());
+  const kc = { goal: await P.ev(() => G.debugState().goal) };
+  await P.ev(() => { const b = G.SCENES.campus_en.buildings.filter((x) => x.id === 'school')[0]; G.enterScene('campus_en', { x: b.x, y: b.y + 40, dir: 'up' }); }); await wait(1500);
+  kc.near = await P.ev(() => G.debugState().near);
+  await P.ev(() => document.getElementById('act').click()); await wait(1500);
+  kc.school = await P.ev(() => document.getElementById('panel').classList.contains('open') && document.getElementById('panel-title').textContent);
+  await P.ev(() => { G.closeLesson(); const p = G.PEOPLE.home_en.filter((x) => G.NPCS[x.npc])[0]; G.enterScene('home_en', { x: p.x, y: p.y + 60, dir: 'up' }); }); await wait(1500);
+  kc.near2 = await P.ev(() => G.debugState().near);
+  await P.ev(() => document.getElementById('act').click()); await wait(1500);
+  kc.talk = await P.ev(() => document.getElementById('panel-title').textContent);
+  kc.r = await kidLoop(P, 120); await P.shot('be-4-city-talk');
+  kc.noi = await P.ev(() => !!G.today().viec.beNoi);
+  report.push(`Bé vào Brightford: nhiệm vụ "${kc.goal}"; trường → "${kc.school}"; gặp người dân (${kc.near2}) → "${kc.talk}" ${kc.r}${kc.noi ? ', tính việc Nói' : ''}`);
+  if (!(/trường/.test(kc.goal || '') && /Bé 2 · /.test(kc.school || '') && /^Nói chuyện với/.test(kc.talk || '') && kc.r === 'done' && kc.noi)) problems.push('Bé vào thành phố chưa chạy đúng (trường / nói chuyện)');
   P.errs.forEach((e) => problems.push('be lỗi JS: ' + e)); [...new Set(P.fails)].forEach((f) => problems.push('be tệp hỏng: ' + f));
   await P.ctx.close();
   // người mới chọn "Mới bắt đầu": khỏi kiểm tra, vào thẳng Tầng 1 Buổi 1
