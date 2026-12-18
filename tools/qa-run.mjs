@@ -61,14 +61,38 @@ const seed = (o) => Object.assign({ v: 1, nhanVat: 'han', ten: 'Minh', xp: 400, 
 const dv = (lv) => ({ lv, tv: lv, nghe: lv, doc: lv, gt: lv, noi: null, luc: '2026-11-20T09:00:00+07:00', dung: 12, tong: 20, ban: 2 });
 
 // ---------- 1. người học mới ----------
-async function newLearner(dev, maxLv, tag) {
-  const P = await page(dev);
-  for (let i = 0; i < 80; i++) { const r = await P.ev((lv) => __qa.vocab(lv), maxLv); if (r === 'gone') break; await wait(r === 'result' ? 1000 : 450); }
-  const placed = await P.ev(() => G.S.dauVao && G.S.dauVao.lv);
-  await P.ev(() => { const i = document.querySelector('.cr-name'); if (i) i.value = 'Lan'; const b = document.querySelector('.cr-go'); if (b) b.click(); });
+/* lần đầu mở app (anh Han 18/12/2026): tạo nhân vật 3D → lời mở đầu → ra phố, ghim đỏ chỉ trường → vào trường làm bài xếp lớp */
+async function creator(P, name, tag) {
+  await P.p.waitForSelector('.cr-go', { timeout: 30000 });
+  const three = await P.ev(() => !!document.querySelector('.cr3'));
+  if (three) await P.p.waitForFunction(() => { const x = document.querySelector('.cr3-wait'); return x && x.style.display === 'none'; }, null, { timeout: 90000 }).catch(() => {});
+  const ready = three && await P.ev(() => document.querySelector('.cr3-wait').style.display === 'none');
+  if (three) { await P.ev(() => { const t = __qa.byText('.cr3-tab', /^Nón$/); if (t) t.click(); const o = document.querySelectorAll('.cr3-opt')[1]; if (o) o.click(); }); await wait(2500); }
+  if (tag) await P.shot(tag + '-0-creator');
+  await P.ev((n) => { const i = document.querySelector('.cr-name'); if (i) i.value = n; const b = document.querySelector('.cr-go'); if (b) b.click(); }, name);
   await wait(600);
   for (let i = 0; i < 10; i++) { const t = await P.ev(() => { const b = __qa.byText('.modal button', /Tiếp|Ra khỏi nhà/); if (!b) return null; b.click(); return 1; }); if (!t) break; await wait(350); }
-  await wait(9000); await P.shot(tag + '-1-city');
+  await wait(9000);
+  const st = await P.ev(() => ({ goal: G.debugState() && G.debugState().goal, ngoai: !!G.S.ngoai, pic: !!(G.avPic && G.avPic()) }));
+  if (three && !(ready && st.ngoai && st.pic)) problems.push((tag || name) + ': tạo nhân vật 3D chưa xong (xem trước ' + ready + ', lưu ' + st.ngoai + ', ảnh ' + st.pic + ')');
+  // vào trường như người chơi đi tới cửa
+  await P.ev(() => { const b = G.SCENES.campus_en.buildings.filter((x) => x.id === 'school')[0]; G.enterScene('campus_en', { x: b.x, y: b.y + 40, dir: 'up' }); }); await wait(1500);
+  await P.ev(() => document.getElementById('act').click()); await wait(1200);
+  const test = await P.ev(() => !!document.getElementById('placement') && document.getElementById('placement').style.display === 'block');
+  if (!/trường/i.test(st.goal || '') || !test) problems.push((tag || name) + ': chưa được dẫn tới trường làm bài xếp lớp (ghim "' + st.goal + '", bài ' + (test ? 'mở' : 'KHÔNG mở') + ')');
+  return { three, ready, goal: st.goal, test };
+}
+async function newLearner(dev, maxLv, tag) {
+  const P = await page(dev);
+  const cr = await creator(P, 'Lan', tag);
+  await P.shot(tag + '-1-city');
+  const steps = [];
+  for (let i = 0; i < 400; i++) { const r = await P.ev((lv) => __qa.vocab(lv), maxLv); steps.push(r); if (r === 'gone') break; await wait(r === 'result' ? 1000 : /mcq/.test(r) ? 700 : 450); }
+  const placed = await P.ev(() => G.S.dauVao && G.S.dauVao.lv);
+  report.push(tag + ' các bước bài xếp lớp: ' + steps.join(' ') + ' · dauVao ' + JSON.stringify(await P.ev(() => G.S.dauVao)));
+  if (placed === undefined || placed === null) problems.push(tag + ': bài xếp lớp chưa xong, dừng ở "' + steps.slice(-3).join(' / ') + '"');
+  await wait(2500);
+  report.push(`Người mới ${tag}: nhân vật ${cr.three ? '3D' + (cr.ready ? '' : ' (CHƯA DỰNG)') : '2D'}, ghim "${cr.goal}", bài xếp lớp ${cr.test ? 'mở ở trường' : 'KHÔNG MỞ'}`);
   const id = await P.ev(() => { const nl = G.nextLesson(); return nl && nl.id; });
   const auto = await P.ev(() => document.getElementById('panel').classList.contains('open'));
   if (!auto) await P.ev((x) => G.openLesson(x), id);
@@ -134,10 +158,9 @@ async function newLearner(dev, maxLv, tag) {
 async function kidFlow() {
   const kidLoop = async (P, max) => { let r = ''; for (let i = 0; i < max; i++) { const c = await P.ev(() => __qa.common()); if (c) { await wait(400); continue; } r = await P.ev(() => __qa.kid()); if (r === 'done' || r === 'closed') break; await wait(r === 'tap' ? 1400 : r === 'said' ? 1800 : 500); } return r; };
   const P = await page('iPhone 15');
+  await creator(P, 'Bin');
   await P.ev(() => __qa.byText('#placement .pl-who', /Bé 4/).click()); await wait(600);
-  await P.ev(() => document.querySelector('#placement .pl-go').click()); await wait(800);
-  await P.ev(() => { const i = document.querySelector('.cr-name'); if (i) i.value = 'Bin'; const b = document.querySelector('.cr-go'); if (b) b.click(); });
-  await wait(2500);
+  await P.ev(() => document.querySelector('#placement .pl-go').click()); await wait(2500);
   const auto = await P.ev(() => document.getElementById('panel').classList.contains('open'));
   const r1 = await kidLoop(P, 300);
   await P.shot('be-1-buoi1');
@@ -182,13 +205,10 @@ async function kidFlow() {
   await P.ctx.close();
   // người mới chọn "Mới bắt đầu": khỏi kiểm tra, vào thẳng Tầng 1 Buổi 1
   const Q = await page('iPad Pro 11 landscape');
+  await creator(Q, 'Lan');
   await Q.ev(() => __qa.byText('#placement .pl-who', /Mới bắt đầu/).click()); await wait(600);
   const title = await Q.ev(() => document.querySelector('#placement h1').textContent);
-  await Q.ev(() => document.querySelector('#placement .pl-go').click()); await wait(800);
-  await Q.ev(() => { const i = document.querySelector('.cr-name'); if (i) i.value = 'Lan'; const b = document.querySelector('.cr-go'); if (b) b.click(); });
-  await wait(600);
-  for (let i = 0; i < 10; i++) { const t = await Q.ev(() => { const b = __qa.byText('.modal button', /Tiếp|Ra khỏi nhà/); if (!b) return null; b.click(); return 1; }); if (!t) break; await wait(350); }
-  await wait(9000);
+  await Q.ev(() => document.querySelector('#placement .pl-go').click()); await wait(2500);
   const nq = await Q.ev(() => ({ kid: G.isKid(), lv: G.S.dauVao.lv, tu: G.S.dauVao.tuChon, open: document.getElementById('panel').classList.contains('open'), nl: G.nextLesson().id }));
   report.push(`Mới bắt đầu (không kiểm tra): "${title}", buổi đầu ${nq.nl}${nq.open ? ' tự mở' : ' CHƯA MỞ'}`);
   if (nq.kid || nq.lv !== 0 || !nq.tu || !nq.open || !/Buổi 1/.test(title)) problems.push('Người mới chọn "Mới bắt đầu" chưa vào đúng Tầng 1 Buổi 1');

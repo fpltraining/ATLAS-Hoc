@@ -67,7 +67,7 @@ var G = window.G || (window.G = {});
   function startHere() {
     if (G.isKid && G.isKid()) return kidHere();
     var dv = G.S.dauVao, place = function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); };
-    if (G.openPlacement && !dv) return { ic: 'target', t: 'Làm bài kiểm tra đầu vào', s: 'Khoảng 12–15 phút · app xếp bạn vào đúng tầng', go: place, b: 'Bắt đầu' };
+    if (G.openPlacement && !dv) return { ic: 'school', t: 'Tới trường làm bài xếp lớp', s: 'Cô Luna dẫn đường ở Brightford · bài tự điều chỉnh 4–15 phút, xếp bạn vào lớp vừa sức', go: function () { G.goCity('en'); }, b: 'Vào Brightford' };
     // bài đầu vào bản cũ (chưa có ban): chỉ nhắc ở thẻ Trình độ trong tab Hồ sơ, không chen làm việc tiếp theo mỗi ngày (anh Han 18/12/2026)
     var d = G.today(), p = G.dayProgress(), Q = G.QUESTS || [], order = ['bai', 'tu', 'on', 'doc', 'noi'];
     // đã học xong buổi đầu bằng kết quả nhanh: mời làm bài đầy đủ một lần

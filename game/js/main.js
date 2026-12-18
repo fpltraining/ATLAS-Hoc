@@ -106,7 +106,7 @@ var G = window.G || (window.G = {});
   function mustTest(after) {
     // bài đầu vào bắt buộc chỉ cho tiếng Anh; hồ sơ tiếng Trung bắt đầu từ Phát âm ở Học viện Hán ngữ
     if ((G.lang && G.lang() === 'zh') || G.S.dauVao || G._placementOpen) { if (after) after(); return; }
-    G.openPlacement(after, { mandatory: true, quick: true });
+    G.openPlacement(after, { mandatory: true });
   }
   // người mới: mở thẳng buổi học đầu (học ngay, không phải đi bộ tới trường lần đầu)
   function firstLesson() {
@@ -330,13 +330,22 @@ var G = window.G || (window.G = {});
   /* chọn nhân vật xong: bé vào thẳng Buổi 1 của Góc của Bé; người lớn nghe lời mở đầu, vào thành phố và mở buổi học đầu */
   function afterCreate() {
     if (G.isKid && G.isKid()) { G.goLobby(); setTimeout(function () { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); }, 700); return; }
-    G.introStory(function () { G.goCity('en'); firstLesson(); });
+    // chưa có kết quả đầu vào: ra phố, cô Luna và ghim đỏ dẫn tới Trường Anh ngữ làm bài xếp lớp (engine.js testGoal)
+    G.introStory(function () { G.goCity('en'); if (G.S.dauVao) firstLesson(); });
   }
+  /* bài xếp lớp ở Trường Anh ngữ (anh Han 18/12/2026: chọn nhân vật → đi phố → tới lớp làm bài → xếp lớp):
+     Ai đang học? (bé / mới bắt đầu / đã học) → bài đầy đủ 5 phần tự điều chỉnh theo khung CEFR → mở buổi học của lớp vừa xếp */
+  G.openSchoolTest = function () {
+    G.openPlacement(function () {
+      if (G.isKid && G.isKid()) { var kn = G.kidNext && G.kidNext(); if (kn) G.openKidSession(kn.id); else if (G.openKid) G.openKid(); return; }
+      var nl = G.nextLesson && G.nextLesson();
+      if (nl && G.openLesson && !G.S.phong[nl.id]) { G.openLesson(nl.id); G.toast('Lớp của bạn: ' + nl.label + '. Học xong rồi ra phố đi dạo nhé.'); }
+    }, { first: true, school: true });
+  };
   function flow() {
     if (!G.S.nhanVat && !G.S.dauVao) {
-      // lần đầu: kiểm tra nhanh 3 phút (Từ vựng) → chọn nhân vật → lời mở đầu → vào thành phố và mở ngay buổi học đầu
-      // lần đầu: Ai đang học? (bé 4–7 tuổi → Góc của Bé, mới bắt đầu → Tầng 1 Buổi 1, đã biết → kiểm tra nhanh 3 phút)
-      G.openPlacement(function () { G.openCreator(afterCreate); }, { first: true, quick: true });
+      // lần đầu (anh Han 18/12/2026): tạo nhân vật 3D → lời mở đầu → ra phố → cô Luna dẫn tới trường làm bài xếp lớp (G.openSchoolTest)
+      G.openCreator(afterCreate);
     } else if (!G.S.nhanVat) {
       // đã làm bài kiểm tra nhưng thoát trước khi chọn nhân vật
       G.openCreator(afterCreate);

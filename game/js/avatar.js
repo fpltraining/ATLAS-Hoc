@@ -143,8 +143,30 @@ var G = window.G || (window.G = {});
     return cv;
   };
 
+  /* Ảnh nhân vật 3D tự tạo (G.S.ngoai): chụp từ mô hình ở màn tạo nhân vật, lưu trong máy (localStorage cl-av-pic), không lên mây.
+     Máy khác chưa có ảnh thì dùng hình 2D có sẵn cho tới khi mở lại màn tạo nhân vật. */
+  function avKey(N) { return JSON.stringify(N || {}); }
+  var picCache = null, picImg = {};
+  G.avPicSave = function (N, full, face) {
+    picCache = { k: avKey(N), full: full, face: face }; picImg = {};
+    try { localStorage.setItem('cl-av-pic', JSON.stringify(picCache)); } catch (e) {}
+  };
+  G.avPic = function () {
+    if (!G.S || !G.S.ngoai) return null;
+    if (!picCache) { try { picCache = JSON.parse(localStorage.getItem('cl-av-pic') || 'null'); } catch (e) { picCache = null; } }
+    return picCache && picCache.k === avKey(G.S.ngoai) ? picCache : null;
+  };
+  G.avPicImg = function (kind) {   // ảnh đã nạp (vẽ canvas: bản đồ nhỏ)
+    var p = G.avPic(); if (!p || !p[kind]) return null;
+    var im = picImg[kind];
+    if (!im) { im = picImg[kind] = new Image(); im.src = p[kind]; }
+    return im.complete && im.naturalWidth ? im : null;
+  };
+
   /* Ảnh của người chơi hiện tại (nhân vật có sẵn hoặc tự tạo) */
   G.playerPic = function (px, cls, pose) {
+    var ap = G.avPic();
+    if (ap && ap.full) return G.el('img' + (cls ? '.' + cls : '') + '.av-pic', { src: ap.full, alt: '' });
     if (G.S.nhanVat === 'custom' && G.S.avatar) return G.avatarCanvas(G.S.avatar, px, 'down', cls);
     var who = G.S.nhanVat || 'han';
     if (who === 'kai') return G.imgEl('kai_follow.png', cls);

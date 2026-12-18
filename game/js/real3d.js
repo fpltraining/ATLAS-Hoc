@@ -419,7 +419,14 @@ var G = window.G || (window.G = {});
   /* đồ đường phố trong khu dựng 3D hẳn: cây 3D, bụi (cây nhỏ thấp), đèn đường, đèn giao thông, chậu cây, hàng rào.
      Vật làm cảnh riêng của từng khu chưa có mô hình (đài phun nước, ki-ốt, thuyền, lau sậy, cổng trường, cột cờ, rổ bóng rổ, bãi xe đạp)
      giữ tấm giấy vẽ tay; đồ lặt vặt (ghế, thùng rác, đá, nấm, hòm thư, biển gỗ, xe đẩy…) thì bỏ (không chặn đường) */
-  var KEEP_PAPER = /fountain|kiosk|rowboat|reeds|school_gate|flagpole|basketball|bike_rack/;
+  var KEEP_PAPER = /school_gate|basketball|bike_rack/;
+  /* tên tấm giấy (pc_…) → mô hình: w rộng theo cỡ tấm giấy, h cao (ps: theo cỡ tấm giấy, không thì đơn vị 3D), own giữ màu gốc */
+  var PROP3 = {
+    fountain: { f: 'f/fountain-round-detail.glb', w: 0.85, own: 1 }, kiosk: { f: 'f/stall-red.glb', w: 0.85 }, news_stand: { f: 'f/stall-green.glb', w: 0.8 },
+    rowboat: { f: 'pi/boat-row-small.glb', w: 0.95, y: -0.12 }, flagpole: { f: 'pi/flag-high.glb', h: 4.2 }, reeds: { f: 'n/grass_large.glb', h: 0.45, ps: 1 },
+    lilypads: { f: 'n/lily_large.glb', w: 0.7, y: -0.05 }, rock: { f: 'n/rock_smallA.glb', w: 0.8 }, rock_moss: { f: 'n/rock_smallC.glb', w: 0.8 },
+    mushroom: { f: 'n/mushroom_redGroup.glb', w: 0.7 }, signpost: { f: 'n/sign.glb', h: 1.3 }
+  };
   function cityProp(d, p) {
     var gx = d.ox + p.x, gy = d.oy + p.y, DZ = G.DOWNTOWN[d.id], north = DZ.road ? p.y < (DZ.road[0] + DZ.road[1]) / 2 : false;
     if (/tree|bush/.test(p.img)) {
@@ -448,6 +455,13 @@ var G = window.G || (window.G = {});
     if (/fence/.test(p.img)) {
       var hf = holder(gx, gy, 0);
       glb('s/fence-1x3.glb', function (q) { prep(q); fit(q, { w: p.s * A.U }); hf.add(q); });
+      return true;
+    }
+    // vật làm cảnh có mô hình Kenney (CC0: Fantasy Town Kit f/, Pirate Kit pi/, Nature Kit n/; anh Han 18/12/2026: bỏ hết tấm giấy)
+    var M = PROP3[(/pc_([a-z_]+)/.exec(p.img) || [])[1]];
+    if (M) {
+      var hm = holder(gx, gy, M.ry || 0);
+      glb(M.f, function (q) { prep(q, M.own); fit(q, M.h ? { h: M.h * (M.ps ? p.s * A.U : 1) } : { w: M.w * p.s * A.U }); if (M.y) q.position.y += M.y; hm.add(q); });
       return true;
     }
     if (KEEP_PAPER.test(p.img)) return false;
@@ -506,6 +520,7 @@ var G = window.G || (window.G = {});
     if (VR.q[m]) { VR.q[m].push(cb); return; }
     VR.q[m] = [cb];
     vrmLib(function () {
+      if (!loader) loader = new THREE.GLTFLoader();
       loader.load(url('vrm/' + m + '.vrm'), function (g) {
         var V = window.THREE_VRM;
         V.VRM.from(g, { materialImporter: new V.VRMMaterialImporter({ encoding: THREE.sRGBEncoding }) }).then(function (v) {
@@ -561,19 +576,19 @@ var G = window.G || (window.G = {});
     return (TCACHE[key] = t);
   }
   function tintMats(o, m, L) {
-    var key = m + (L.hair || 1) + '_' + (L.top || 1) + '_' + (L.bottom || 1);
-    if (key === m + '1_1_1') return;
+    var key = m + (L.hair || 1) + '_' + (L.top || 1) + '_' + (L.bottom || 1) + '_' + (L.shoes || 1) + '_' + (L.eye || 1);
+    if (key === m + '1_1_1_1_1') return;
     var cache = MCACHE[key] || (MCACHE[key] = {});
     o.traverse(function (x) {
       if (!x.isMesh) return;
       var arr = Array.isArray(x.material) ? x.material : [x.material];
       var out = arr.map(function (mt) {
-        var nm = mt.name || '', hair = /HAIR/.test(nm), c = hair ? L.hair : /Tops/.test(nm) ? L.top : /Bottoms/.test(nm) ? L.bottom : null;
+        var nm = mt.name || '', hair = /HAIR/.test(nm), c = hair ? L.hair : /Tops|Onepice|Accessory/.test(nm) ? L.top : /Bottoms/.test(nm) ? L.bottom : /Shoes/.test(nm) ? L.shoes : /EyeIris/.test(nm) ? L.eye : null;
         if (!c) return mt;
         if (cache[mt.uuid]) return cache[mt.uuid];
         var n = mt.clone();
         ['map', 'shadeTexture', 'normalMap', 'rimTexture', 'sphereAdd', 'emissiveMap', 'outlineWidthTexture', 'receiveShadowTexture', 'shadingGradeTexture', 'uvAnimMaskTexture'].forEach(function (k) { if (mt[k]) n[k] = mt[k]; });
-        if (mt.map) n.map = recolor(mt.map, c, hair);
+        if (mt.map) n.map = recolor(mt.map, c, hair || /EyeIris/.test(nm));
         if (mt.shadeTexture) n.shadeTexture = mt.shadeTexture === mt.map ? n.map : recolor(mt.shadeTexture, c, hair);
         n.shouldApplyUniforms = true;
         if (n.updateVRMMaterials) n.updateVRMMaterials(0);   // MToon: đẩy ảnh, màu mới vào shader
@@ -594,6 +609,129 @@ var G = window.G || (window.G = {});
       });
     });
     return list;
+  }
+  /* ---------- nhân vật tự tạo (anh Han 18/12/2026: "tự chọn nam nữ, nhiều kiểu tóc, áo, quần, nón, giày, nhiều nét mặt, 3D hết"):
+     thân mẫu A (nữ) / C (nam), ghép tóc, áo / váy, quần, giày tách từ các mẫu VRoid (game/assets3d/av/<mẫu>_<phần>.glb,
+     tools/build-avatar.mjs) theo tên xương: xương cùng tên dùng của thân, xương tóc thiếu chép sang dưới đầu. Chất liệu
+     MToon chép từ thân (cùng kiểu tóc / áo / quần / giày), thay ảnh của phần. Nón (assets3d/av/hat) gắn vào xương đầu. ---------- */
+  var PARTS = {};
+  function partLoad(id, cb) {
+    var c = PARTS[id];
+    if (c && c.g) { cb(c.g); return; }
+    if (c) { c.q.push(cb); return; }
+    c = PARTS[id] = { q: [cb] };
+    function done(g) { c.g = g; var q = c.q; c.q = []; q.forEach(function (f) { f(g); }); }
+    if (!loader) loader = new THREE.GLTFLoader();
+    loader.load(url('av/' + id + '.glb'), done, null, function () { done({ scene: new THREE.Group(), fail: 1 }); });
+  }
+  function matOf(x) { var m = Array.isArray(x.material) ? x.material[0] : x.material; return m || {}; }
+  function kindOf(n) { return /HAIR/.test(n) ? 'hair' : /_(Tops|Onepice|Accessory)/.test(n) ? 'top' : /_Bottoms/.test(n) ? 'bottom' : /_Shoes/.test(n) ? 'shoes' : ''; }
+  function mtoonFrom(base, pm) {
+    if (!base) return pm;
+    var n = base.clone();
+    ['map', 'shadeTexture', 'normalMap', 'rimTexture', 'sphereAdd', 'emissiveMap', 'outlineWidthTexture', 'receiveShadowTexture', 'shadingGradeTexture', 'uvAnimMaskTexture'].forEach(function (k) { if (base[k]) n[k] = base[k]; });
+    var t = pm.map || null;
+    n.map = t; n.shadeTexture = t; n.normalMap = null; n.emissiveMap = null;
+    if (n.color && n.color.isVector4) n.color.set(1, 1, 1, n.color.w); else if (n.color && n.color.setRGB) n.color.setRGB(1, 1, 1);
+    n.shouldApplyUniforms = true; if (n.updateVRMMaterials) n.updateVRMMaterials(0);
+    return n;
+  }
+  // AV: { g: 'f' | 'm', toc, ao, quan, giay: mã mẫu; mu: mã nón; mat: biểu cảm } → danh sách tệp cần tải
+  R3.avParts = function (AV) {
+    var out = [];
+    if (AV.toc) out.push(AV.toc + '_hair');
+    if (AV.ao) out.push(AV.ao + '_top');
+    if (AV.quan && !R3.avDress(AV.ao)) out.push(AV.quan + '_bottom');
+    if (AV.giay) out.push(AV.giay + '_shoes');
+    return out.filter(function (id) { return !G.AV_PARTS || G.AV_PARTS.parts[id]; });
+  };
+  R3.avDress = function (ao) { return ao === 'e' || ao === 'f' || ao === 'g'; };   // váy liền: không mặc quần
+  function assemble(o, v, to, AV, cb) {
+    var ids = R3.avParts(AV), left = ids.length + (AV.mu ? 1 : 0), got = {};
+    if (!left) { cb([]); return; }
+    ids.forEach(function (id) { partLoad(id, function (g) { got[id] = g; if (!--left) go(); }); });
+    if (AV.mu) partLoad('hat/' + AV.mu, function (g) { got.hat = g; if (!--left) go(); });
+    function go() {
+      var names = {}, base = {}, drop = [], kinds = {};
+      o.traverse(function (x) { if (x.name && !names[x.name]) names[x.name] = x; });
+      ids.forEach(function (id) { kinds[id.split('_')[1]] = 1; });
+      if (kinds.top && R3.avDress(AV.ao)) kinds.bottom = 1;
+      o.traverse(function (x) {
+        if (!x.isMesh) return;
+        var k = kindOf(matOf(x).name || '');
+        if (k && !base[k]) base[k] = matOf(x);
+        if (k && (kinds[k] || (k === 'hair' && kinds.hair))) drop.push(x);
+      });
+      if (!base.top) base.top = base.bottom;
+      drop.forEach(function (x) { x.parent.remove(x); });
+      // xương J_Bip / J_Adj dùng của thân; xương phụ J_Sec (tóc, ngực, váy) trùng tên giữa các mẫu nên mỗi phần chép riêng
+      var local = {}, hairBones = {};
+      function need(b) {
+        var n = b.name, sec = /^J_Sec/.test(n);
+        if (local[n]) return local[n];
+        if (!sec && names[n]) return names[n];
+        if (!sec && (!b.parent || !b.parent.parent)) return o;
+        var p = b.parent ? need(b.parent) : o, nb = new THREE.Bone(); nb.name = n;
+        nb.position.copy(b.position); nb.quaternion.copy(b.quaternion); nb.scale.copy(b.scale);
+        p.add(nb); local[n] = nb; return nb;
+      }
+      ids.forEach(function (id) {
+        var g = got[id]; if (!g || g.fail) return;
+        local = {}; if (/_hair$/.test(id)) hairBones = local;
+        var list = []; g.scene.traverse(function (x) { if (x.isSkinnedMesh) list.push(x); });
+        list.forEach(function (m) {
+          var k = kindOf(matOf(m).name || '') || id.split('_')[1], mt = mtoonFrom(base[k] || base.top, m.material);
+          mt.name = (base[k] && base[k].name) || mt.name;
+          var nm = new THREE.SkinnedMesh(m.geometry, mt);
+          nm.name = m.name; nm.frustumCulled = false; nm.castShadow = true;
+          o.add(nm); o.updateMatrixWorld(true);
+          nm.bind(new THREE.Skeleton(m.skeleton.bones.map(need), m.skeleton.boneInverses), m.bindMatrix);
+        });
+      });
+      // lò xo tóc mới: theo nhóm của mẫu tóc, va chạm dùng của thân
+      var sb = [], hid = AV.toc, SP = G.AV_PARTS && hid && G.AV_PARTS.springs[hid], cols = [];
+      if (v.springBoneManager) v.springBoneManager.colliderGroups.forEach(function (cg) { (cg.colliders || []).forEach(function (m) { cols.push(to(m)); }); });
+      o.updateMatrixWorld(true);
+      if (SP) SP.forEach(function (gr) {
+        gr.bones.forEach(function (bn) {
+          var r = hairBones[bn]; if (!r) return;
+          r.traverse(function (b) {
+            if (!b.isBone) return;
+            sb.push(new window.THREE_VRM.VRMSpringBone(b, { radius: gr.r, stiffnessForce: gr.k, gravityDir: new THREE.Vector3(gr.gd[0], gr.gd[1], gr.gd[2]),
+              gravityPower: gr.gp, dragForce: gr.dr, colliders: cols }));
+          });
+        });
+      });
+      if (got.hat && !got.hat.fail) hatOn(o, names, AV, got.hat);
+      cb(sb, !!kinds.hair);
+    }
+  }
+  /* nét mặt: hình mặt VRoid (Fcl_ALL_…) giữ ở mức nhẹ; chớp mắt vẫn chạy riêng */
+  R3.FACES = { binh: null, vui: ['Fun', 0.75], cuoi: ['Joy', 0.6], ngac: ['Surprised', 0.5], ngau: ['Angry', 0.35], tram: ['Sorrow', 0.45] };
+  function face(c, AV) {
+    var F = R3.FACES[AV.mat];
+    c.o.traverse(function (x) {
+      if (!x.isMesh || !x.morphTargetDictionary) return;
+      x.morphTargetInfluences = x.morphTargetInfluences.slice();
+      for (var nm in x.morphTargetDictionary) {
+        var m = /Fcl_ALL_(Joy|Fun|Angry|Sorrow|Surprised)$/.exec(nm);
+        if (m) x.morphTargetInfluences[x.morphTargetDictionary[nm]] = F && F[0] === m[1] ? F[1] : 0;
+      }
+    });
+  }
+  /* nón: chuẩn rộng 1, đáy giữa ở gốc (tools/art/hat2glb.py); s rộng so với đầu, y cao trên xương đầu, z lùi, rx nghiêng, c màu */
+  var HAT = { cap: { s: 0.27, y: 0.095, z: 0.0, ry: Math.PI }, beret: { s: 0.25, y: 0.118, z: -0.01, rx: -0.15 }, cloche: { s: 0.25, y: 0.09, z: -0.005 },
+    straw: { s: 0.38, y: 0.105, z: -0.005, c: 0xe2c48a }, tophat: { s: 0.3, y: 0.12, z: -0.005 }, grad: { s: 0.3, y: 0.12, z: -0.005 },
+    phones: { s: 0.24, y: 0.03, z: 0.0 }, hardhat: { s: 0.27, y: 0.088, z: 0.0 }, flatcap: { s: 0.24, y: 0.105, z: 0.0, c: 0x6a5a48 },
+    elf: { s: 0.25, y: 0.11, z: -0.01 }, nonla: { s: 0.4, y: 0.035, z: -0.005 } };
+  R3.HAT = HAT;
+  function hatOn(o, names, AV, g) {
+    var head = names.J_Bip_C_Head; if (!head) return;
+    var H = HAT[AV.mu] || { s: 0.25, y: 0.12, z: 0 }, h = g.scene.clone(true), w = new THREE.Group();
+    h.traverse(function (x) { if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); if (H.c || AV.mauMu) x.material.color = new THREE.Color(AV.mauMu || H.c); } });
+    h.scale.setScalar(H.s); h.rotation.set(H.rx || 0, H.ry || 0, 0);
+    w.add(h); w.position.set(0, H.y, H.z);
+    head.add(w);
   }
   /* động tác (dựng một lần cho mỗi mẫu): anim.json lưu độ xoay từng xương theo khung */
   function clipsFor(v, m) {
@@ -624,12 +762,13 @@ var G = window.G || (window.G = {});
     c.blob = A.blob(0.24); c.blob.position.set(c.x, 0.012, c.z);
     vrmBase(L.m, function (v) {
       var k = skClone(v.scene), o = k.o;
-      tintMats(o, L.m, L);
       o.rotation.y = Math.PI;   // VRM 0.x nhìn về -z: quay lại cho mặt nhìn +z như người khác
       o.scale.setScalar(H_PEOPLE);
       c.g.add(o); c.o = o;
       c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
-      c.sb = springs(v, k.to);
+      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
+      else tintMats(o, L.m, L);
+      if (!c.sb) c.sb = springs(v, k.to);
       c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
       o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) { for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { c.face = x; c.blinkI = x.morphTargetDictionary[nm]; } } });
       if (pk) pickable(o, pk);
@@ -676,6 +815,83 @@ var G = window.G || (window.G = {});
     }
   }
 
+  /* ---------- xem trước nhân vật ở màn tạo nhân vật: một canvas riêng, vuốt để xoay, đứng theo động tác chờ ---------- */
+  R3.preview = function (cv, onReady) {
+    var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    r.outputEncoding = THREE.sRGBEncoding; r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 30), holderG = new THREE.Group();
+    sc.add(holderG);
+    sc.add(new THREE.HemisphereLight(0xeaf4ff, 0x3a4a66, 0.85));
+    var dl = new THREE.DirectionalLight(0xfff4e8, 0.9); dl.position.set(1.2, 2.4, 3); sc.add(dl);
+    var rim = new THREE.DirectionalLight(0x7fe8ff, 0.55); rim.position.set(-2, 1.6, -2.5); sc.add(rim);
+    var cur = null, mix = null, sb = [], yaw = 0.35, want = 0.35, alive = true, last = 0, gen = 0, zoom = 0, blink = { t: 2, f: null, i: 0 };
+    function size() { var w = cv.clientWidth || 300, h = cv.clientHeight || 400; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    function set(L) {
+      var my = ++gen;
+      vrmBase(L.m, function (v) {
+        if (my !== gen) return;
+        var k = skClone(v.scene), o = k.o;
+        o.rotation.y = Math.PI; holderG.add(o); holderG.updateMatrixWorld(true);
+        o.visible = false;
+        function fin(newSb, newHair) {
+          if (my !== gen) { holderG.remove(o); return; }
+          tintMats(o, L.m + '_pv' + my, L);
+          if (L.av) face({ o: o }, L.av);
+          if (cur) holderG.remove(cur);
+          cur = o; o.visible = true;
+          sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(newSb || []);
+          mix = new THREE.AnimationMixer(o); var cl = clipsFor(v, L.m); if (cl.idle) mix.clipAction(cl.idle).play();
+          blink.f = null; o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { blink.f = x; blink.i = x.morphTargetDictionary[nm]; } });
+          if (onReady) onReady();
+        }
+        if (L.av) assemble(o, v, k.to, L.av, fin); else fin([], false);
+      });
+    }
+    function loop(t) {
+      if (!alive) return;
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t;
+      if (!cv.isConnected) { api.dispose(); return; }
+      size();
+      yaw += (want - yaw) * Math.min(1, dt * 8); holderG.rotation.y = yaw;
+      if (mix) mix.update(dt);
+      holderG.updateMatrixWorld(true);
+      for (var i = 0; i < sb.length; i++) sb[i].update(dt);
+      if (blink.f) { blink.t -= dt; var w = blink.t < 0 ? Math.max(0, 1 - Math.abs(blink.t + 0.07) / 0.07) : 0; if (blink.t < -0.14) blink.t = 2 + Math.random() * 3; blink.f.morphTargetInfluences[blink.i] = w; }
+      var z = zoom ? { y: 1.36, d: 2.4 / Math.min(1, Math.max(0.62, cam.aspect * 1.3)), ly: 1.3 } : { y: 0.9, d: 4.7 / Math.min(1, Math.max(0.62, cam.aspect * 1.3)), ly: 0.75 };
+      cam.position.set(0, z.y, z.d); cam.lookAt(0, z.ly, 0);
+      r.render(sc, cam);
+    }
+    // vuốt ngang để xoay người
+    var px = null;
+    cv.addEventListener('pointerdown', function (e) { px = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+    cv.addEventListener('pointermove', function (e) { if (px === null) return; want += (e.clientX - px) * 0.012; px = e.clientX; });
+    cv.addEventListener('pointerup', function () { px = null; });
+    cv.addEventListener('pointercancel', function () { px = null; });
+    requestAnimationFrame(loop);
+    var api = {
+      set: set,
+      turn: function (d) { want += d; },
+      zoom: function (on) { zoom = on ? 1 : 0; },
+      // ảnh chân dung từ chính mô hình (Sảnh, kết quả bài, bản đồ nhỏ): 'full' cả người, 'face' đầu vai; nền trong
+      shot: function (kind, S) {
+        S = S || 256;
+        var y0 = holderG.rotation.y, a0 = cam.aspect;
+        holderG.rotation.y = 0; holderG.updateMatrixWorld(true);
+        r.setSize(S, S, false); cam.aspect = 1; cam.updateProjectionMatrix();
+        if (kind === 'face') { cam.position.set(0, 1.34, 1.35); cam.lookAt(0, 1.32, 0); }   // đầu ở 1/3 trên: bản đồ nhỏ cắt vùng này
+        else { cam.position.set(0, 0.82, 4.4); cam.lookAt(0, 0.8, 0); }
+        r.render(sc, cam);
+        var out = cv.toDataURL('image/webp', 0.85);
+        if (out.indexOf('data:image/webp') !== 0) out = cv.toDataURL('image/png');
+        holderG.rotation.y = y0; cam.aspect = a0; size();
+        return out;
+      },
+      dispose: function () { alive = false; try { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); } catch (e) {} }
+    };
+    return api;
+  };
+
   /* ---------- chụp chân dung từ mô hình VRoid (tools/art/render-guide.mjs, chạy lúc dựng hình, không dùng trong app):
      o.act động tác, o.t giây trong động tác, o.frame 'full' cả người / 'face' đầu vai, o.size cạnh ảnh, o.joy mức cười, o.yaw quay người ---------- */
   R3.snap = function (L, o, cb) {
@@ -708,11 +924,17 @@ var G = window.G || (window.G = {});
     });
   };
 
-  /* ---------- nhân vật của mình ---------- */
+  /* ---------- nhân vật của mình: tự tạo (G.S.ngoai, màn tạo nhân vật) hoặc nhân vật có sẵn của bản cũ ---------- */
+  R3.avLook = function (N) {
+    var base = N.g === 'm' ? 'c' : 'a';
+    function own(id) { return id === base ? '' : id; }   // phần của chính thân mẫu: khỏi tải lại
+    return { m: base, hair: N.mauToc || 0, top: N.mauAo || 0, bottom: N.mauQuan || 0, shoes: N.mauGiay || 0, eye: N.mauMat || 0,
+      av: { g: N.g, toc: own(N.toc), ao: own(N.ao), quan: own(N.quan), giay: own(N.giay), mu: N.mu || '', mauMu: N.mauMu || 0, mat: N.mat || 'binh' } };
+  };
   R3.player = function () {
     if (G.setBikeK) G.setBikeK(1);   // dựng lại nhân vật (đổi khu, đổi nhân vật): xuống xe
     var who = (G.S && G.S.nhanVat) || 'han';
-    var c = char(who === 'minh' ? { m: 'c', top: 0x5a8ac0 } : who === 'kai' ? LOOK.kai : LOOK.me_m, 0, 0, null);
+    var c = char(G.S && G.S.ngoai ? R3.avLook(G.S.ngoai) : who === 'minh' ? { m: 'c', top: 0x5a8ac0 } : who === 'kai' ? LOOK.kai : LOOK.me_m, 0, 0, null);
     c.base = 'r3'; c.S = 120; c.dir = 'down'; c.t = 0; c.me = true;
     ME = c;
     return c;

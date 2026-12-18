@@ -46,6 +46,7 @@ var G = window.G || (window.G = {});
   function sceneImage(sc) { if (sc.bg) { var a = G.asset(sc.bg); return a.ok ? a.img : null; } return null; }
   function ic(g, name, x, y, s) { var a = G.asset('ic3_' + name + '.webp'); if (a.ok) g.drawImage(a.img, x - s / 2, y - s / 2, s, s); }
   function face() {   // ảnh đầu nhân vật cho dấu "mình"
+    var av = G.avPicImg && G.avPicImg('face'); if (av) return av;
     var who = G.S.nhanVat || 'han';
     if (who === 'custom') return null;
     var a = G.asset(who === 'kai' ? 'kai_down.png' : 'player_' + who + '_down.png'); return a.ok ? a.img : null;

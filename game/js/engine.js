@@ -171,6 +171,7 @@ var G = window.G || (window.G = {});
       return;
     }
     if (b.home) { doorSfx(); G.openHome(); return; }
+    if (b.go && /hall/.test(b.go.scene) && needTest()) { doorSfx(); bellSfx(); G.openSchoolTest(); return; }
     if (b.go) { doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint()); }
     else G.kaiSay(b.soon);
   }
@@ -893,8 +894,19 @@ var G = window.G || (window.G = {});
     if (G.sfx) G.sfx('tap');
     G.kaiSay((zh ? '你好！Nǐ hǎo! ' : 'Hi! ') + (g0 ? 'Việc tiếp theo: ' + g0.text + '. ' : 'Hôm nay bạn làm tốt lắm! ') + 'Ghim đỏ trên bản đồ chỉ đường cho bạn, cần gì cứ quay về đây hỏi cô nhé.');
   }
+  /* chưa làm bài đầu vào (người mới, anh Han 18/12/2026): mọi đường dẫn tới Trường Anh ngữ làm bài xếp lớp */
+  function needTest() { return !G.S.dauVao && scene && scene.city !== 'zh' && !!G.openSchoolTest; }
+  function testGoal() {
+    var id = sceneId, T = 'Tới Trường Anh ngữ làm bài xếp lớp';
+    if (id === 'campus_en') { var sc = bld('school'); if (sc) return { text: 'Vào Trường Anh ngữ làm bài xếp lớp', x: sc.x, y: sc.y + 18, h: 330, label: 'Vào ' + sc.name }; }
+    var g = id === 'city_en' ? gateTo('campus_en') : id === 'home_en' ? (gateTo('river_en') || gateTo('city_en')) : gateTo('city_en');
+    if (g) return { text: T + (id === 'home_en' ? ' (đi nhanh: gọi xe đưa đón)' : ''), x: g.x, y: g.y, h: 170, label: g.label };
+    if (scene.exit) return { text: T, x: scene.exit.x, y: scene.exit.y, h: 120, label: scene.exit.label };
+    return null;
+  }
   function goal() {
     if (scene.city === 'zh' && G.ZH_CITY && G.ZH_CITY.indexOf(sceneId) >= 0) return zhGoal();
+    if (needTest()) return testGoal();
     if (kidOn() && scene.kind !== 'hall' && scene.kind !== 'classroom') return kidGoal();
     var nr = nextRoom(), lf = nr ? null : nextLife();
     var tName = nr ? G.NPCS[G.ROOM_TEACHER[nr.door.room]].name : '';

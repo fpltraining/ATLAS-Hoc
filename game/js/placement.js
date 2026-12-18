@@ -35,12 +35,13 @@ var G = window.G || (window.G = {});
      Đã biết ít nhiều → kiểm tra nhanh vốn từ (3 phút) để xếp tầng. */
   function who() {
     screen();
-    head('Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng chỗ bắt đầu. Đổi lại được bất cứ lúc nào ở Sảnh.');
+    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : 'Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
     var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
     box.appendChild(G.el('div.pl-whos',
       opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
       opt('seedling', 'Mới bắt đầu, chưa biết tiếng Anh', 'Khỏi làm bài kiểm tra. Học từ Tầng 1 · Buổi 1: phát âm và những từ dùng nhiều nhất.', function () { begin('moi'); }),
-      opt('target', 'Đã học tiếng Anh rồi', 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
+      opt('target', 'Đã học tiếng Anh rồi', opts.school ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
+        : 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
     if (G.cloudReady && G.cloudReady() && !G.cloudUser())
       box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
   }
@@ -67,14 +68,14 @@ var G = window.G || (window.G = {});
       if (!cap2 && b2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { st0().cap = 2; G.save(); begin('be'); } }, 'Bé đã biết màu, số, con vật bằng tiếng Anh? Bắt đầu ở Bé 2 ›'));
       if (cap2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { delete st0().cap; G.save(); begin('be'); } }, 'Bắt đầu lại từ Bé 1'));
       box.appendChild(G.el('p.small.faint', 'Bố mẹ ngồi cùng bé. Bé nói chưa rõ vẫn được khen và đi tiếp, không bị kẹt. Có micro thì máy nghe bé nói, không có thì bố mẹ bấm “Bé nói rồi”.'));
-      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, 'Tiếp: chọn nhân vật cho bé ›'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp của bé ›' : 'Tiếp: chọn nhân vật cho bé ›'));
     } else {
       var nl = G.nextLesson && G.nextLesson(), st = G.ROADMAP_EN && G.ROADMAP_EN[0];
       head('Bạn bắt đầu ở đây', (st ? st.name : 'Tầng 1 · Nền tảng') + (nl ? ' · ' + nl.label : ''), 'Bắt đầu từ con số 0: phát âm cho chuẩn và những từ, câu dùng nhiều nhất.');
       box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(0).map(function (t) { return G.el('li', t); }))));
       box.appendChild(G.goalCard());
       box.appendChild(G.el('p.small.faint', 'Học được một thời gian, thấy dễ thì làm bài đầu vào ở Sảnh để lên tầng cao hơn. Tiến độ không mất.'));
-      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, 'Tiếp: chọn nhân vật ›'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp ›' : 'Tiếp: chọn nhân vật ›'));
     }
   }
   function close() {
@@ -97,7 +98,7 @@ var G = window.G || (window.G = {});
   function intro() {
     screen();
     if (opts.quick) head(opts.first ? 'Bước 1/2 · khoảng 3 phút' : 'Khoảng 3 phút', 'Kiểm tra nhanh vốn từ', 'Chạm những từ bạn biết nghĩa, app xếp bạn vào đúng tầng để học ngay. Bài đầy đủ 4 kỹ năng (Nghe, Đọc, Giao tiếp, Nói) làm sau ở Sảnh để xếp chính xác hơn.');
-    else head(opts.mandatory ? 'Bắt buộc trước khi học tiếp' : 'Làm lại để đo tiến bộ',
+    else head(opts.school ? 'Trường Anh ngữ · Bài xếp lớp' : opts.mandatory ? 'Bắt buộc trước khi học tiếp' : 'Làm lại để đo tiến bộ',
       'Ngày đầu tới Brightford', 'Kiểm tra trình độ tiếng Anh theo khung CEFR quốc tế, từ A0 (mới bắt đầu) tới B2. Cô Luna dẫn bạn đi một vòng thành phố: sân bay, xe buýt, quán cà phê, chợ, bệnh viện, ngân hàng… Ở mỗi nơi, người ta nói với bạn, bạn nghe, đọc, đáp lời như thật.');
     var intro = P.places.airport;
     var sc = G.el('div.pl-scene.pl-scene-intro'); sc.style.backgroundImage = 'url("' + G.assetUrl(intro.bg) + '")';
@@ -289,7 +290,7 @@ var G = window.G || (window.G = {});
   /* ---------- một câu hỏi ---------- */
   function ask(p, it, lv, cb) {
     screen();
-    asked.push(keyOf(p.id, it)); G._plCur = it;   // G._plCur: để kiểm tra tự động
+    asked.push(keyOf(p.id, it)); G._plCur = it; G._plLv = lv;   // G._plCur, G._plLv: để kiểm tra tự động
     box.className = 'pl-wrap pl-qs';   // màn câu hỏi: điện thoại nằm ngang xếp cảnh bên trái, câu hỏi bên phải
     var dots = G.el('div.pl-prog', PARTS.map(function (q, i) { return G.el('i' + (i < pi ? '.done' : i === pi ? '.on' : '')); }));
     box.appendChild(G.el('div.pl-top', G.el('span.small.faint', pic(p), p.name + ' · câu ' + (nAsk + 1)), dots));
@@ -613,7 +614,7 @@ var G = window.G || (window.G = {});
     box.appendChild(G.goalCard());
     box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(lv).map(function (t) { return G.el('li', t); }))));
     box.appendChild(G.el('p.small.faint', 'Học khoảng 30 ngày thì làm lại ở Sảnh → “Trình độ đầu vào” để xem mình lên cấp chưa.'));
-    box.appendChild(G.el('button.btn.big1.pl-go' + (moveBtn ? '' : '.seal'), { onclick: close }, opts.first ? 'Tiếp: chọn nhân vật ›' : opts.canSkip ? 'Xong ›' : 'Vào học ›'));
+    box.appendChild(G.el('button.btn.big1.pl-go' + (moveBtn ? '' : '.seal'), { onclick: close }, opts.school ? 'Vào lớp ›' : opts.first ? 'Tiếp: chọn nhân vật ›' : opts.canSkip ? 'Xong ›' : 'Vào học ›'));
   }
   /* bản đồ Brightford của bạn: nơi đã tự lo được (đủ cấp) sáng lên, nơi cần học khoá lại kèm cấp cần đạt */
   function cityMap(lv) {
