@@ -16,7 +16,8 @@ var G = window.G || (window.G = {});
   /* người 3D: nhân vật VRoid (người Kenney anh Han chê 17/12/2026 đã bỏ). Kai, Tiểu Long vẫn là tấm giấy vẽ tay đi theo */
   var PEOPLE3D = true;
   R3.people = function () { return PEOPLE3D && !VR.fail; };
-  var KHU = { home_en: 1, river_en: 1, city_en: 1, street_en: 1, campus_en: 1 };   // các khu Brightford dựng 3D
+  // các khu dựng 3D: 5 khu Brightford và 3 khu Trường Lạc trấn (anh Han 18/12/2026: tiếng Trung cơ chế, hình ảnh như tiếng Anh)
+  var KHU = { home_en: 1, river_en: 1, city_en: 1, street_en: 1, campus_en: 1, oldtown_zh: 1, center_zh: 1, newtown_zh: 1 };
   R3.on = function (d) { return !!(G.real3dOn && G.real3dOn() && window.THREE && THREE.GLTFLoader && (!d || KHU[d.id])); };
   function url(p) { return (G.assetBase ? G.assetBase() : '') + BASE + p + '?v=' + (G.APP_VER || '1'); }
 
@@ -83,8 +84,16 @@ var G = window.G || (window.G = {});
     hospital: { m: 'm/building-n.glb', k: 1, tint: 0xd8f0e4, park: 'c/ambulance.glb' },
     school: { m: 'm/building-j.glb', k: 0.95, tint: 0xf0d394 }
   };
+  /* Trường Lạc trấn: nhà hiện đại (ngân hàng, cửa hàng tiện lợi, ga tàu điện ngầm, ga tàu cao tốc) là nhà phố Kenney tô màu;
+     nhà mái cong phố cổ (nhà mình, quán trà, chợ, phòng khám, Học viện, chùa tháp) và bến xe buýt giữ tấm giấy vẽ tay (chưa có mô hình 3D kiểu Trung Hoa) */
+  var BLD_ZH = {
+    bank: { m: 'm/building-g.glb', k: 0.95, tint: 0xf0d8a0 },
+    store: { m: 'm/building-d.glb', k: 0.95, tint: 0xf4cf86 },
+    metro: { m: 'm/building-f.glb', k: 0.95, tint: 0xf0c890 },
+    station: { m: 'm/building-n.glb', k: 1.15, tint: 0xdfe8ee }
+  };
   R3.building = function (d, b) {
-    var B = BLD[b.id]; if (!B) return false;
+    var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[b.id]; if (!B) return false;
     var w = B.w || (b.s || 260) * A.U * B.k;
     house(d, b.x, b.y, B.m, w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint);
     A.plate(b.name, d.ox + b.x, d.oy + b.y + 26, { a: 1 });
@@ -132,7 +141,8 @@ var G = window.G || (window.G = {});
     'pc_bank.png': { m: 'm/building-g.glb', k: 0.92, tint: 0xe9d49a },
     'pc_pharmacy.png': { m: 'm/building-d.glb', k: 0.92, tint: 0x9fd49a },
     'pc_barber.png': { m: 'm/building-a.glb', k: 0.92, tint: 0xf0b070 },
-    'pc_super.png': { m: 'm/building-k.glb', k: 1.05, tint: 0xf6dc78 }
+    'pc_super.png': { m: 'm/building-k.glb', k: 1.05, tint: 0xf6dc78 },
+    'building_zh_milktea.png': { m: 'm/building-a.glb', k: 0.95, tint: 0xf4b8b0 }   // quán trà sữa Khu mới
   };
   var OFF = { dan: [-60, 0], carlos: [30, 0] };   // người đứng sát mép đường: lùi vào vỉa hè cho xe 3D đi qua (dời luôn chỗ nói chuyện, R3.init)
   R3.person = function (d, o, e) {
@@ -143,7 +153,7 @@ var G = window.G || (window.G = {});
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
     }
-    var n = G.NPCS[o.npc]; if (!n || !R3.people() || o.stall) return false;
+    var n = G.NPCS[o.npc]; if (!n || !R3.people() || o.stall || o.guide) return false;   // Kai, Tiểu Long giữ tấm giấy vẽ tay
     var DIRY = { down: 0, up: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 };
     var c = char(look(o.npc), d.ox + o.x, d.oy + o.y, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
     c.yaw = c.want = c.want0 = DIRY[o.dir] || 0; c.npc = true; c.base0 = NPC_ACT[o.npc] || 'idle';
@@ -170,11 +180,19 @@ var G = window.G || (window.G = {});
     tom: { m: 'c', top: 0x5a7aa8 }, sam: { m: 'c', top: 0xf0ece4, bottom: 0xe8e4dc }, leo: { m: 'c', top: 0xa87850, hair: 0x5a3a28 }, ben: { m: 'c', top: 0x5a86c8, hair: 0x6a4a34 },
     carlos: { m: 'c', top: 0xc06a40, hair: 0x4a3020 }, dan: { m: 'c', top: 0x3a5078, bottom: 0x2a3448 }, owen: { m: 'c', top: 0x6a9a5a, bottom: 0x5a4a3a },
     jake: { m: 'c', top: 0xd08a50, hair: 0x8a5a30 }, ray: { m: 'c', top: 0x8a8aa0, hair: 0xa8a098 }, grant: { m: 'c', top: 0x7a6a5a, hair: 0x8a8078 }, tony: { m: 'c', top: 0xb04a4a },
-    max: { m: 'c', top: 0xd8a830, hair: 0x9a6a3a }, kai: { m: 'c', top: 0x6a9ad0, hair: 0x3a2a24 }
+    max: { m: 'c', top: 0xd8a830, hair: 0x9a6a3a }, kai: { m: 'c', top: 0x6a9ad0, hair: 0x3a2a24 },
+    // Trường Lạc trấn: tóc đen, ông bà tóc bạc
+    lin: { m: 'a', top: 0x5a9a8a, bottom: 0x3a4a48, hair: 0x2a2220 }, nainai: { m: 'a', top: 0x8a6ab0, bottom: 0x4a4048, hair: 0xb8b2aa },
+    zhao: { m: 'c', top: 0xf0ece4, bottom: 0x4a5468, hair: 0x2a2220 }, xiaomei: { m: 'b', top: 0xe89aa8, hair: 0x2a2220 },
+    yeye: { m: 'c', top: 0x6a7a5a, bottom: 0x4a4238, hair: 0xc0bab2 }, shifu: { m: 'c', top: 0x3a6aa0, bottom: 0x3a3a40, hair: 0x2a2220 },
+    zhou: { m: 'a', top: 0x2a4a7a, bottom: 0x2a3448, hair: 0x2a2220 }
   };
-  var NPC_ACT = { leo: 'fold', rosa: 'talk', carlos: 'phone', ben: 'talk', max: 'fold', dan: 'idle' };
+  var NPC_ACT = { leo: 'fold', rosa: 'talk', carlos: 'phone', ben: 'talk', max: 'fold', dan: 'idle', yeye: 'fold', shifu: 'phone', lin: 'talk', nainai: 'talk' };
   var WALK_LOOK = [{ m: 'a', top: 0xd88a8a }, { m: 'c', top: 0x7a9a6a, bottom: 0x5a5048 }, { m: 'b', top: 0x8aa0d0 }, { m: 'c', top: 0xc89a60, hair: 0x6a4028 },
     { m: 'a', top: 0x80b8c8, hair: 0x4a3024 }, { m: 'b' }, { m: 'c', top: 0xe0dcd0, bottom: 0x4a5a7a, hair: 0x8a5a30 }, { m: 'a', top: 0xb090c0, bottom: 0x6a5a7a }];
+  var WALK_LOOK_ZH = [{ m: 'a', top: 0xd86a6a, hair: 0x2a2220 }, { m: 'c', top: 0x5a7a9a, bottom: 0x3a3a40, hair: 0x2a2220 }, { m: 'b', top: 0xf0d890, hair: 0x2a2220 },
+    { m: 'c', top: 0xe0dcd0, bottom: 0x4a5a7a, hair: 0x2a2220 }, { m: 'a', top: 0x7ab89a, hair: 0x3a2a24 }, { m: 'b', top: 0x9ab0d8, hair: 0x2a2220 },
+    { m: 'c', top: 0xc08a50, hair: 0x2a2220 }, { m: 'a', top: 0xe8b0c0, bottom: 0x5a4a5a, hair: 0x2a2220 }];
   function look(id) { return LOOK[id] || (/[aeiy]$/.test(id) ? { m: 'a', top: 0xa8b8d8 } : { m: 'c' }); }
 
   function vrmLib(cb) {
@@ -530,7 +548,8 @@ var G = window.G || (window.G = {});
   /* ---------- người đi đường 3D ---------- */
   R3.walkers = function (d, n) {
     for (var i = 0; i < (n || 3); i++) {
-      var sp = A.freeSpot(d), c = char(WALK_LOOK[(WALK.length + i) % WALK_LOOK.length], sp.x / A.U, sp.z / A.U, null);
+      var WL = d.s.city === 'zh' ? WALK_LOOK_ZH : WALK_LOOK;
+      var sp = A.freeSpot(d), c = char(WL[(WALK.length + i) % WL.length], sp.x / A.U, sp.z / A.U, null);
       c.d = d; c.wait = Math.random() * 2; c.speed = 0.95 + Math.random() * 0.25; WALK.push(c);
       if (Math.random() < 0.3) c.base0 = 'phone';
     }

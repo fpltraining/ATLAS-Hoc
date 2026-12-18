@@ -7,6 +7,11 @@ var G = window.G || (window.G = {});
   var scene = null, sceneId = '';
   var P = { x: 768, y: 300, dir: 'down', moving: false, t: 0 };
   var K = { x: 740, y: 260 }, trail = [];   // trail: dấu chân người chơi để Kai đi theo
+  /* anh Han 18/12/2026: Kai (Tiểu Long) là nhân vật riêng, không đi theo nữa: đứng trước nhà (G.PEOPLE, guide), chạm thì chỉ việc tiếp theo.
+     Lời nhắc ngoài phố vẫn hiện ở khung lời Kai (G.kaiSay) như gọi điện. Bật lại kiểu đi theo: G.KAI_FOLLOW = true */
+  G.KAI_FOLLOW = false;
+  function guideOff(o) { return !!o.guide && (G.KAI_FOLLOW || !!(G.S && G.S.nhanVat === o.guide)); }   // chơi bằng Kai: không có Kai thứ hai đứng trước nhà
+  G.guideOff = guideOff;
   var target = null, pending = null, pendingLabel = '';
   var joy = { on: false, dx: 0, dy: 0 };
   var keys = {};
@@ -114,6 +119,7 @@ var G = window.G || (window.G = {});
     for (var pi = 0; pi < PP.length; pi++) {
       var pp = PP[pi], pn = G.NPCS[pp.npc];
       var shop = G.SHOPS && G.SHOPS[pp.life];
+      if (pp.guide) { list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, label: 'Nói chuyện với ' + pn.name, act: guideTalk }); continue; }
       if (kidOn() && pn) list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, tall: pp.bs, label: 'Nói chuyện với ' + pn.name, act: (function (id) { return function () { G.openKidTalk(id); }; })(pp.npc) });   // Chế độ Bé: gặp ai cũng nói chuyện kiểu bé
       else if (shop) list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, tall: pp.bs, label: 'Vào ' + shop.title, act: (function (sh, q) { return function () { enterShop(sh, q); }; })(shop, pp) });
       else list.push({ x: pp.x, y: pp.y + 40, r: 95, npc: pp.npc, label: 'Nói chuyện với ' + pn.name, act: (function (lf, nm) { return function () {
@@ -298,7 +304,7 @@ var G = window.G || (window.G = {});
     }
     if (scene.r3box && G.real3dOn && G.real3dOn()) for (var dj = 0; dj < scene.r3box.length; dj++) { var dq = scene.r3box[dj]; if (x > dq[0] && x < dq[2] && y > dq[1] && y < dq[3]) return true; }   // chân nhà 3D (real3d.js, bản thử)
     if (scene.props) for (var pj = 0; pj < scene.props.length; pj++) { var pr = scene.props[pj], ddx = x - pr.x, ddy = (y - pr.y) * 2; if (ddx * ddx + ddy * ddy < pr.r * pr.r) return true; }
-    var PP = (G.PEOPLE && G.PEOPLE[sid]) || [], mask = maskOf(scene), SS = G.SEATS && G.SEATS[sid];
+    var PP = ((G.PEOPLE && G.PEOPLE[sid]) || []).filter(function (o) { return !guideOff(o); }), mask = maskOf(scene), SS = G.SEATS && G.SEATS[sid];
     if (SS) for (var si = 0; si < SS.list.length; si++) { var cs0 = SS.list[si]; if (Math.abs(x - cs0.x) < 22 && y > cs0.y - 14 && y < cs0.y + 4) return true; }   // chân ghế
     for (var pq = 0; pq < PP.length; pq++) {
       var po = PP[pq];
@@ -378,7 +384,8 @@ var G = window.G || (window.G = {});
     }
     // Kai đi theo dấu chân người chơi (cách ~70 px trên đường đi), nên không xuyên qua cây, nhà như đi thẳng
     updateSeat(dt);
-    if (seat) { K.moving = false; K.dir = 'up'; } else kaiFollow(dt);
+    if (!G.KAI_FOLLOW) K.moving = false;
+    else if (seat) { K.moving = false; K.dir = 'up'; } else kaiFollow(dt);
 
     countryTick(dt);
     ambience(dt);
@@ -601,7 +608,7 @@ var G = window.G || (window.G = {});
         chairOff = PULL * (1 - easeIO((A.t - 0.8) / 0.35));
         if (A.t >= 1.15) {
           chairOff = 0; seatAnim = null;
-          if (S.kai !== undefined && G.S.nhanVat !== 'kai' && hasImg('kai_sit.png')) kaiSeated = true;   // Kai ngồi cùng bàn
+          if (G.KAI_FOLLOW && S.kai !== undefined && G.S.nhanVat !== 'kai' && hasImg('kai_sit.png')) kaiSeated = true;   // Kai ngồi cùng bàn
           if (!seatHint) { seatHint = true; G.kaiSay('Ngồi vào chỗ rồi, bắt đầu học thôi! Muốn đứng dậy thì kéo cần điều khiển.'); }
           if (A.cb) setTimeout(A.cb, 250);
         }
@@ -858,7 +865,7 @@ var G = window.G || (window.G = {});
     }
     if (!td.beNoi) {
       var PP = people(), best = null, bd = 1e12;
-      for (var i = 0; i < PP.length; i++) { var n = G.NPCS[PP[i].npc]; if (!n) continue; var dx = PP[i].x - P.x, dy = PP[i].y - P.y; if (dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = PP[i]; } }
+      for (var i = 0; i < PP.length; i++) { var n = G.NPCS[PP[i].npc]; if (!n || PP[i].guide) continue; var dx = PP[i].x - P.x, dy = PP[i].y - P.y; if (dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = PP[i]; } }
       if (best) return { text: 'Chào ' + G.NPCS[best.npc].name + ' bằng tiếng Anh', x: best.x, y: best.y + 40, h: best.bs ? best.bs * 0.75 : 150, label: 'Nói chuyện với ' + G.NPCS[best.npc].name };
     }
     if (!td.beOn && G.kidLearned().length >= 4) {
@@ -868,6 +875,12 @@ var G = window.G || (window.G = {});
       if (g) return { text: 'Về nhà chơi trò ôn hình', x: g.x, y: g.y, h: 170, label: g.label };
     }
     return null;
+  }
+  /* Kai / Tiểu Long đứng trước nhà: chạm thì nói việc nên làm tiếp (cùng việc với ghim nhiệm vụ) */
+  function guideTalk() {
+    var zh = scene.city === 'zh', g0 = goal();
+    if (G.sfx) G.sfx('tap');
+    G.kaiSay((zh ? '你好！Nǐ hǎo! ' : 'Hi! ') + (g0 ? 'Việc tiếp theo: ' + g0.text + '. ' : 'Hôm nay bạn làm tốt lắm! ') + 'Ghim đỏ trên bản đồ chỉ đường cho bạn, cần gì cứ quay về đây hỏi ' + (zh ? 'Tiểu Long' : 'Kai') + ' nhé.');
   }
   function goal() {
     if (scene.city === 'zh' && G.ZH_CITY && G.ZH_CITY.indexOf(sceneId) >= 0) return zhGoal();
@@ -1366,7 +1379,7 @@ var G = window.G || (window.G = {});
     if (scene.room && G.drawRoomFront) items.push({ y: TY() + 30, draw: function () { G.drawRoomFront(ctx, scene); } });
     if (scene.lay && G.drawStandee) for (var sb = 0; sb < (scene.boards || []).length; sb++) items.push({ y: scene.boards[sb].y + 70, draw: function (b) { G.drawStandee(ctx, b); }, o: scene.boards[sb] });
     for (var ti = 0; ti < town.length; ti++) items.push({ y: town[ti].y, draw: drawTownie, o: town[ti] });
-    if (G.S.nhanVat !== 'kai' && !kaiSeated) items.push({ y: K.y, draw: drawKai });
+    if (G.KAI_FOLLOW && G.S.nhanVat !== 'kai' && !kaiSeated) items.push({ y: K.y, draw: drawKai });
     if (scene.kind === 'classroom') seatItems(items);   // chơi bằng Kai thì không có robot đi theo
     var PP = people(); for (var pk = 0; pk < PP.length; pk++) items.push({ y: PP[pk].y, draw: drawPerson, o: PP[pk] });
     if (scene.gates) for (var gk = 0; gk < scene.gates.length; gk++) items.push({ y: scene.gates[gk].y, draw: drawGate, o: scene.gates[gk] });
@@ -1516,7 +1529,7 @@ var G = window.G || (window.G = {});
   function shadow(x, y, r) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.38, 0, 0, 6.283); ctx.fill(); }
 
   /* người đứng trên bản đồ để nói chuyện (G.PEOPLE): mẹ, hàng xóm, xe bánh, du khách, bảo vệ, cổng trường */
-  function people() { return (G.PEOPLE && G.PEOPLE[sceneId]) || []; }
+  function people() { return ((G.PEOPLE && G.PEOPLE[sceneId]) || []).filter(function (o) { return !guideOff(o); }); }
   function talkedToday(life) { var d = G.today(); return !!(d.sang && d.sang[life]); }
   /* xe bánh nhỏ vẽ bằng code: phía sau (cột, mái sọc) vẽ trước người bán, quầy vẽ sau để người bán đứng sau quầy */
   function drawStallBack(o) {
@@ -1594,7 +1607,7 @@ var G = window.G || (window.G = {});
     if (u) umbrella(u, (o.x >> 3) % 6, 0, 'top', im || dir !== 'up');
     if (o.stall) { if (o.simg) { var cs = o.ss || 280; G.drawAsset(ctx, o.simg, o.x - cs / 2, o.y + 12 - cs * 0.975, cs, cs); } else drawStallFront(o); py = o.y + 6; }   // quầy hình giấy vẽ trước người bán; tên nằm dưới quầy
     // bong bóng 💬 nhấp nhô khi hôm nay chưa nói chuyện
-    if (!talkedToday(o.life)) talkBubble(o.x, o.stall ? o.y - 210 : py - top);
+    if (!o.guide && !talkedToday(o.life)) talkBubble(o.x, o.stall ? o.y - 210 : py - top);
     nameTag(n.name, o.x, py + 22);
   }
   /* lộ trình buổi sáng: ở nhà với mẹ → chào hàng xóm → mua bánh sáng (mỗi ngày gợi ý một lần) */

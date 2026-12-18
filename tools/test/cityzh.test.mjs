@@ -18,7 +18,7 @@ ids.forEach((id) => {
   (s.buildings || []).forEach((b) => need.push(b.img));
   (s.props || []).forEach((p) => need.push(p.img));
   (s.road ? s.road.cars : []).forEach((c) => need.push(c.n + '_side.png'));
-  (G.PEOPLE[id] || []).forEach((p) => { if (p.bimg) need.push(p.bimg); else ['down', 'up', 'left'].forEach((d) => ['', '_w1', '_w2'].forEach((w) => need.push('walk_' + p.npc + '_' + d + w + '.png'))); });
+  (G.PEOPLE[id] || []).forEach((p) => { if (p.guide) need.push(G.NPCS[p.npc].img); else if (p.bimg) need.push(p.bimg); else ['down', 'up', 'left'].forEach((d) => ['', '_w1', '_w2'].forEach((w) => need.push('walk_' + p.npc + '_' + d + w + '.png'))); });
 });
 ['down', 'up', 'left'].forEach((d) => ['', '_w1', '_w2'].forEach((w) => need.push('long_' + d + w + '.png')));
 need.push('long_face.png', 'long_follow.png', 'long_rotate.png');
@@ -29,8 +29,9 @@ const places = Object.keys(G.LIFE).filter((k) => G.LIFE[k].lang === 'zh'), onMap
 ids.forEach((id) => (G.PEOPLE[id] || []).forEach((p) => onMap.add(p.life)));
 eq('nơi nói chuyện chưa có người trên bản đồ', places.filter((k) => !onMap.has(k)), []);
 const badP = [];
-ids.forEach((id) => (G.PEOPLE[id] || []).forEach((p) => { const L = G.LIFE[p.life]; if (!L || L.lang !== 'zh' || L.npc !== p.npc || !G.NPCS[p.npc]) badP.push(id + ':' + p.npc + ':' + p.life); }));
+ids.forEach((id) => (G.PEOPLE[id] || []).forEach((p) => { if (p.guide) return; const L = G.LIFE[p.life]; if (!L || L.lang !== 'zh' || L.npc !== p.npc || !G.NPCS[p.npc]) badP.push(id + ':' + p.npc + ':' + p.life); }));
 eq('người dân đúng người, đúng nơi', badP, []);
+ok('Tiểu Long đứng trước nhà ở Phố cổ (không đi theo)', (G.PEOPLE.oldtown_zh || []).some((p) => p.guide === 'long' && G.NPCS[p.npc]));
 ok('Học viện mở bảng phòng học', ids.some((id) => G.SCENES[id].buildings.some((b) => b.id === 'school' && b.panel === 'openZhHall')));
 ok('nhà mình ở phố cổ, chỗ xuất hiện là trước cửa nhà', G.SCENES.oldtown_zh.buildings.some((b) => b.home) && G.SCENES.oldtown_zh.spawn.y > G.SCENES.oldtown_zh.buildings[0].y);
 
