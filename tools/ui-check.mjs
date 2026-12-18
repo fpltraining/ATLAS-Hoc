@@ -101,8 +101,9 @@ function audit(screen) {
 const SCREENS = [
   ['Sảnh', () => { G._lobbyTab = 'home'; G.goLobby(); }],
   ['Sảnh · Lộ trình', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[1].click(); }],
-  ['Sảnh · Hồ sơ', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[2].click(); }],
-  ['Sảnh · Cài đặt', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[3].click(); }],
+  ['Sảnh · Luyện thêm', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[2].click(); }],
+  ['Sảnh · Hồ sơ', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[3].click(); }],
+  ['Sảnh · Cài đặt', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[4].click(); }],
   ['Hôm nay', () => { G.openToday(); }],
   ['Bản đồ nhớ từ', () => { G.openMemMap(0); }],
   ['Bản đồ nhớ · Chủ đề', () => { G.openMemMap(4); }],
@@ -124,6 +125,7 @@ const SCREENS = [
   // Trường Lạc trấn (tiếng Trung): đổi hồ sơ rồi soát Sảnh, Học viện, bài học, truyện có pinyin, ôn câu, luyện nói; xong đổi lại tiếng Anh
   ['Sảnh tiếng Trung', () => { G.setLang('zh'); G._lobbyTab = 'home'; G.goLobby(); }],
   ['Sảnh tiếng Trung · Lộ trình', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[1].click(); }],
+  ['Sảnh tiếng Trung · Luyện thêm', () => { G.goLobby(); document.querySelectorAll('.lb-tabs button')[2].click(); }],
   ['Học viện Hán ngữ', () => { G.openZhHall(); }],
   ['Bài học tiếng Trung', () => { G.closeLesson(); G.openLesson('zh-py'); }],
   ['Bài HSK 1 (tải theo cấp)', () => { G.closeLesson(); G.openLesson('zh-l001'); }],

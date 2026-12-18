@@ -68,7 +68,7 @@ var G = window.G || (window.G = {});
     if (G.isKid && G.isKid()) return kidHere();
     var dv = G.S.dauVao, place = function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); };
     if (G.openPlacement && !dv) return { ic: 'target', t: 'Làm bài kiểm tra đầu vào', s: 'Khoảng 12–15 phút · app xếp bạn vào đúng tầng', go: place, b: 'Bắt đầu' };
-    if (G.openPlacement && !dv.ban) return { ic: 'target', t: 'Làm lại bài kiểm tra đầu vào', s: 'Bài mới có phần Từ vựng và chấm chặt hơn để xếp đúng tầng · khoảng 12–15 phút', go: place, b: 'Làm lại' };
+    // bài đầu vào bản cũ (chưa có ban): chỉ nhắc ở thẻ Trình độ trong tab Hồ sơ, không chen làm việc tiếp theo mỗi ngày (anh Han 18/12/2026)
     var d = G.today(), p = G.dayProgress(), Q = G.QUESTS || [], order = ['bai', 'tu', 'on', 'doc', 'noi'];
     // đã học xong buổi đầu bằng kết quả nhanh: mời làm bài đầy đủ một lần
     if (G.openPlacement && dv.nhanh && !dv.tuChon && d.viec.bai) return { ic: 'target', t: 'Làm bài đầu vào đầy đủ', s: 'Nghe, Đọc, Giao tiếp, Nói · 12–15 phút · xếp tầng chính xác hơn, giỏi thì lên thẳng Tầng 4', go: place, b: 'Làm bài' };
@@ -151,15 +151,17 @@ var G = window.G || (window.G = {});
           : 'Sống ở Brightford, học tiếng Anh như người bản xứ: học ở trường, nói chuyện ở quán, đi khắp thành phố.'),
         zh ? G.el('button.clay-btn', { onclick: function () { G.goCity('zh'); } }, 'Vào Trường Lạc trấn ›')   // bản đồ 3D (data/city_zh.js): đi bộ tới Học viện, nói chuyện với người dân
           : G.el('button.clay-btn', { onclick: function () { G.goCity(lastCity()); } }, 'Vào Brightford ›'),
-        sh0 ? G.el('button.hero-next', { onclick: sh0.go }, G.ic3(sh0.ic, 'ic3-s'), G.el('span', 'Việc nên làm: ' + sh0.t + ' ›')) : null,
         G.el('p.hero-prog', zh ? (function () { var f = G.zhFloorNow(), c = G.zhFloorCount(f), st = G.ROADMAP_ZH[f - 1]; return st.name + ' · ' + c.k + '/' + c.all + ' phòng · ' + G.S.xp + ' XP'; })()
           : G.isKid && G.isKid() ? 'Góc của Bé · ' + (G.kidLevel() === 2 ? 'Bé 2 · ' : '') + G.kidStats().done + '/' + G.kidStats().all + ' buổi · ' + G.S.xp + ' XP'
           : (function () { var f = G.enFloorNow(), c = floorCount(f), st = G.ROADMAP_EN && G.ROADMAP_EN[f - 1]; return (st ? st.name : 'Tầng ' + f) + ' · ' + c.k + '/' + c.all + ' buổi · ' + G.S.xp + ' XP'; })())
       )
     ));
 
-    // Sảnh chia 4 tab (taste-skill: mỗi màn một ý chính); thanh tab dính trên cùng khi cuộn
-    var TABS = [['home', 'Hôm nay', 'calendar'], ['road', 'Lộ trình', 'pin'], ['me', 'Hồ sơ', 'star'], ['set', 'Cài đặt', 'bell']];
+    // Sảnh chia tab (taste-skill: mỗi màn một ý chính); thanh tab dính trên cùng khi cuộn.
+    // Hôm nay chỉ còn việc tiếp theo + nhiệm vụ; học thêm, ôn tập ở tab Luyện thêm; thống kê, trình độ ở Hồ sơ (anh Han 18/12/2026: Sảnh rối, nhiều nút trùng việc)
+    var kidOnly = !zh && G.isKid && G.isKid();
+    var TABS = [['home', 'Hôm nay', 'calendar'], ['road', 'Lộ trình', 'pin']].concat(kidOnly ? [] : [['more', 'Luyện thêm', 'books']], [['me', 'Hồ sơ', 'star'], ['set', 'Cài đặt', 'bell']]);
+    if (G._lobbyTab === 'more' && kidOnly) G._lobbyTab = 'home';
     function tabIdx(k) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === k) return i; return 0; }
     var curTab = G._lobbyTab || 'home', P = {}, tabPill = G.el('i.epill'), tabBtns = [];
     var tabBar = G.el('nav.etabs.lb-tabs', { 'aria-label': 'Các mục của Sảnh' }, tabPill, TABS.map(function (t, i) {
@@ -264,7 +266,7 @@ var G = window.G || (window.G = {});
           return G.el('div.pl-skill', G.el('span.pl-sk-name', k[1]), G.el('span.pl-bar', [1, 2, 3, 4, 5].map(function (j) { return G.el('i' + (v !== null && v !== undefined && v >= j ? '.on' : '')); })),
             G.el('b.pl-sk-lv', v === null || v === undefined ? 'chưa đo' : PL.levels[v]));
         })) : null,
-        G.el('button.btn.lv-re', { onclick: function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); } }, dv0 ? 'Làm lại bài đầu vào' : 'Làm bài đầu vào')));
+        G.el('button.btn.lv-re' + (dv0 && !dv0.ban ? '.seal' : ''), { onclick: function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); } }, dv0 ? (dv0.ban ? 'Làm lại bài đầu vào' : 'Làm lại bài đầu vào (bản mới, 12–15 phút)') : 'Làm bài đầu vào')));
     }
     P.me.appendChild(G.el('div.profile',
       G.el('div.pchar', G.playerPic(96, 'pchar-img'), G.el('b', G.playerName()),
@@ -294,56 +296,49 @@ var G = window.G || (window.G = {});
       var sh = sh0 || startHere();
       P.home.appendChild(G.el('div.sh-card',
         G.el('div.sh-ic', G.ic3(sh.ic)),
-        G.el('div.sh-txt', G.el('span.sh-k', 'Bắt đầu từ đây' + (sh.k ? ' · ' + sh.k : '')), G.el('b', sh.t), G.el('span', sh.s)),
+        G.el('div.sh-txt', G.el('span.sh-k', 'Việc tiếp theo' + (sh.k ? ' · ' + sh.k : '')), G.el('b', sh.t), G.el('span', sh.s)),
         G.el('button.btn.seal.sh-go', { onclick: sh.go }, sh.b + ' ›')));
-      // 2. Nhiệm vụ hôm nay: 5 việc, mỗi việc một nút Làm ngay, rương +30 XP
-      if (G.questList) P.home.appendChild(G.questList({ noSeal: true, more: true, onChange: function () { G.goLobby(); } }));
+      // 2. Nhiệm vụ hôm nay: 5 việc, chạm cả dòng là làm, rương +30 XP
+      if (G.questList) P.home.appendChild(G.questList({ noSeal: true, more: true, tap: true, onChange: function () { G.goLobby(); } }));
       // 3. Học thêm, ôn, đo trình độ (Chế độ Bé: Góc của Bé thay các phần của người lớn)
       if (!zh && G.isKid && G.isKid()) kidHome(P.home);
       else {
-      P.home.appendChild(G.el('h2.sec', 'Học thêm và ôn tập'));
+      var M = P.more;
+      M.appendChild(G.el('p.lb-lead', 'Học thêm ngoài nhiệm vụ hôm nay: kiểm tra, ôn, luyện riêng từng kỹ năng.'));
       if (zh) {
         var zf = G.zhFloorNow(), zc = G.zhFloorCount(zf), due = G.srsDue ? G.srsDue().length : 0;
-        P.home.appendChild(G.el('div.out-row',
+        M.appendChild(G.el('div.out-row',
           G.el('button.big.bic', { onclick: G.openZhHall }, G.bigIc('school', 'Học viện Hán ngữ'), G.el('span', G.ROADMAP_ZH[zf - 1].name + ' · ' + zc.k + '/' + zc.all + ' phòng đã qua')),
           G.el('button.big.bic', { onclick: G.openReview }, G.bigIc('repeat', 'Ôn câu đã học'), G.el('span', due ? due + ' câu đến hạn ôn hôm nay' : 'Câu nào sắp quên sẽ tự quay lại'))));
-        if (G.openZhTalks) { var zl = G.zhNextLife && G.zhNextLife(), ZL = zl && G.LIFE[zl]; P.home.appendChild(G.el('div.out-row',
+        if (G.openZhTalks) { var zl = G.zhNextLife && G.zhNextLife(), ZL = zl && G.LIFE[zl]; M.appendChild(G.el('div.out-row',
           G.el('button.big.bic', { onclick: G.openZhTalks }, G.bigIc('talk', 'Nói chuyện với người dân'), G.el('span', ZL ? 'Tiếp: ' + ZL.title : 'Quán trà, chợ, taxi, ga tàu… mở dần theo bài đã học')),
           G.el('button.big.bic', { onclick: G.openZhWeekly }, G.bigIc('memo', 'Kiểm tra tuần'), G.el('span', G.weekLine ? G.weekLine() : 'Nghe, đọc hiểu, nói từ các bài đã học')))); }
-        P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openReader }, G.bigIc('book', 'Truyện tiếng Trung'), G.el('span', 'Truyện theo cấp HSK, thành ngữ, chuyện bí ẩn · có pinyin, nghĩa và giọng đọc')));
-        if (G.openWriteToday) { var ws = G.writeStats(); P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openWriteToday }, G.bigIc('pencil', 'Viết chữ Hán'), G.el('span', (ws.n ? 'Đã viết ' + ws.n + ' chữ, ' + ws.good + ' chữ từ 75 điểm · ' : '') + 'Xem nét, tô theo rồi tự viết, bằng Apple Pencil hoặc ngón tay'))); }
-        P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openSpeakZh }, G.bigIc('mic', 'Luyện nói'), G.el('span', 'Nghe câu mẫu rồi nói theo, máy chấm từng chữ và thanh điệu')));
-        P.home.appendChild(G.el('h2.sec', 'Thống kê'));
-        if (G.studyChart) P.home.appendChild(G.studyChart());
+        M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openReader }, G.bigIc('book', 'Truyện tiếng Trung'), G.el('span', 'Truyện theo cấp HSK, thành ngữ, chuyện bí ẩn · có pinyin, nghĩa và giọng đọc')));
+        if (G.openWriteToday) { var ws = G.writeStats(); M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openWriteToday }, G.bigIc('pencil', 'Viết chữ Hán'), G.el('span', (ws.n ? 'Đã viết ' + ws.n + ' chữ, ' + ws.good + ' chữ từ 75 điểm · ' : '') + 'Xem nét, tô theo rồi tự viết, bằng Apple Pencil hoặc ngón tay'))); }
+        M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openSpeakZh }, G.bigIc('mic', 'Luyện nói'), G.el('span', 'Nghe câu mẫu rồi nói theo, máy chấm từng chữ và thanh điệu')));
+        P.me.appendChild(G.el('h2.sec', 'Thống kê'));
+        if (G.studyChart) P.me.appendChild(G.studyChart());
       } else {
-      P.home.appendChild(G.el('div.out-row',
+      M.appendChild(G.el('div.out-row',
         G.el('button.big.bic', { onclick: G.openWeekly }, G.bigIc('memo', 'Kiểm tra tuần'), G.el('span', G.weekLine())),
         G.el('button.big.bic', { onclick: G.openCanDo }, G.bigIc('speak', 'Mình nói được'), G.el('span', G.canDoStats().n + '/' + G.canDoStats().total + ' việc đã làm được'))));
-      if (G.openMemMap) P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: function () { G.openMemMap(); } }, G.bigIc('brain', 'Bản đồ nhớ từ'),
+      if (G.openMemMap) M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: function () { G.openMemMap(); } }, G.bigIc('brain', 'Bản đồ nhớ từ'),
         G.el('span', G.srsDue && G.srsDue().length ? G.srsDue().length + ' câu đến hạn ôn hôm nay · xem buổi nào sắp quên' : 'Mỗi ô là một buổi học, màu càng xanh là càng nhớ chắc')));
-      if (G.openTopics) { var tt = G.topicTotals(); P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openTopics }, G.bigIc('books', 'Từ theo chủ đề'),
+      if (G.openTopics) { var tt = G.topicTotals(); M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openTopics }, G.bigIc('books', 'Từ theo chủ đề'),
         G.el('span', tt.got + '/' + tt.all + ' từ đã học · ' + tt.open + '/' + tt.topics + ' chủ đề đang mở · đọc tin, công sở, kinh tế…'))); }
       // bắt lỗi câu (B1–B2): mở từ Tầng 3
-      if (G.openFix && G.enFloorNow() >= 3) { var fs = G.fixStats(); P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openFix }, G.bigIc('magnifier', 'Bắt lỗi câu'),
+      if (G.openFix && G.enFloorNow() >= 3) { var fs = G.fixStats(); M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: G.openFix }, G.bigIc('magnifier', 'Bắt lỗi câu'),
         G.el('span', fs.ok + '/' + fs.all + ' lỗi hay gặp đã nắm · thì, giới từ, mạo từ, -ed / -ing… mỗi lượt 10 câu'))); }
-      // trình độ đầu vào (kiểm tra 4 kỹ năng), làm lại để đo đầu ra
-      if (G.openPlacement) {
-        var dv = G.S.dauVao;
-        P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: function () { G.openPlacement(function () { G.goLobby(); }, { canSkip: true }); } },
-          G.bigIc('target', 'Trình độ đầu vào' + (dv ? ': ' + G.levelName(dv.lv) : '')),
-          G.el('span', dv && !dv.ban ? 'Bài đầu vào đã sửa (thêm phần Từ vựng, chấm chặt hơn) · nên làm lại để xếp đúng tầng' : dv && dv.tuChon ? 'Bạn chọn bắt đầu từ đầu · học một thời gian thấy dễ thì làm bài để lên tầng cao hơn' : dv && dv.nhanh ? 'Kết quả nhanh theo vốn từ · làm bài đầy đủ 4 kỹ năng để xếp chính xác hơn' : dv ? 'Làm ngày ' + dv.luc.slice(8, 10) + '/' + dv.luc.slice(5, 7) + (dv.tv !== undefined && dv.tv !== null ? ' · Từ vựng ' + G.PLACE_EN.levels[dv.tv] : '') + ' · Nghe ' + G.PLACE_EN.levels[dv.nghe] + ' · Đọc ' + G.PLACE_EN.levels[dv.doc] + ' · Giao tiếp ' + G.PLACE_EN.levels[dv.gt] + ' · Nói ' + (dv.noi === null ? 'chưa đo' : G.PLACE_EN.levels[dv.noi]) + ' · bấm để làm lại'
-            : 'Chưa làm · 4 kỹ năng theo CEFR, 3–12 phút')));
-      }
       // luyện phát âm theo lỗi của mình (bắt lỗi trước nếu chưa làm)
       if (G.openPronFromLobby) {
         var pe = G.pronErrors(), pk = G.S.phatAmKiem;
-        P.home.appendChild(G.el('button.big.bic.pl-lobby', { onclick: function () { G.openPronFromLobby(function () { G.goLobby(); }); } },
+        M.appendChild(G.el('button.big.bic.pl-lobby', { onclick: function () { G.openPronFromLobby(function () { G.goLobby(); }); } },
           G.bigIc('mic', 'Luyện phát âm theo lỗi'),
           G.el('span', pe.length ? 'Lỗi cần sửa: ' + pe.slice(0, 3).map(function (e) { return G.PRON_EN.tags[e.tag]; }).join(' · ') : pk ? 'Chưa thấy lỗi nào · luyện thêm âm cuối, đuôi -s, th' : 'Đọc 12 từ, máy tìm lỗi người Việt hay mắc rồi luyện riêng')));
       }
-      P.home.appendChild(G.el('h2.sec', 'Thống kê'));
-      if (G.studyChart) P.home.appendChild(G.studyChart());
-      P.home.appendChild(G.weeklyChart());
+      P.me.appendChild(G.el('h2.sec', 'Thống kê'));
+      if (G.studyChart) P.me.appendChild(G.studyChart());
+      P.me.appendChild(G.weeklyChart());
       }
       }
     }

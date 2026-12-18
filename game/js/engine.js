@@ -357,7 +357,7 @@ var G = window.G || (window.G = {});
     if (P.moving) {
       dustT -= dt; if (dustT <= 0) { dustT = 0.22; fx.push({ k: 'dust', x: P.x + (Math.random() - 0.5) * 14, y: P.y + 2, t: 0, life: 0.5 }); }
       vx /= Math.max(1, len); vy /= Math.max(1, len);
-      var step = SPEED * bikeK * dt;
+      var step = SPEED * bikeK * dt / (mode3d && G.W3D.mapK ? G.W3D.mapK() : 1);   // 3D thật: bản đồ phóng to, đi chậm lại theo px để nhịp bước như cũ
       if (target && step > dist) step = dist;   // không vượt quá điểm đích
       var ox = P.x, oy = P.y;
       var moved = slideMove(vx, vy, step);

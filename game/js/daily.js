@@ -181,6 +181,11 @@ var G = window.G || (window.G = {});
       wrap.appendChild(G.el('span.qs-bar', bar));
       wrap.appendChild(G.el('div.qs-list', tasks().map(function (t) {
         var ok = !!d.viec[t.id];
+        // o.tap (Sảnh, anh Han 18/12/2026: bớt nút trùng): chạm cả dòng là làm việc đó, không có nút Làm ngay riêng
+        if (o.tap && !ok) return G.el('button.qs-row.qs-tap' + (t.id === first ? '.next' : ''), { onclick: function () { G.questAct(t.id); } },
+          G.el('span.qs-ic', G.ic3(t.ic3)),
+          G.el('div.qs-txt', G.el('b', t.name), G.el('span', hintOf(t) + ' · khoảng ' + t.min + ' phút')),
+          G.el('span.qs-go', { 'aria-hidden': 'true' }, '›'));
         return G.el('div.qs-row' + (ok ? '.ok' : ''),
           G.el('span.qs-ic', G.ic3(t.ic3), ok ? G.el('i.qs-tick', G.ic3('check')) : null),
           G.el('div.qs-txt', G.el('b', t.name), G.el('span', ok ? 'Xong lúc ' + d.viec[t.id] : hintOf(t) + ' · khoảng ' + t.min + ' phút')),
