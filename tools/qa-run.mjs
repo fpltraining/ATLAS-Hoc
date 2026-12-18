@@ -170,7 +170,7 @@ async function kidFlow() {
   kc.near = await P.ev(() => G.debugState().near);
   await P.ev(() => document.getElementById('act').click()); await wait(1500);
   kc.school = await P.ev(() => document.getElementById('panel').classList.contains('open') && document.getElementById('panel-title').textContent);
-  await P.ev(() => { G.closeLesson(); const p = G.PEOPLE.home_en.filter((x) => G.NPCS[x.npc])[0]; G.enterScene('home_en', { x: p.x, y: p.y + 60, dir: 'up' }); }); await wait(1500);
+  await P.ev(() => { G.closeLesson(); const p = G.PEOPLE.home_en.filter((x) => G.NPCS[x.npc] && !x.guide)[0]; G.enterScene('home_en', { x: p.x, y: p.y + 60, dir: 'up' }); }); await wait(1500);
   kc.near2 = await P.ev(() => G.debugState().near);
   await P.ev(() => document.getElementById('act').click()); await wait(1500);
   kc.talk = await P.ev(() => document.getElementById('panel-title').textContent);
