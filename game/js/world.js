@@ -365,10 +365,19 @@ G.ROAD_OUT = { street_en: { band: [428, 676], slice: [940, 1200] }, newtown_zh: 
 /* đường tâm con đường cong khu Nhà mình (px tờ home_en, đo từ ảnh bản đồ); real3d.js cho xe 3D chạy theo hai làn */
 G.ROAD_HOME = [[1200, -60], [1168, 0], [1092, 48], [998, 96], [907, 144], [813, 192], [747, 240], [714, 288], [700, 336], [705, 384], [724, 432], [751, 480],
   [780, 528], [807, 576], [824, 624], [831, 672], [822, 720], [800, 768], [760, 816], [678, 864], [557, 912], [443, 960], [328, 1008], [250, 1045], [130, 1100]];
-/* khu dựng 3D hẳn, bỏ tờ giấy nền (anh Han 18/12/2026: "như GTA, các thành phố đèn ở Mỹ"; làm thử Phố mua sắm trước).
-   Chỉ khi bật thành phố 3D thật. road: dải mặt đường (px, y) lát bằng mô hình đường Kenney, cross: tâm vạch qua đường (px, x).
-   Quanh khu là phố cao tầng (G.country().blocks): nhà phố gần, nhà chọc trời xa hơn, nhà khối đơn giản ngoài mép đi được; chặn đường như nhà thật */
-G.DOWNTOWN = { street_en: { road: [428, 676], cross: 770, zone: 2600 } };
+/* khu dựng 3D hẳn, bỏ tờ giấy nền (anh Han 18/12/2026: "như GTA, các thành phố đèn ở Mỹ"; thử Phố mua sắm rồi "bỏ cái map tranh giấy cũ"
+   cho cả 5 khu Brightford). Chỉ khi bật thành phố 3D thật.
+   road / cross: Phố mua sắm lát mô hình đường Kenney (dải mặt đường px y, tâm vạch qua đường px x).
+   ground: các khu khác lát chất liệu ảnh thật theo ảnh chỉ số mặt đất (tools/art/splat.py: cỏ, nhựa đường, lối đi, đất, nước, cầu gỗ).
+   style: nhà quanh thành phố gần khu đó: tower nhà phố, nhà chọc trời; suburb nhà ở ngoại ô có bãi cỏ (G.country().blocks) */
+G.DOWNTOWN = {
+  street_en: { road: [428, 676], cross: 770, style: 'tower' },
+  city_en: { ground: 'g/city_en.png', style: 'tower' },
+  campus_en: { ground: 'g/campus_en.png', style: 'tower' },
+  river_en: { ground: 'g/river_en.png', style: 'suburb' },
+  home_en: { ground: 'g/home_en.png', style: 'suburb' }
+};
+G.DOWNTOWN_ZONE = 2600;   // vùng phố quanh các khu (px): nhà chặn đường, không cây đồng cỏ, không núi
 G.downtownOn = function (id) { return !!(G.DOWNTOWN[id] && G.real3dOn && G.real3dOn()); };
 G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có trong game/assets, chưa có thì vòng cảnh xa trống
   zh: ['far_zh_mountains_1.webp', 'far_zh_mountains_2.webp', 'far_zh_terraces.webp', 'far_zh_mountains_3.webp', 'far_zh_pagoda_hill.webp'],
@@ -428,29 +437,36 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
       var qx = r.ax + vx * t - x, qy = r.ay + vy * t - y; return Math.sqrt(qx * qx + qy * qy);
     }
     function onRoad(x, y, m) { for (var i = 0; i < roads.length; i++) if (segD(x, y, roads[i]) < roads[i].w / 2 + m) return true; return false; }
-    // phố cao tầng quanh khu dựng 3D hẳn: lô nhà theo lưới (khe giữa các lô là phố), mặt nhà quay về phía đường / phía khu
-    var blocks = [], zones = [], bseed = 1812;
+    // phố quanh các khu dựng 3D hẳn: một vùng phố chung, lô nhà theo lưới (khe giữa các lô là phố); kiểu nhà theo khu gần nhất
+    var blocks = [], zones = [], bseed = 1812, DT = [];
     function brnd() { bseed = (bseed * 16807) % 2147483647; return bseed / 2147483647; }
-    for (id in WD) if (WD.hasOwnProperty(id) && G.SCENES[id] && G.downtownOn && G.downtownOn(id)) {
-      var zd = WD[id], zs = G.SCENES[id], DZ = G.DOWNTOWN[id], Z = DZ.zone, PITCH = 500;
-      var zx0 = zd.ox - 500, zy0 = zd.oy - Z, zx1 = zd.ox + zs.w + Z, zy1 = zd.oy + zs.h + Z;
-      zones.push([zx0, zy0, zx1, zy1, id]);
-      var ry0 = zd.oy + DZ.road[0], ry1 = zd.oy + DZ.road[1], rym = (ry0 + ry1) / 2;
+    for (id in WD) if (WD.hasOwnProperty(id) && G.SCENES[id] && G.downtownOn && G.downtownOn(id)) DT.push({ id: id, x0: WD[id].ox, y0: WD[id].oy, x1: WD[id].ox + G.SCENES[id].w, y1: WD[id].oy + G.SCENES[id].h, st: G.DOWNTOWN[id].style });
+    if (DT.length) {
+      var Z = G.DOWNTOWN_ZONE, PITCH = 560, zx0 = 1e9, zy0 = 1e9, zx1 = -1e9, zy1 = -1e9;
+      DT.forEach(function (t) { zx0 = Math.min(zx0, t.x0 - Z); zy0 = Math.min(zy0, t.y0 - Z); zx1 = Math.max(zx1, t.x1 + Z); zy1 = Math.max(zy1, t.y1 + Z); });
+      zones.push([zx0, zy0, zx1, zy1, DT[0].id]);
+      var tileD = function (t, x, y) { return Math.max(t.x0 - x, x - t.x1, t.y0 - y, y - t.y1, 0); };
       for (var by = zy0 + PITCH / 2; by < zy1; by += PITCH) for (var bx = zx0 + PITCH / 2; bx < zx1; bx += PITCH) {
-        var jx = bx + (brnd() - 0.5) * 60, jy = by + (brnd() - 0.5) * 60;
-        if (inside(jx, jy) || jx > zd.ox - 220 && jx < zd.ox + zs.w + 220 && jy > zd.oy - 220 && jy < zd.oy + zs.h + 220) continue;
-        if (onRoad(jx, jy, 230)) { brnd(); continue; }
-        var ed = Math.max(zd.ox - jx, jx - zd.ox - zs.w, zd.oy - jy, jy - zd.oy - zs.h, 0), pick = brnd(), kind, bw;
-        // gần: nhà phố 4–6 tầng xen nhà chọc trời; xa hơn: nhà chọc trời; ngoài mép đi được: nhà khối đơn giản (nhẹ máy), cao, mờ trong sương
-        if (ed < 700) { kind = ['building-i', 'building-l', 'building-m', 'building-h', 'building-skyscraper-a', 'building-l', 'building-m', 'building-skyscraper-c'][Math.floor(pick * 8)]; bw = 380 + brnd() * 40; }
-        else if (ed < C.walk) { kind = 'building-skyscraper-' + 'abcde'.charAt(Math.floor(pick * 5)); bw = 360 + brnd() * 60; }
-        else { kind = 'low-detail-building-' + ['a', 'b', 'c', 'd', 'g', 'h', 'j', 'l', 'm', 'wide-a', 'wide-b'][Math.floor(pick * 11)]; bw = 380 + brnd() * 60; }
-        // mặt nhà: gần đường nối dài thì quay ra đường, còn lại quay về phía khu
-        var face;
-        if (jx > zd.ox + zs.w && Math.abs(jy - rym) < 900) face = jy < rym ? 0 : 2;
-        else { var vx = zd.ox + zs.w / 2 - jx, vy = zd.oy + zs.h / 2 - jy; face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 1 : 3) : (vy > 0 ? 0 : 2); }
+        var jx = bx + (brnd() - 0.5) * 50, jy = by + (brnd() - 0.5) * 50, pick = brnd(), w2 = brnd(), tn = brnd(), lt = brnd();
+        var near = DT[0], ed = 1e9;
+        DT.forEach(function (t) { var e = tileD(t, jx, jy); if (e < ed) { ed = e; near = t; } });
+        for (var ri = 0; ri < R.length; ri++) ed = Math.min(ed, Math.max(R[ri][0] - jx, jx - R[ri][2], R[ri][1] - jy, jy - R[ri][3], 0));
+        if (ed < 240 || onRoad(jx, jy, 240)) continue;   // chừa mép khu và đường lớn ra chân trời
+        var kind, bw, sub = 0;
+        if (near.st === 'suburb' && ed < C.walk) { kind = 's/building-type-' + 'abcdefghijklmnopqrsu'.charAt(Math.floor(pick * 20)); bw = 270 + w2 * 50; sub = 1; }
+        else if (ed < 700) { kind = 'w/' + ['building-i', 'building-l', 'building-m', 'building-h', 'building-skyscraper-a', 'building-l', 'building-m', 'building-skyscraper-c'][Math.floor(pick * 8)]; bw = 380 + w2 * 40; }
+        else if (ed < C.walk) { kind = 'w/building-skyscraper-' + 'abcde'.charAt(Math.floor(pick * 5)); bw = 360 + w2 * 60; }
+        else { kind = 'w/low-detail-building-' + ['a', 'b', 'c', 'd', 'g', 'h', 'j', 'l', 'm', 'wide-a', 'wide-b'][Math.floor(pick * 11)]; bw = 380 + w2 * 60; }
+        // mặt nhà: gần đường lớn ra chân trời thì quay ra đường, còn lại quay về phía khu gần nhất
+        var face = -1, rb = null, rdd = 900;
+        roads.forEach(function (r) { var dd = segD(jx, jy, r); if (dd < rdd) { rdd = dd; rb = r; } });
+        if (rb) {
+          var vx0 = rb.bx - rb.ax, vy0 = rb.by - rb.ay, tt = ((jx - rb.ax) * vx0 + (jy - rb.ay) * vy0) / (vx0 * vx0 + vy0 * vy0); tt = Math.max(0, Math.min(1, tt));
+          var qx = rb.ax + vx0 * tt - jx, qy = rb.ay + vy0 * tt - jy; face = Math.abs(qx) > Math.abs(qy) ? (qx > 0 ? 1 : 3) : (qy > 0 ? 0 : 2);
+        }
+        if (face < 0) { var vx = (near.x0 + near.x1) / 2 - jx, vy = (near.y0 + near.y1) / 2 - jy; face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 1 : 3) : (vy > 0 ? 0 : 2); }
         var hw = bw / 2;
-        blocks.push({ m: 'w/' + kind + '.glb', x: jx, y: jy, w: bw, face: face, tint: brnd(), lit: brnd(), r: [jx - hw, jy - hw, jx + hw, jy + hw] });
+        blocks.push({ m: kind + '.glb', x: jx, y: jy, w: bw, face: face, tint: tn, lit: lt, sub: sub, r: [jx - hw, jy - hw, jx + hw, jy + hw] });
       }
     }
     function inZone(x, y) { for (var i = 0; i < zones.length; i++) { var z = zones[i]; if (x > z[0] && x < z[2] && y > z[1] && y < z[3]) return true; } return false; }

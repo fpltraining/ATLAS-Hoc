@@ -308,6 +308,7 @@ var G = window.G || (window.G = {});
     for (var id in G.WORLD3D) if (G.WORLD3D.hasOwnProperty(id) && G.SCENES[id]) DIST.push({ id: id, ox: G.WORLD3D[id].ox, oy: G.WORLD3D[id].oy, s: G.SCENES[id] });
     W3.city = DIST.length && DIST[0].s.city === 'zh' ? 'zh' : 'en';   // bản 3D dựng cho một thành phố (main.js G.useWorld)
     if (R3ON) G.R3.init({ SC: SC, U: U, R: R, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove, lamp: lamp3, trafficLight: tls3, night: function () { return night; } });
+    if (R3ON) G.R3.baseGround(base, DIST.map(function (d) { return d.id; }));   // thành phố 3D hẳn: cỏ ảnh thật
     DIST.forEach(function (d) {
       if (R3ON && G.R3.ground(d)) return;   // khu dựng 3D hẳn: không trải tờ giấy nền
       var s = d.s, gm = new THREE.Mesh(new THREE.PlaneGeometry(s.w * U, s.h * U), new THREE.MeshLambertMaterial({ map: tex(s.bg) }));
@@ -684,7 +685,7 @@ var G = window.G || (window.G = {});
     cA.setHex(a.fog); cB.setHex(b.fog); out.copy(cA).lerp(cB, fadeK);
   }
   /* vòm trời 3D cho phố dựng 3D hẳn (dải trời giấy phủ trên màn hình sẽ che mất ngọn nhà cao tầng): chân trời màu sương, đỉnh màu trời */
-  var DOME = null, DTK = 0;
+  var DOME = null, DTK = 0, SKYZ = new THREE.Color(0x4f8fd0), SKYH = new THREE.Color(0xc9dbe6);
   function buildDome() {
     var any = false; DIST.forEach(function (d) { if (G.downtownOn && G.downtownOn(d.id)) any = true; });
     if (!any) return;
@@ -760,6 +761,10 @@ var G = window.G || (window.G = {});
     var day = 1 - night;
     cZ.lerp(GRAY, cloud * 0.55 * day).lerp(DARK, dark * 0.6 * day); cH.lerp(GRAY, cloud * 0.4 * day).lerp(DARK, dark * 0.45 * day);
     if (SKYIMG) { skyImages(hour, cloud, dark, cZ); cH.lerp(cZ, 0.55); }   // sương xa hoà với chân trời trong tranh
+    if (DTK > 0) {   // phố 3D hẳn: trời xanh thật thay màu giấy kem, chân trời xanh nhạt (ban ngày, trời quang)
+      var clr = DTK * day * (1 - 0.7 * cloud) * (1 - dark);
+      cZ.lerp(SKYZ, clr * 0.85); cH.lerp(SKYH, clr * 0.75);
+    }
     SC.fog.color.copy(cH); SC.background.copy(cH);
     domeColors(cZ, cH);
     var p = seg(PAL, hour);
@@ -1158,6 +1163,10 @@ var G = window.G || (window.G = {});
     var dt = st.dt; ST = st; T += dt; wxNow = st.wx || wxNow;
     var dtw = R3ON && G.downtownOn && G.downtownOn(st.id) ? 1 : 0; DTK = snap ? dtw : DTK + (dtw - DTK) * Math.min(1, dt * 3);
     if (DOME) DOME.visible = DTK > 0.01;
+    // phố 3D hẳn: sương xa hơn (thấy dãy nhà cao tầng), không vẽ gì sau sương cho nhẹ máy; vòm trời co vào trong tầm nhìn
+    SC.fog.near = 16 + 10 * DTK; SC.fog.far = 40 + 32 * DTK;
+    var cf = DTK > 0.5 ? SC.fog.far + 12 : 200;
+    if (Math.abs(CAM.far - cf) > 0.5) { CAM.far = cf; CAM.updateProjectionMatrix(); if (DOME) DOME.scale.setScalar(Math.min(1, (cf - 4) / 150)); }
     if (skyEl) skyEl.style.opacity = DTK > 0.99 ? '0' : (1 - DTK).toFixed(2);
     if (R3ON) bikeBtn();
     resize();
