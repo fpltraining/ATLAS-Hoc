@@ -303,7 +303,7 @@ var G = window.G || (window.G = {});
       }
     }
     if (scene.r3box && G.real3dOn && G.real3dOn()) for (var dj = 0; dj < scene.r3box.length; dj++) { var dq = scene.r3box[dj]; if (x > dq[0] && x < dq[2] && y > dq[1] && y < dq[3]) return true; }   // chân nhà 3D (real3d.js, bản thử)
-    if (scene.props) for (var pj = 0; pj < scene.props.length; pj++) { var pr = scene.props[pj], ddx = x - pr.x, ddy = (y - pr.y) * 2; if (ddx * ddx + ddy * ddy < pr.r * pr.r) return true; }
+    if (scene.props) for (var pj = 0; pj < scene.props.length; pj++) { var pr = scene.props[pj]; if (pr.r3gone) continue; var ddx = x - pr.x, ddy = (y - pr.y) * 2; if (ddx * ddx + ddy * ddy < pr.r * pr.r) return true; }
     var PP = ((G.PEOPLE && G.PEOPLE[sid]) || []).filter(function (o) { return !guideOff(o); }), mask = maskOf(scene), SS = G.SEATS && G.SEATS[sid];
     if (SS) for (var si = 0; si < SS.list.length; si++) { var cs0 = SS.list[si]; if (Math.abs(x - cs0.x) < 22 && y > cs0.y - 14 && y < cs0.y + 4) return true; }   // chân ghế
     for (var pq = 0; pq < PP.length; pq++) {

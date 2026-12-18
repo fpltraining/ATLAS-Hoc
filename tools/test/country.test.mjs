@@ -51,4 +51,21 @@ ok('chỗ nối phố cổ – trung tâm vẫn đi qua được', !G.blockedWor
 const f = G.FAR_IMG.zh;
 eq('đủ 5 hình cảnh xa Trường Lạc trấn (Đơn R1)', f.filter(has).length, 5);
 
+
+// Phố 3D hẳn kiểu Mỹ (G.DOWNTOWN, anh Han 18/12/2026: "như GTA, thành phố đèn ở Mỹ"): chỉ khi bật 3D thật
+G.WORLD3D = G.WORLDS.en;
+eq('tắt 3D thật thì không có nhà cao tầng', G.country(true).blocks.length, 0);
+G.real3dOn = () => true;
+const D = G.country(true), S = G.WORLDS.en.street_en;
+ok('bật 3D thật: Phố mua sắm có dãy nhà cao tầng (' + D.blocks.length + ')', D.blocks.length > 40);
+eq('nhà cao tầng là mô hình trong assets3d/w', D.blocks.filter((b) => !/^w\/[a-z-]+\.glb$/.test(b.m)).length, 0);
+const onTile = (b) => D.rects.some((r) => b.r[2] > r[0] && b.r[0] < r[2] && b.r[3] > r[1] && b.r[1] < r[3]);
+eq('không nhà cao tầng nào đè lên tờ bản đồ', D.blocks.filter(onTile).length, 0);
+const roadY = (G.DOWNTOWN.street_en.road[0] + G.DOWNTOWN.street_en.road[1]) / 2 + S.oy;
+eq('đường lớn ra chân trời không bị nhà chắn', D.blocks.filter((b) => b.r[1] < roadY && b.r[3] > roadY).length, 0);
+const b0 = D.blocks.find((b) => G.countryEdge((b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2) > 0);
+ok('chân nhà cao tầng chặn đường đi', G.blockedWorld((b0.r[0] + b0.r[2]) / 2, (b0.r[1] + b0.r[3]) / 2));
+ok('trong vùng phố không còn cây đồng cỏ', D.items.filter((o) => D.zones.some((z) => o.x > z[0] && o.x < z[2] && o.y > z[1] && o.y < z[3])).length === 0);
+delete G.real3dOn; G.country(true);
+
 process.exit(done('Đồng cỏ quanh thành phố') ? 1 : 0);
