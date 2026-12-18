@@ -118,7 +118,7 @@ G.ROOMS['en-a1-test'] = {
   testN: 20,
   passN: 16,
   intro: [
-    'Welcome to the A1 final! I\'m Kai, the principal. You got this!',
+    'Welcome to the A1 final! I\'m Luna, the principal. You got this!',
     'Đây là bài thi cuối cấp A1: 20 câu lấy từ cả 4 phòng. Đúng từ 16 câu là tốt nghiệp và nhận bằng A1.'
   ],
   items: [].concat(G.ROOMS['en-a1-1'].items, G.ROOMS['en-a1-2'].items, G.ROOMS['en-a1-3'].items, G.ROOMS['en-a1-4'].items),

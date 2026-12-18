@@ -175,7 +175,7 @@ var G = window.G || (window.G = {});
   /* Người đứng trên bản đồ: nói chuyện ngay tại chỗ (không cần vào nhà). x, y: chân; dir: hướng nhìn */
   G.PEOPLE = {
     home_en: [
-      { npc: 'kaig', guide: 'kai', x: 345, y: 690, dir: 'left' },   // Kai đứng trước nhà, không đi theo nữa (anh Han 18/12/2026)
+      { npc: 'kaig', guide: 'luna', x: 345, y: 690, dir: 'left' },   // cô Luna đứng trước nhà (thay robot Kai, anh Han 18/12/2026)
       { npc: 'ben', life: 'en-neighbor', x: 520, y: 700, dir: 'left' },
       { npc: 'mia', life: 'en-bakery', x: 1335, y: 545, dir: 'down' },          // đứng cạnh xe bánh (pc_cart trong props)
       { npc: 'carlos', life: 'en-tourist', x: 965, y: 660, dir: 'left' },

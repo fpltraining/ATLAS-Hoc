@@ -1,4 +1,4 @@
-/* Màn chọn nhân vật: chọn 1 trong 3 nhân vật có sẵn (Han, Minh, Kai), đặt tên nếu muốn.
+/* Màn chọn nhân vật: chọn 1 trong 2 nhân vật có sẵn (Han, Minh; robot Kai chỉ còn cho người đã chọn từ trước), đặt tên nếu muốn.
    Gọn và nhanh để vào học ngay. (Nhân vật tự tạo từ bản cũ vẫn hiển thị bình thường.) */
 var G = window.G || (window.G = {});
 
@@ -6,12 +6,14 @@ var G = window.G || (window.G = {});
   var done = null, nameIn, pick = 'han';
   var CHARS = [
     { id: 'han', name: 'Han', img: 'player_han_down.png', note: 'Chăm chỉ, thích thể thao điện tử' },
-    { id: 'minh', name: 'Minh', img: 'player_minh_down.png', note: 'Tò mò, thích khám phá thành phố' },
-    { id: 'kai', name: 'Kai', img: 'kai_follow.png', note: 'Robot nhỏ, học tiếng Anh cùng bạn' }
+    { id: 'minh', name: 'Minh', img: 'player_minh_down.png', note: 'Tò mò, thích khám phá thành phố' }
   ];
+  // robot Kai đã bỏ (anh Han 18/12/2026): người đã chọn Kai từ trước vẫn giữ nhân vật đó
+  var KAI = { id: 'kai', name: 'Kai', img: 'kai_follow.png', note: 'Robot nhỏ, học tiếng Anh cùng bạn' };
 
   G.openCreator = function (cb) {
     done = cb;
+    if (G.S.nhanVat === 'kai' && CHARS.indexOf(KAI) < 0) CHARS.push(KAI);
     pick = G.S.nhanVat && G.S.nhanVat !== 'custom' ? G.S.nhanVat : 'han';
     var root = document.getElementById('create');
     document.getElementById('lobby').style.display = 'none';
@@ -56,7 +58,7 @@ var G = window.G || (window.G = {});
   G.introStory = function (cb) {
     var lines = [
       G.S.nhanVat === 'kai' ? 'Chào ' + G.playerName() + '! Bạn là một robot nhỏ vừa được gửi tới Brightford để học tiếng Anh.'
-        : 'Chào ' + G.playerName() + '! Mình là Kai, bạn robot đứng trước nhà bạn. Cần gì cứ quay về hỏi mình nhé!',
+        : 'Chào ' + G.playerName() + '! Cô là cô Luna, cô hướng dẫn đứng trước nhà bạn. Cần gì cứ quay về hỏi cô nhé!',
       'Bạn vừa chuyển tới Brightford, một thị trấn nhỏ ở nước Mỹ tương lai. Ở đây ai cũng nói tiếng Anh.',
       'Hôm nay là ngày đầu đi học ở Trường Anh ngữ. Nhà bạn ở khu phố Maple, trường ở trung tâm.',
       'Đi bộ sang Trung tâm tới trường, hoặc ra bến xe buýt nghe thông báo trạm bằng tiếng Anh và xuống đúng trạm nhé!'
@@ -65,7 +67,7 @@ var G = window.G || (window.G = {});
     else if (G.S.dauVao && G.S.dauVao.lv === 2) lines.push('Bạn học ở Tầng 2 · A1: 4 phòng, 16 buổi. Mỗi buổi khoảng 30–40 phút: Học, Luyện, rồi Kiểm tra.');
     else if (G.S.dauVao && G.S.dauVao.lv >= 3) lines.push('Trình độ của bạn từ A2: bạn học tiếp ở Tầng 3 · A2 – B1. Các tầng dưới vẫn mở nếu muốn ôn lại.');
     var i = 0, txt = G.el('p.st-text'), pic = G.el('div.st-kai');
-    pic.appendChild(G.imgEl('kai_follow.png', 'st-kai-img'));
+    pic.appendChild(G.imgEl('luna_follow.png', 'st-kai-img'));
     var btn = G.el('button.btn.seal.big1', { onclick: next }, 'Tiếp ›');
     var wrap = G.el('div.modal', G.el('div.choose.story', pic, txt, btn));
     function next() {

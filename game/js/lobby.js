@@ -50,7 +50,7 @@ var G = window.G || (window.G = {});
       return { ic: q.ic3, k: 'Việc ' + (p.done + 1) + '/' + p.all, t: q.name, s: G.questHint(q.id) + ' · khoảng ' + q.min + ' phút', go: function () { G.questAct(q.id); }, b: 'Học ngay' };
     }
     if (!d.ruong && G.claimChest) return { ic: 'gift', t: 'Mở rương hôm nay', s: '+30 XP vì bé xong cả ' + p.all + ' việc', go: function () { G.claimChest(); G.goLobby(); }, b: 'Mở rương' };
-    return { ic: 'star', t: 'Bé xong việc hôm nay rồi!', s: 'Chơi thêm ở Góc của Bé hoặc vào Brightford đi dạo cùng Kai.', go: G.openKid, b: 'Góc của Bé' };
+    return { ic: 'star', t: 'Bé xong việc hôm nay rồi!', s: 'Chơi thêm ở Góc của Bé hoặc vào Brightford chào cô Luna.', go: G.openKid, b: 'Góc của Bé' };
   }
   /* Sảnh của bé: Góc của Bé (buổi tiếp theo, 16 buổi), thống kê */
   function kidHome(el) {
