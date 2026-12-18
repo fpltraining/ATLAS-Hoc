@@ -39,7 +39,7 @@ var G = window.G || (window.G = {});
   /* ---------- bản đồ nhỏ (thay radar, anh Han duyệt 24/11/2026): tờ bản đồ màu nước của khu, viền giấy kem,
      nhà / trường / bến xe… là icon 3D Fluent, người chưa nói chuyện là bong bóng chat, mình là mặt nhân vật trong khung tròn
      có mũi nhọn chỉ hướng đi, nơi cần tới là ghim đỏ (ở xa thì ghim nằm trên vành chỉ hướng). Tên khu ở nhãn bên dưới.
-     Bấm bản đồ: đổi giữa xem gần và xem cả khu. N E S W trên vành để học hướng bằng tiếng Anh. ---------- */
+     Bấm bản đồ: mở bản đồ cả thành phố (G.openCityMap) để chọn nơi tự đi tới. N E S W trên vành để học hướng bằng tiếng Anh. ---------- */
   var RD = { cv: null, g: null, far: false, lx: null, ly: null, ang: -Math.PI / 2, name: '' }, GRASS = '#b7c08d';
   var ICON = { home: 'house', busstop: 'bus', shuttle: 'minibus', school: 'school', cafe: 'coffee', market: 'apple', hospital: 'hospital', airport: 'plane', teahouse: 'tea',
     clinic: 'hospital', bank: 'bank', store: 'store', metro: 'ticket', station: 'ticket', pagoda: 'star' };   // Trường Lạc trấn
@@ -57,9 +57,8 @@ var G = window.G || (window.G = {});
       RD.cv = document.getElementById('radar-cv'); if (!RD.cv) return;
       RD.g = RD.cv.getContext('2d');
       RD.cv.onclick = function () {
+        if (G.navPlaces && G.navPlaces().length) { G.openCityMap(); return; }   // chọn nơi rồi tự đi tới
         RD.far = !RD.far; RD.name = '';
-        var cd = G.S.caiDat || (G.S.caiDat = {});
-        if (!cd.radarHint) { cd.radarHint = 1; G.save(); G.kaiSay('Bản đồ nhỏ: mặt bạn ở giữa, mũi nhọn là hướng đang đi, ghim đỏ là nơi cần tới. N = North (Bắc), S = South (Nam), E = East (Đông), W = West (Tây). Bấm bản đồ để xem cả khu.'); }
       };
       var te = document.getElementById('temp');
       if (te) te.onclick = function () { var t = G.tempNow(), w = G.tempWord(t), s = skyWord(); G.say(G.tempSentence(t), 'en'); G.kaiSay(G.tempSentence(t) + ' → Trời ' + t + ' độ, ' + w.vi + ', ' + s.vi + '.'); };
@@ -144,5 +143,90 @@ var G = window.G || (window.G = {});
     g.fillStyle = '#fff'; g.fillText('N', r, ring * 0.55 + fs * 0.4);
     g.fillStyle = '#7a5536';
     g.fillText('S', r, S - ring / 2); g.fillText('E', S - ring / 2, r); g.fillText('W', ring / 2, r);
+  };
+
+  /* ---------- Bản đồ thành phố: các khu ghép theo vị trí 3D, chạm một nơi (trên bản đồ hoặc trong danh sách) rồi "Đi tới",
+     nhân vật tự đi (engine.js G.navTo); kéo cần điều khiển là dừng. Hướng N E S W tiếng Anh như bản đồ nhỏ. ---------- */
+  G.openCityMap = function () {
+    var places = G.navPlaces(), here = G.navScene(), W3 = G.WORLD3D || {}, ids = [], sel = null, wrap, cv, g, fit, list, goBtn, info;
+    places.forEach(function (p) { if (ids.indexOf(p.scene) < 0) ids.push(p.scene); });
+    function off(id) { return W3[id] && W3[here] ? W3[id] : { ox: 0, oy: 0 }; }
+    // vẽ mọi khu của thành phố (cả khu không có nơi nào để chọn như Bờ sông) cho liền mạch; khung bao vừa các khu
+    var tiles = [];
+    if (W3[here]) { for (var tid in W3) if (W3.hasOwnProperty(tid) && G.SCENES[tid] && G.SCENES[tid].bg) tiles.push(tid); } else tiles.push(here);
+    var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
+    tiles.forEach(function (id) { var o = off(id), sc = G.SCENES[id]; X0 = Math.min(X0, o.ox); Y0 = Math.min(Y0, o.oy); X1 = Math.max(X1, o.ox + sc.w); Y1 = Math.max(Y1, o.oy + sc.h); });
+    function gx(p) { return off(p.scene).ox + p.x; }
+    function gy(p) { return off(p.scene).oy + p.y; }
+    function close() { if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    function pick(p) {
+      sel = p; G.sfx('tap');
+      info.textContent = p.name + ' · ' + (G.SCENES[p.scene].title || '');
+      goBtn.disabled = false;
+      [].forEach.call(list.querySelectorAll('.cm-row'), function (r) { r.classList.toggle('on', r._p === p); if (r._p === p && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); });
+      draw();
+    }
+    function draw() {
+      if (cv.clientWidth) cv.style.height = Math.round(Math.max(170, Math.min(cv.clientWidth * (Y1 - Y0) / (X1 - X0) + 28, window.innerHeight * 0.62))) + 'px';   // khung vừa hình thành phố
+      var css = cv.clientWidth, ch = cv.clientHeight; if (!css || !ch) return;
+      var dpr = Math.min(2, window.devicePixelRatio || 1), Wp = Math.round(css * dpr), Hp = Math.round(ch * dpr);
+      if (cv.width !== Wp || cv.height !== Hp) { cv.width = Wp; cv.height = Hp; }
+      var pad = 14 * dpr, k = Math.min((Wp - pad * 2) / (X1 - X0), (Hp - pad * 2) / (Y1 - Y0));
+      var ox = (Wp - (X1 - X0) * k) / 2 - X0 * k, oy = (Hp - (Y1 - Y0) * k) / 2 - Y0 * k;
+      fit = { k: k, ox: ox, oy: oy, dpr: dpr };
+      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = GRASS; g.fillRect(0, 0, Wp, Hp);
+      tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
+      var is = Math.max(15, Math.min(22, 400 * k / dpr)) * dpr;   // icon theo cỡ bản đồ (CSS 15–22 px)
+      places.forEach(function (p) {
+        var x = ox + gx(p) * k, y = oy + gy(p) * k, on = p === sel;
+        if (on) { g.fillStyle = 'rgba(184,75,53,.25)'; g.beginPath(); g.arc(x, y - is * 0.2, is * 0.9, 0, 6.283); g.fill(); }
+        ic(g, p.kind === 'home' ? 'house' : p.kind === 'guide' ? 'wave' : p.kind === 'talk' ? 'talk' : ICON[p.kind] || 'office', x, y - is * 0.2, on ? is * 1.25 : is);
+      });
+      var me = G.debugState ? G.debugState() : null;
+      if (me) {
+        var o = off(here), mx = ox + (o.ox + me.x) * k, my = oy + (o.oy + me.y) * k, R0 = 11 * dpr, fc = face();
+        g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(mx, my, R0 + 3 * dpr, 0, 6.283); g.fill();
+        g.save(); g.beginPath(); g.arc(mx, my, R0, 0, 6.283); g.clip(); g.fillStyle = '#f6ddd5'; g.fillRect(mx - R0, my - R0, R0 * 2, R0 * 2);
+        if (fc) { var fw = fc.width * 0.62; g.drawImage(fc, fc.width * 0.19, fc.height * 0.02, fw, fw, mx - R0, my - R0, R0 * 2, R0 * 2); }
+        g.restore();
+      }
+      if (sel) { var sx = ox + gx(sel) * k, sy = oy + gy(sel) * k; ic(g, 'pin', sx, sy - is * 1.1, is * 1.1); }
+      var fs = Math.round(13 * dpr); g.font = '800 ' + fs + 'px "Be Vietnam Pro", -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#b84b35'; g.beginPath(); g.arc(Wp / 2, fs, fs * 0.8, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.fillText('N', Wp / 2, fs + 1);
+    }
+    function tapMap(e) {
+      if (!fit) return;
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * fit.dpr, y = (e.clientY - r.top) * fit.dpr, best = null, bd = 34 * fit.dpr;
+      places.forEach(function (p) { var dx = fit.ox + gx(p) * fit.k - x, dy = fit.oy + gy(p) * fit.k - 8 * fit.dpr - y, d = Math.sqrt(dx * dx + dy * dy); if (d < bd) { bd = d; best = p; } });
+      if (best) pick(best);
+    }
+    function go() {
+      if (!sel) return;
+      var p = sel; close();
+      G.navTo(p);
+    }
+    cv = G.el('canvas.cm-map', { 'aria-label': 'Bản đồ thành phố, chạm một nơi để chọn' }); g = cv.getContext('2d'); cv.onclick = tapMap;
+    var rows = [];
+    ids.forEach(function (id) {
+      rows.push(G.el('div.cm-dist', (G.SCENES[id].title || id) + (id === here ? ' · bạn đang ở đây' : '')));
+      places.forEach(function (p) {
+        if (p.scene !== id) return;
+        var b = G.el('button.cm-row', { onclick: function () { pick(p); } }, G.ic3(p.kind === 'home' ? 'house' : p.kind === 'guide' ? 'wave' : p.kind === 'talk' ? 'talk' : ICON[p.kind] || 'office', 'ic3-s'), G.el('span', p.name));
+        b._p = p; rows.push(b);
+      });
+    });
+    list = G.el('div.cm-list', rows);
+    info = G.el('div.cm-info', 'Chạm một nơi trên bản đồ hoặc trong danh sách');
+    goBtn = G.el('button.btn.seal.cm-go', { onclick: go, disabled: true }, 'Đi tới ›');
+    wrap = G.el('div.modal.cm-modal', { onclick: function (e) { if (e.target === wrap) close(); } }, G.el('div.choose.cm',
+      G.el('div.cm-head', G.el('h2', G.ic3('map', 'ic3-s'), ' Bản đồ thành phố'), G.el('button.cm-x', { onclick: close, 'aria-label': 'Đóng bản đồ' }, '×')),
+      G.el('div.cm-body', cv, list),
+      G.el('div.cm-foot', info, goBtn)));
+    document.body.appendChild(wrap); document.addEventListener('keydown', esc);
+    var cur = G.navNow && G.navNow(); if (cur) places.forEach(function (p) { if (p.scene === cur.scene && p.x === cur.x && p.y === cur.y) pick(p); });
+    requestAnimationFrame(draw); setTimeout(draw, 300);   // hình khu tải xong thì vẽ lại
+    var cd = G.S.caiDat || (G.S.caiDat = {});
+    if (!cd.radarHint) { cd.radarHint = 1; G.save(); }
   };
 })();

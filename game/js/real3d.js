@@ -34,10 +34,26 @@ var G = window.G || (window.G = {});
     return n;
   }
   /* bóng mềm nướng bằng Blender (tools/art/bake-ao.py) nằm ở màu đỉnh: nhân cả phần tự sáng để kẽ cửa sổ, chân tường tối dần */
+  /* + vữa tường ảnh thật (Poly Haven grey_plaster_02, CC0, assets3d/g/wall.jpg, ảnh xám quanh 0,5): chiếu ba phía theo toạ độ thế giới
+     (không cần UV), nhân nhẹ vào màu nhà cho mặt tường, mái có vệt loang, sần như thật thay vì trơn nhựa */
+  var WALLT = null;
+  function wallTex() {
+    if (!WALLT) { WALLT = new THREE.TextureLoader().load(url('g/wall.jpg')); WALLT.wrapS = WALLT.wrapT = THREE.RepeatWrapping; WALLT.anisotropy = 4; }
+    return WALLT;
+  }
   function aoEmissive(n) {
     if (!n.vertexColors) return;
-    n.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\ntotalEmissiveRadiance *= vColor.rgb;\n#endif'); };
-    n.customProgramCacheKey = function () { return 'cl-ao'; };
+    n.onBeforeCompile = function (sh) {
+      sh.uniforms.wallTex = { value: wallTex() };
+      sh.vertexShader = 'varying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = 'uniform sampler2D wallTex;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 wn = abs(vWN) + 0.001;\n' +
+          'float wd = (texture2D(wallTex, vWP.zy * 0.42).r * wn.x + texture2D(wallTex, vWP.xy * 0.42).r * wn.z + texture2D(wallTex, vWP.xz * 0.42).r * wn.y) / (wn.x + wn.y + wn.z);\n' +
+          'wd = mix(1.0, wd * 2.0, 0.42);\ndiffuseColor.rgb *= wd;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\ntotalEmissiveRadiance *= vColor.rgb * wd;\n#endif');
+    };
+    n.customProgramCacheKey = function () { return 'cl-ao-wall'; };
   }
   function prep(o, own, tint) {
     o.traverse(function (m) {

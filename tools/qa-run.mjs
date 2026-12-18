@@ -417,7 +417,17 @@ async function zhFlow() {
   await P.ev(() => G.W3D.debugYaw(Math.PI / 2)); await wait(2500); await P.shot('zh-13-mountains');   // quay camera nhìn về phía tây: vòng núi trước mặt
   await P.ev(() => G.W3D.debugYaw(0)); await walkTo(300, 760); await wait(800);
   city.back = await P.ev(() => ({ s: G.debugState().scene, x: Math.round(G.debugState().x), out: G.countryNow() }));
+  // bản đồ thành phố (anh Han 18/12/2026): chạm bản đồ nhỏ → chọn nơi ở khu khác → tự đi; bấm phím đi (như kéo cần) là dừng
+  await P.ev(() => document.getElementById('radar-cv').click()); await wait(800);
+  city.nav = await P.ev(() => { const rows = [].slice.call(document.querySelectorAll('.cm-row')); const r = rows.filter((x) => x._p && x._p.scene === 'center_zh')[0]; if (r) r.click(); const go = document.querySelector('.cm-go'); const ok = !!r && go && !go.disabled; if (go) go.click(); return { rows: rows.length, pick: r ? r._p.name : '', on: ok && !!G.navNow() && G.debugState().target }; });
+  await wait(1500);
+  await P.p.keyboard.down('ArrowLeft'); await wait(400); await P.p.keyboard.up('ArrowLeft');
+  city.nav.stop = await P.ev(() => !G.navNow() && !document.querySelector('.cm-modal'));
+  await P.shot('zh-14-nav');
   await P.ev(() => { G.closeLesson(); G.goLobby(); }); await wait(900);
+  const navOk = city.nav.rows >= 8 && city.nav.on && city.nav.stop;
+  report.push(`Trường Lạc trấn · bản đồ thành phố: ${city.nav.rows} nơi; chọn "${city.nav.pick}" → ${city.nav.on ? 'tự đi' : 'KHÔNG ĐI'}; bấm phím đi → ${city.nav.stop ? 'dừng' : 'KHÔNG DỪNG'}`);
+  if (!navOk) problems.push('Trường Lạc trấn: bản đồ thành phố chọn nơi tự đi chưa chạy');
   const outOk = city.out.s === 'oldtown_zh' && city.out.x < -300 && city.out.out > 0 && city.out.far >= 8 && city.out.farShown >= 8 && city.out.country > 150
     && city.out.limit === false && /Đồng cỏ/.test(city.out.radar) && city.edge < -1200 && city.edge > -1530 && city.back.x > 0 && city.back.out === 0;
   const cityOk = city.c === 'zh' && city.d3 && city.s === 'oldtown_zh' && city.face === 'yu_face.png' && /Học viện/.test(city.goal || '')
