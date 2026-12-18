@@ -356,6 +356,15 @@ G.roomOpen = function (idx, doors) {
    Dùng chung cho bản 3D (world3d.js vẽ cây, đá, cảnh xa) và va chạm (engine.js G.blockedWorld). Toạ độ px toàn thành phố (100 px = 1 đơn vị 3D):
    walk = đi được tới cách mép thành phố bao xa, far = vòng cảnh xa đứng ngay sau đó, band = cây, đá rải tới đâu (xa hơn đã chìm trong sương). */
 G.COUNTRY = { walk: 1500, far: 1660, band: 1900, cell: 200 };
+/* đường xe chạy nối ra đồng cỏ tới chân trời (anh Han 18/12/2026: xe chạy vào bãi cỏ rồi biến mất, nhìn không thật):
+   khu nào có đường thẳng chạm mép ngoài thành phố thì nối dài đường ra tới sau vòng cảnh xa (cây, núi chừa chỗ, xe chạy tiếp rồi khuất trong sương).
+   band: dải mặt đường trong tờ bản đồ (px, y), slice: đoạn đường (px, x) cắt từ chính ảnh bản đồ để lặp nối dài.
+   path: đường cong (Khu phố Maple, đường tâm G.ROAD_HOME) nối dài theo hướng hai đầu, mặt đường lấy đoạn thẳng của tex, rộng w px */
+G.ROAD_OUT = { street_en: { band: [428, 676], slice: [940, 1200] }, newtown_zh: { band: [452, 604], slice: [880, 1136] },
+  home_en: { path: 1, w: 190, tex: 'street_en' } };
+/* đường tâm con đường cong khu Nhà mình (px tờ home_en, đo từ ảnh bản đồ); real3d.js cho xe 3D chạy theo hai làn */
+G.ROAD_HOME = [[1200, -60], [1168, 0], [1092, 48], [998, 96], [907, 144], [813, 192], [747, 240], [714, 288], [700, 336], [705, 384], [724, 432], [751, 480],
+  [780, 528], [807, 576], [824, 624], [831, 672], [822, 720], [800, 768], [760, 816], [678, 864], [557, 912], [443, 960], [328, 1008], [250, 1045], [130, 1100]];
 G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có trong game/assets, chưa có thì vòng cảnh xa trống
   zh: ['far_zh_mountains_1.webp', 'far_zh_mountains_2.webp', 'far_zh_terraces.webp', 'far_zh_mountains_3.webp', 'far_zh_pagoda_hill.webp'],
   en: ['far_en_hills.webp', 'far_en_forest.webp', 'far_en_wind.webp', 'far_en_mountains.webp']
@@ -387,9 +396,36 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
     var C = G.COUNTRY, K = KIND[city], items = [], grid = {}, seed = 20261124, STEP = 210;
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     function inside(x, y) { for (var i = 0; i < R.length; i++) { var r = R[i]; if (x > r[0] - 25 && x < r[2] + 25 && y > r[1] - 25 && y < r[3] + 25) return true; } return false; }
+    // đường nối ra ngoài: đầu đường nào ra đồng cỏ (không chạm khu khác) thì kéo dài thẳng tới sau vòng cảnh xa.
+    // mỗi đoạn: từ (ax, ay) ở mép phố tới (bx, by) ngoài xa, rộng w px; tex: tờ bản đồ, slice, band để cắt mặt đường
+    var roads = [], EXT = C.far + 900;
+    for (id in WD) if (WD.hasOwnProperty(id) && G.SCENES[id] && G.ROAD_OUT[id]) {
+      var rd = WD[id], rs = G.SCENES[id], ro = G.ROAD_OUT[id];
+      if (ro.path) {
+        var P = G.ROAD_HOME, ts = G.ROAD_OUT[ro.tex];
+        [[P[1], P[0]], [P[P.length - 2], P[P.length - 1]]].forEach(function (ab, k) {
+          var dx = ab[1][0] - ab[0][0], dy = ab[1][1] - ab[0][1], dl = Math.sqrt(dx * dx + dy * dy); dx /= dl; dy /= dl;
+          var ex = rd.ox + ab[1][0], ey = rd.oy + ab[1][1];
+          if (inside(ex + dx * 80, ey + dy * 80)) return;
+          roads.push({ id: id, end: k, ax: ex - dx * 40, ay: ey - dy * 40, bx: ex + dx * EXT, by: ey + dy * EXT, w: ro.w, tex: ro.tex, slice: ts.slice, band: ts.band });
+        });
+        continue;
+      }
+      var ya = rd.oy + ro.band[0], yb = rd.oy + ro.band[1], ym = (ya + yb) / 2;
+      [-1, 1].forEach(function (side) {
+        var ex = side < 0 ? rd.ox : rd.ox + rs.w;
+        if (inside(ex + side * 60, ym)) return;   // đầu này nối sang khu khác
+        roads.push({ id: id, side: side, ax: ex, ay: ym, bx: ex + side * EXT, by: ym, w: yb - ya, tex: id, slice: ro.slice, band: ro.band });
+      });
+    }
+    function segD(x, y, r) {   // khoảng cách từ điểm tới đoạn đường (px)
+      var vx = r.bx - r.ax, vy = r.by - r.ay, t = ((x - r.ax) * vx + (y - r.ay) * vy) / (vx * vx + vy * vy); t = Math.max(0, Math.min(1, t));
+      var qx = r.ax + vx * t - x, qy = r.ay + vy * t - y; return Math.sqrt(qx * qx + qy * qy);
+    }
+    function onRoad(x, y, m) { for (var i = 0; i < roads.length; i++) if (segD(x, y, roads[i]) < roads[i].w / 2 + m) return true; return false; }
     for (var y = y0 - C.band; y < y1 + C.band; y += STEP) for (var x = x0 - C.band; x < x1 + C.band; x += STEP) {
       var px = x + (rnd() - 0.5) * STEP * 0.9, py = y + (rnd() - 0.5) * STEP * 0.9;
-      if (inside(px, py)) continue;
+      if (inside(px, py) || onRoad(px, py, 110)) continue;
       var edge = Math.max(x0 - px, px - x1, y0 - py, py - y1, 0);   // càng xa thành phố càng thưa
       if (rnd() > (edge < 300 ? 0.5 : edge < C.walk ? 0.32 : 0.24)) continue;
       var k = K[Math.floor(rnd() * K.length)], sz = k[1] * (0.8 + rnd() * 0.45);
@@ -408,10 +444,11 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
         else if (t < 2 * fw + fh) { fxp = fx0 + fw - (t - fw - fh); fyp = fy0 + fh; }
         else { fxp = fx0; fyp = fy0 + fh - (t - 2 * fw - fh); }
         fseed = (fseed * 16807) % 2147483647;
+        if (onRoad(fxp, fyp, 650)) continue;   // chừa khe núi cho đường đi qua
         far.push({ img: imgs[q % imgs.length], x: fxp, y: fyp, h: 520 + (fseed % 380), flip: (fseed >> 3) % 2 === 1 });
       }
     }
-    return (CT = { wd: WD, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far });
+    return (CT = { wd: WD, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads });
   };
   /* đồng cỏ: chặn khi quá mép đi được (tới vòng cảnh xa thì dừng) hoặc vướng gốc cây, bụi, đá */
   G.countryBlocked = function (gx, gy) {

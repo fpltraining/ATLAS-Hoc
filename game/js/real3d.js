@@ -359,11 +359,16 @@ var G = window.G || (window.G = {});
   /* mỗi khung: động tác, chớp mắt; tóc váy đung đưa chỉ cho người ở gần (đỡ nặng máy) */
   function animate(c, dt, FX, FZ) {
     if (!c.mix) return;
+    var dx = c.x - FX, dz = c.z - FZ, d2 = dx * dx + dz * dz, near = c.me || d2 < NEAR2;
+    c.o.visible = near || d2 < NEAR2 * 2.2;
+    // đỡ giật: người khuất tầm không tính động tác; người ở tầm trung tính nửa nhịp (cộng dồn thời gian)
+    c.acc = (c.acc || 0) + dt;
+    if (!c.o.visible) return;
+    if (!near) { c.odd = !c.odd; if (c.odd) return; }
+    dt = Math.min(c.acc, 0.25); c.acc = 0;
     if (c.q0) for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.legs[j].quaternion.copy(c.q0[j]);   // bỏ độ xoay đạp xe của khung trước
     c.mix.update(dt);
     if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else c.q0 = null;
-    var dx = c.x - FX, dz = c.z - FZ, near = dx * dx + dz * dz < NEAR2;
-    c.o.visible = near || dx * dx + dz * dz < NEAR2 * 2.2;
     if (!near) return;
     c.g.updateMatrixWorld(true);
     for (var i = 0; i < c.sb.length; i++) c.sb[i].update(dt);
@@ -572,23 +577,30 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- xe chạy trên con đường cong của khu Nhà mình (đường tâm đo từ tờ bản đồ, px) ---------- */
-  var ROAD = [[1200, -60], [1168, 0], [1092, 48], [998, 96], [907, 144], [813, 192], [747, 240], [714, 288], [700, 336], [705, 384], [724, 432], [751, 480],
-    [780, 528], [807, 576], [824, 624], [831, 672], [822, 720], [800, 768], [760, 816], [678, 864], [557, 912], [443, 960], [328, 1008], [250, 1045], [130, 1100]];
+  var ROAD = G.ROAD_HOME;   // đường tâm (world.js), hai đầu nối dài ra đồng cỏ theo G.country().roads
   var LANE = [], CAR_M = ['c/sedan.glb', 'c/taxi.glb', 'c/suv.glb', 'c/van.glb', 'c/hatchback-sports.glb', 'c/delivery.glb'];
   /* xe 3D cho đường thẳng Phố mua sắm (world3d.js lái xe, dừng đèn đỏ): g là nhóm đã có trong cảnh, mũi xe hướng +z */
   R3.carModel = function (g) {
     glb(CAR_M[Math.floor(Math.random() * CAR_M.length)], function (o) { prep(o); fit(o, { w: 1.6 }); g.add(o); });
   };
   function lanes(d) {
+    var RD = ROAD.slice(), C = G.country && G.country();
+    ((C && C.roads) || []).forEach(function (r) {   // nối dài hai đầu ra đồng cỏ (xe chạy tiếp tới sau vòng núi rồi khuất trong sương)
+      if (r.id !== d.id) return;
+      var far = [r.bx - d.ox, r.by - d.oy], mid = [(r.ax + r.bx) / 2 - d.ox, (r.ay + r.by) / 2 - d.oy];
+      if (r.end === 0) RD.unshift(far, mid); else RD.push(mid, far);
+    });
     [-1, 1].forEach(function (side) {   // side 1: làn bên phải theo chiều đi xuống
       var pts = [], len = [0];
-      for (var i = 0; i < ROAD.length; i++) {
-        var a = ROAD[Math.max(0, i - 1)], b = ROAD[Math.min(ROAD.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.sqrt(tx * tx + ty * ty);
-        pts.push([(d.ox + ROAD[i][0] - ty / tl * 58 * side) * A.U, (d.oy + ROAD[i][1] + tx / tl * 58 * side) * A.U]);
+      for (var i = 0; i < RD.length; i++) {
+        var a = RD[Math.max(0, i - 1)], b = RD[Math.min(RD.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.sqrt(tx * tx + ty * ty);
+        pts.push([(d.ox + RD[i][0] - ty / tl * 58 * side) * A.U, (d.oy + RD[i][1] + tx / tl * 58 * side) * A.U]);
         if (i) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       }
       if (side < 0) { pts.reverse(); len = []; for (var j = 0; j < pts.length; j++) len.push(j ? len[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]) : 0); }
-      LANE.push({ pts: pts, len: len, total: len[len.length - 1], next: 1 + Math.random() * 2 });
+      // đoạn trong phố: từ điểm đầu tới điểm cuối của đường tâm gốc (đếm theo số điểm đã nối thêm)
+      var pre = RD.indexOf(ROAD[0]), post = RD.length - 1 - RD.indexOf(ROAD[ROAD.length - 1]), i0 = side < 0 ? post : pre, i1 = pts.length - 1 - (side < 0 ? pre : post);
+      LANE.push({ pts: pts, len: len, total: len[len.length - 1], next: 1 + Math.random() * 2, c0: len[i0], c1: len[i1] });
     });
   }
   function at(L, s) {
@@ -604,7 +616,7 @@ var G = window.G || (window.G = {});
   R3.cars = function (d) {
     if (d.id !== 'home_en') return;
     lanes(d);
-    LANE.forEach(function (L) { spawn(L, L.total * (0.25 + Math.random() * 0.2)); spawn(L, L.total * (0.65 + Math.random() * 0.2)); });
+    LANE.forEach(function (L) { var w = L.c1 - L.c0; spawn(L, L.c0 + w * (0.2 + Math.random() * 0.2)); spawn(L, L.c0 + w * (0.6 + Math.random() * 0.2)); });
   };
   function updateCars(dt, FX, FZ, peds) {
     LANE.forEach(function (L) {
@@ -631,6 +643,7 @@ var G = window.G || (window.G = {});
       var dy = p.yaw - c.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       c.yaw += dy * Math.min(1, dt * 6);
       c.g.position.set(p.x, 0, p.z); c.g.rotation.y = c.yaw;
+      c.g.visible = (p.x - FX) * (p.x - FX) + (p.z - FZ) * (p.z - FZ) < 1600;   // xa quá 40 đơn vị (chìm trong sương): thôi vẽ cho nhẹ máy
     }
   }
 

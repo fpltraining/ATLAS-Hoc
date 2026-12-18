@@ -89,7 +89,7 @@ var G = window.G || (window.G = {});
       { img: 'pc_zh_bikes.png', x: 345, y: 905, s: 210, r: 40 }, { img: 'pc_zh_bikes.png', x: 1185, y: 865, s: 210, r: 40 }
     ],
     // đường hai làn có taxi, xe buýt, xe máy giao hàng, xe đạp chạy (world3d.js buildCars); vạch qua đường ở x 715–830
-    road: { lanes: [[525, -1], [612, 1]], x0: 30, x1: 1506, cross: [715, 830],
+    road: { lanes: [[494, -1], [566, 1]], x0: 30, x1: 1506, cross: [715, 830],
       cars: [{ n: 'car_zh_taxi', h: 86, k: 415 / 217, v: 210 }, { n: 'car_zh_bus', h: 118, k: 415 / 168, v: 140 }, { n: 'car_zh_scooter', h: 96, k: 415 / 483, v: 165 }, { n: 'car_zh_bike', h: 96, k: 415 / 470, v: 95 }] },
     gates: [{ x: 778, y: 1000, side: 'down', label: 'Xuống Trung tâm', sign: '‹ Trung tâm', to: { scene: 'center_zh', x: 920, y: 80, dir: 'down' } }]
   };
