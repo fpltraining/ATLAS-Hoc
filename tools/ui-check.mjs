@@ -45,13 +45,19 @@ function audit(screen) {
     // chữ trên ô chọn trượt (.epill nằm cạnh, không phải cha): lấy màu ô chọn
     const on = e.closest('.on'), pill = on && on.parentElement && on.parentElement.querySelector(':scope > .epill');
     if (pill) return rgb(getComputedStyle(pill).backgroundColor);
+    // nền kính trong suốt chồng nhiều lớp: trộn từ lớp trên xuống tới lớp đặc (giao diện kính tối 18/12/2026, nền trang xanh đen)
+    const layers = [];
     for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
       const s = getComputedStyle(n);
-      if (s.backgroundImage !== 'none') return null;   // chữ trên ảnh hoặc dải màu: không đo được, bỏ qua
+      if (s.backgroundImage !== 'none' && n !== document.body && n !== document.documentElement) return null;   // chữ trên ảnh hoặc dải màu: không đo được, bỏ qua
       const c = rgb(s.backgroundColor);
-      if (c.length < 4 || c[3] > 0.6) return c;
+      if (c.length < 4) { layers.push(c); break; }
+      if (c[3] > 0.01) layers.push(c);
+      if (c[3] > 0.97) break;
     }
-    return [255, 253, 249, 1];
+    let out = [7, 13, 24];
+    for (let i = layers.length - 1; i >= 0; i--) { const c = layers[i], a = c.length < 4 ? 1 : c[3]; out = out.map((v, k) => c[k] * a + v * (1 - a)); }
+    return out;
   }
   function hue(c) { const [r, g, b] = c.slice(0, 3).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return [0, 0]; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; return [h, d / (1 - Math.abs(mx + mn - 1) || 1)]; }
 

@@ -908,6 +908,27 @@ var G = window.G || (window.G = {});
   var ROAD = G.ROAD_HOME;   // đường tâm (world.js), hai đầu nối dài ra đồng cỏ theo G.country().roads
   var LANE = [], CAR_M = ['c/sedan.glb', 'c/taxi.glb', 'c/suv.glb', 'c/van.glb', 'c/hatchback-sports.glb', 'c/delivery.glb'];
   /* xe 3D cho đường thẳng Phố mua sắm (world3d.js lái xe, dừng đèn đỏ): g là nhóm đã có trong cảnh, mũi xe hướng +z */
+  /* chim 3D (OpenGameArt CC0: quạ "Raven"; .blend chuyển GLB bằng Blender, áp modifier soi gương, nối ảnh lông: tools/art/bird2glb.py → assets3d/bird/):
+     mỗi con một bản chép xương riêng, vỗ cánh bằng động tác bay của chính mô hình. cb({ o: nhóm đã quay mặt về +x, mx: bộ phát động tác }) */
+  var BIRDG = {};
+  R3.bird = function (k, cb) {
+    var c = BIRDG[k] || (BIRDG[k] = { q: [] });
+    function make(g) {
+      var o = skClone(g.scene).o; prep(o, true);
+      var w = new THREE.Group(), inner = new THREE.Group(); inner.add(o); w.add(inner);
+      fit(o, { w: 0.5 }); o.position.y = 0;
+      inner.rotation.y = BIRD_YAW[k] || 0;
+      var mx = new THREE.AnimationMixer(o), clip = THREE.AnimationClip.findByName(g.animations, 'fly') || g.animations[0];
+      if (clip) { var a = mx.clipAction(clip); a.play(); a.time = Math.random() * clip.duration; a.timeScale = 0.9 + Math.random() * 0.3; }
+      cb({ o: w, mx: mx });
+    }
+    if (c.g) { make(c.g); return; }
+    c.q.push(make); if (c.q.length > 1) return;
+    if (!loader) loader = new THREE.GLTFLoader();
+    loader.load(url('bird/' + k + '.glb'), function (g) { c.g = g; var q = c.q; c.q = []; q.forEach(function (f) { f(g); }); },
+      null, function (e) { if (window.console) console.warn('Chim 3D lỗi', k, e); });
+  };
+  var BIRD_YAW = { raven: -Math.PI / 2 };   // mô hình mỏ hướng −z: xoay cho mỏ hướng +x
   R3.carModel = function (g) {
     glb(CAR_M[Math.floor(Math.random() * CAR_M.length)], function (o) { prep(o); fit(o, { w: 1.6 }); g.add(o); });
   };

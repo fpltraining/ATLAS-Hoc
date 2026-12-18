@@ -36,7 +36,7 @@ var G = window.G || (window.G = {});
     el.appendChild(G.el('small', w.vi + ' · ' + s.vi));
   }
 
-  /* ---------- bản đồ nhỏ (thay radar, anh Han duyệt 24/11/2026): tờ bản đồ màu nước của khu, viền giấy kem,
+  /* ---------- bản đồ nhỏ (thay radar, anh Han duyệt 24/11/2026): tờ bản đồ màu nước của khu, vành kính tối viền sáng,
      nhà / trường / bến xe… là icon 3D Fluent, người chưa nói chuyện là bong bóng chat, mình là mặt nhân vật trong khung tròn
      có mũi nhọn chỉ hướng đi, nơi cần tới là ghim đỏ (ở xa thì ghim nằm trên vành chỉ hướng). Tên khu ở nhãn bên dưới.
      Bấm bản đồ: mở bản đồ cả thành phố (G.openCityMap) để chọn nơi tự đi tới. N E S W trên vành để học hướng bằng tiếng Anh. ---------- */
@@ -127,21 +127,21 @@ var G = window.G || (window.G = {});
     g.lineTo(px + Math.cos(a0 + 0.6) * R0 * 0.95, py + Math.sin(a0 + 0.6) * R0 * 0.95);
     g.lineTo(px + Math.cos(a0 - 0.6) * R0 * 0.95, py + Math.sin(a0 - 0.6) * R0 * 0.95);
     g.closePath(); g.fill();
-    g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(px, py, R0 + S * 0.018, 0, 6.283); g.fill();
+    g.fillStyle = '#6ff3ff'; g.beginPath(); g.arc(px, py, R0 + S * 0.018, 0, 6.283); g.fill();
     var fc = face();
     g.save(); g.beginPath(); g.arc(px, py, R0, 0, 6.283); g.clip();
     g.fillStyle = '#f6ddd5'; g.fillRect(px - R0, py - R0, R0 * 2, R0 * 2);
     if (fc) { var fw = fc.width * 0.62, fh = fw; g.drawImage(fc, fc.width * 0.19, fc.height * 0.02, fw, fh, px - R0, py - R0, R0 * 2, R0 * 2); }
     g.restore();
     g.restore();
-    // vành giấy kem, N trên nhãn đỏ, E S W chữ nâu (vành xoay theo camera như bản đồ)
-    g.lineWidth = ring; g.strokeStyle = '#fffaf0'; g.beginPath(); g.arc(r, r, r - ring / 2, 0, 6.283); g.stroke();
-    g.lineWidth = Math.max(1, S / 140); g.strokeStyle = '#e3c79b'; g.beginPath(); g.arc(r, r, r - ring + 0.5, 0, 6.283); g.stroke();
+    // vành kính tối viền sáng xanh ngọc, N trên nhãn cam, E S W chữ trắng (vành xoay theo camera như bản đồ; giao diện kính tối 18/12/2026)
+    g.lineWidth = ring; g.strokeStyle = 'rgba(12,22,40,.9)'; g.beginPath(); g.arc(r, r, r - ring / 2, 0, 6.283); g.stroke();
+    g.lineWidth = Math.max(1, S / 140); g.strokeStyle = 'rgba(120,235,255,.9)'; g.beginPath(); g.arc(r, r, r - ring + 0.5, 0, 6.283); g.stroke(); g.strokeStyle = 'rgba(120,235,255,.45)'; g.beginPath(); g.arc(r, r, r - 1, 0, 6.283); g.stroke();
     if (goalOut !== null) ic(g, 'pin', r + Math.cos(goalOut) * (r - ring * 1.6), r + Math.sin(goalOut) * (r - ring * 1.6), is * 0.95);
     var fs = Math.round(S * 0.095); g.font = '800 ' + fs + 'px "Be Vietnam Pro", -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#b84b35'; g.beginPath(); g.arc(r, ring * 0.55 + fs * 0.35, fs * 0.72, 0, 6.283); g.fill();
-    g.fillStyle = '#fff'; g.fillText('N', r, ring * 0.55 + fs * 0.4);
-    g.fillStyle = '#7a5536';
+    g.fillStyle = '#ff8a4c'; g.beginPath(); g.arc(r, ring * 0.55 + fs * 0.35, fs * 0.72, 0, 6.283); g.fill();
+    g.fillStyle = '#0b1322'; g.fillText('N', r, ring * 0.55 + fs * 0.4);
+    g.fillStyle = '#e6f4ff';
     g.fillText('S', r, S - ring / 2); g.fillText('E', S - ring / 2, r); g.fillText('W', ring / 2, r);
   };
 
@@ -193,7 +193,7 @@ var G = window.G || (window.G = {});
       }
       if (sel) { var sx = ox + gx(sel) * k, sy = oy + gy(sel) * k; ic(g, 'pin', sx, sy - is * 1.1, is * 1.1); }
       var fs = Math.round(13 * dpr); g.font = '800 ' + fs + 'px "Be Vietnam Pro", -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#b84b35'; g.beginPath(); g.arc(Wp / 2, fs, fs * 0.8, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.fillText('N', Wp / 2, fs + 1);
+      g.fillStyle = '#b84b35'; g.beginPath(); g.arc(Wp / 2, fs, fs * 0.8, 0, 6.283); g.fill(); g.fillStyle = '#0b1322'; g.fillText('N', Wp / 2, fs + 1);
     }
     function tapMap(e) {
       if (!fit) return;

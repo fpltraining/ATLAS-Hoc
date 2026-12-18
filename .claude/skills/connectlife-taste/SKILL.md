@@ -10,8 +10,8 @@ description: >-
 # ConnectLife taste
 
 Giao diện phải trông như một app học có tay nghề: con số và việc cần làm là trung tâm, mỗi màn một ý chính,
-chuyển động ngắn và có lý do, chữ dễ đọc, chạm đâu cũng phản hồi. Màu giấy kem, navy, cam san hô, xanh ngọc
-của app (`:root` trong game/css/game.css). Luật trong CLAUDE.md luôn thắng luật ở đây.
+chuyển động ngắn và có lý do, chữ dễ đọc, chạm đâu cũng phản hồi. Kính tối, viền sáng (anh Han 18/12/2026, thay
+giấy kem): nền xanh đen, tấm kính mờ, viền sáng mảnh, chữ trắng, cam phát sáng, xanh ngọc (`:root` trong game/css/game.css). Luật trong CLAUDE.md luôn thắng luật ở đây.
 
 Nguồn: taste-skill 2.5.1 (MIT, Leonxlnx). Bản gốc dành cho trang web giới thiệu công ty (một mục một màn
 hình, ảnh chụp thật, shader, cổng kiểm tra tự chạy); app này chỉ lấy phần hợp với app học, liệt kê dưới đây.
@@ -42,8 +42,10 @@ Không dùng từ bản gốc: shader, cảnh WebGL, ảnh stock, sơ đồ vẽ
 
 ## 3. Chữ và màu
 
-- Tương phản: chữ thường từ 4,5:1, chữ lớn (từ 24px, hoặc 18,6px đậm) từ 3:1. Chữ phụ dùng `--faint` (đã đạt 4,5:1
-  trên nền kem); ở Sảnh `#lobby` có bộ màu nâu riêng, dùng biến của nó. Chữ trắng trên nền cam dùng `--coral` (#b84b35).
+- Tương phản: chữ thường từ 4,5:1, chữ lớn (từ 24px, hoặc 18,6px đậm) từ 3:1. Chữ phụ dùng `--soft` / `--faint` (đạt 4,5:1
+  trên nền tối). Nền cam `--coral`, ngọc `--jade` là màu sáng: chữ trên đó dùng `--on-acc` (xanh đen), không dùng chữ trắng.
+  Không thêm màu sáng kiểu giấy (#fff, kem) làm nền; tấm nổi dùng `--paper` / `--paper-2` / `--glass`, viền `--line`.
+  Ngoại lệ: bảng viết chữ Hán (`.pad`) nền sáng để nét mực dễ nhìn.
 - Không dùng màu tím, tím nhạt, oải hương trong màu của app.
 - Không emoji làm đầu dòng ở tiêu đề, nhãn, nút: dùng icon 3D (`G.ic3(tên, 'ic3-s')`, `G.bigIc`) hoặc chỉ chữ.
   Thiếu icon thì tải từ Microsoft Fluent Emoji (bộ 3D, MIT), thu về 128 px webp, lưu `game/assets/ic3_<tên>.webp`,
