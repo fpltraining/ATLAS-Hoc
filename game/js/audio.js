@@ -126,7 +126,10 @@ var G = window.G || (window.G = {});
       var p = player.play();
       if (p && p.catch) p.catch(function () { speakTts(text, lang, slow); kwStart(text, slow, false); });
       kwStart(text, slow, true);
-    } else { speakTts(text, lang, slow); kwStart(text, slow, false); }
+    } else {
+      if (window.__qaMiss) window.__qaMiss(lang, String(text));   // tools/qa-run.mjs: ghi câu chưa có giọng Kokoro
+      speakTts(text, lang, slow); kwStart(text, slow, false);
+    }
   };
   G.saySlow = function (text, lang) { G.say(text, lang, true); };
   /* Đọc lần lượt nhiều câu (nghe cả chương): onLine(i) báo câu đang đọc, onDone khi hết. Trả về hàm dừng.

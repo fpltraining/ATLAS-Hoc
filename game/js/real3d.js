@@ -1,6 +1,7 @@
 /* Thành phố 3D thật (bản thử, anh Han 17/12/2026: "muốn app như đang chơi GTA"): các khu Brightford dựng bằng mô hình 3D
    thay cho tấm giấy: nhà, cửa hàng, bệnh viện, trường, cây, hàng rào, đèn đường, biển, xe chạy (đường cong khu Nhà mình,
-   đường thẳng Phố mua sắm có đèn giao thông); camera thấp sau lưng. Người vẫn là tấm giấy vẽ tay (PEOPLE3D).
+   đường thẳng Phố mua sắm có đèn giao thông); camera thấp sau lưng.
+   Người (mình, người dân, người đi đường): nhân vật anime VRoid (anh Han 18/12/2026), xem phần "người VRoid" bên dưới.
    Bật / tắt ở Sảnh → Cài đặt (G.real3dOn, lưu trong máy). Tắt thì app như cũ.
    Mô hình: Kenney (CC0) City Kit Suburban (s/), City Kit Commercial (m/), City Kit Roads (r/), Car Kit (c/),
    Animated Characters Protagonists (p/), ở game/assets3d/. Nhà phố thương mại tô màu riêng từng cửa hàng (tint).
@@ -9,12 +10,12 @@
 var G = window.G || (window.G = {});
 
 (function () {
-  var R3 = G.R3 = {}, A = null, loader = null, CACHE = {}, ANIMS = {}, animQ = [];
+  var R3 = G.R3 = {}, A = null, loader = null, CACHE = {};
   var BASE = 'assets3d/';
-  var HOUSES = [], CHARS = [], WALK = [], CARS = [], T = 0;
-  /* người 3D (bản Kenney) anh Han thấy chưa đẹp (17/12/2026): người, Kai vẫn là tấm giấy vẽ tay; bật lại khi có mô hình người đẹp hơn */
-  var PEOPLE3D = false;
-  R3.people = function () { return PEOPLE3D; };
+  var HOUSES = [], CHARS = [], WALK = [], CARS = [], TREES = [], T = 0;
+  /* người 3D: nhân vật VRoid (người Kenney anh Han chê 17/12/2026 đã bỏ). Kai, Tiểu Long vẫn là tấm giấy vẽ tay đi theo */
+  var PEOPLE3D = true;
+  R3.people = function () { return PEOPLE3D && !VR.fail; };
   var KHU = { home_en: 1, river_en: 1, city_en: 1, street_en: 1, campus_en: 1 };   // các khu Brightford dựng 3D
   R3.on = function (d) { return !!(G.real3dOn && G.real3dOn() && window.THREE && THREE.GLTFLoader && (!d || KHU[d.id])); };
   function url(p) { return (G.assetBase ? G.assetBase() : '') + BASE + p + '?v=' + (G.APP_VER || '1'); }
@@ -48,28 +49,6 @@ var G = window.G || (window.G = {});
     loader.load(url(name), function (g) { c.gltf = g; var q = c.q; c.q = []; q.forEach(function (f) { f(g.scene.clone(true)); }); },
       null, function (e) { if (window.console) console.warn('Mô hình 3D lỗi', name, e); });
   }
-  /* người: mỗi người một lần đọc tệp (xương không chép được bằng clone), tệp tải một lần */
-  var BUF = {};
-  function person(name, cb) {
-    function go(b) { loader.parse(b, url(name).replace(/[^/]*$/, ''), function (g) { cb(g.scene); }); }
-    var c = BUF[name];
-    if (c && c.buf) { go(c.buf); return; }
-    if (c) { c.q.push(go); return; }
-    c = BUF[name] = { q: [go] };
-    var fl = new THREE.FileLoader(); fl.setResponseType('arraybuffer');
-    fl.load(url(name), function (b) { c.buf = b; var q = c.q; c.q = []; q.forEach(function (f) { f(b); }); });
-  }
-  function anims(cb) {
-    if (ANIMS.Walk) { cb(); return; }
-    animQ.push(cb); if (animQ.length > 1) return;
-    var left = 3;
-    ['idle', 'walk', 'run'].forEach(function (a) {
-      loader.load(url('p/anim-' + a + '.glb'), function (g) {
-        g.animations.forEach(function (cl) { if (!/Pose/.test(cl.name)) ANIMS[cl.name] = cl; });
-        if (--left === 0) { var q = animQ; animQ = []; q.forEach(function (f) { f(); }); }
-      });
-    });
-  }
   /* đặt mô hình vừa khung: cao h hoặc rộng w (đơn vị 3D), chân chạm đất, tâm ở (0, 0); front: mặt trước đặt ở z = 0 */
   function fit(o, opt) {
     var b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3());
@@ -90,6 +69,7 @@ var G = window.G || (window.G = {});
     A = api;
     loader = new THREE.GLTFLoader();
     A.R.toneMapping = THREE.NoToneMapping;
+    if (PEOPLE3D) ['c', 'a', 'b'].forEach(function (m) { vrmBase(m, function () {}); });   // tải sẵn 3 mẫu người
     ((G.PEOPLE && G.PEOPLE.home_en) || []).forEach(function (o) {
       var f = OFF[o.npc]; if (!f || o.r3moved) return;
       o.x += f[0]; o.y += f[1]; o.r3moved = 1;
@@ -142,6 +122,7 @@ var G = window.G || (window.G = {});
     if (!m) return false;
     var h = holder(d.ox + p.x, d.oy + p.y, 0);
     glb(m, function (q) { prep(q); fit(q, o); h.add(q); });
+    if (o.h) TREES.push({ h: h, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: p.s >= 240 ? 0.7 : 1 });   // cây đung đưa theo gió (R3.frame)
     return true;
   };
   /* người dân đứng ở nơi nói chuyện; quán có hình toà nhà (phòng gym, các tiệm Phố mua sắm) thì dựng nhà 3D, mỗi tiệm một màu */
@@ -153,8 +134,6 @@ var G = window.G || (window.G = {});
     'pc_barber.png': { m: 'm/building-a.glb', k: 0.92, tint: 0xf0b070 },
     'pc_super.png': { m: 'm/building-k.glb', k: 1.05, tint: 0xf6dc78 }
   };
-  var SKIN = { ben: ['character-large', 'street-masculine'], mia: ['character-feminine', 'skater-feminine'], carlos: ['character-large', 'skater-masculine'],
-    dan: ['character-medium', 'skater-masculine'], max: ['character-large', 'adventurer'] };
   var OFF = { dan: [-60, 0], carlos: [30, 0] };   // người đứng sát mép đường: lùi vào vỉa hè cho xe 3D đi qua (dời luôn chỗ nói chuyện, R3.init)
   R3.person = function (d, o, e) {
     var S = o.bimg && SHOP[o.bimg];
@@ -164,27 +143,187 @@ var G = window.G || (window.G = {});
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
     }
-    var n = G.NPCS[o.npc]; if (!n || !PEOPLE3D) return false;
-    var sk = SKIN[o.npc] || ['character-medium', 'adventurer'];
+    var n = G.NPCS[o.npc]; if (!n || !R3.people() || o.stall) return false;
     var DIRY = { down: 0, up: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 };
-    var off = [0, 0];   // chỗ đứng đã dời trong R3.init
-    var c = char(sk[0], sk[1], d.ox + o.x + off[0], d.oy + o.y + off[1], 1.18, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
-    c.yaw = c.want = DIRY[o.dir] || 0; c.npc = true;
-    A.plate(n.name, d.ox + o.x + off[0], d.oy + o.y + off[1] + 22, { a: 1 });
+    var c = char(look(o.npc), d.ox + o.x, d.oy + o.y, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
+    c.yaw = c.want = c.want0 = DIRY[o.dir] || 0; c.npc = true; c.base0 = NPC_ACT[o.npc] || 'idle';
+    A.plate(n.name, d.ox + o.x, d.oy + o.y + 22, { a: 1 });
     e.bx = c.x; e.bz = c.z; e.bh = 1.62; A.NPCW.push(e);
     return true;
   };
-  /* người 3D: mô hình + da + đứng / đi / chạy */
-  function char(model, skin, gx, gy, h, pk) {
-    var c = { g: holder(gx, gy, 0), x: gx * A.U, z: gy * A.U, yaw: 0, want: 0, act: null, acts: {}, sp: 0 };
-    c.blob = A.blob(0.26); c.blob.position.set(c.x, 0.012, c.z);
-    var tx = new THREE.TextureLoader().load(url('p/' + skin + '.png')); tx.flipY = false; tx.encoding = THREE.sRGBEncoding;
-    person('p/' + model + '.glb', function (o) {
-      o.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; m.material = new THREE.MeshLambertMaterial({ map: tx, skinning: !!m.isSkinnedMesh }); } });
-      fit(o, { h: h }); c.g.add(o); c.o = o;
+
+  /* ---------- người VRoid (VRM 0.x) ----------
+     Mẫu: AvatarSample A, B, C của VRoid Project (pixiv), giấy phép trong tệp: ai cũng dùng, thương mại, sửa, phân phối lại được,
+     không cần ghi tên. Thu nhẹ bằng tools/art/vrm-slim.py → assets3d/vrm/{a,b,c}.vrm. Nạp bằng three-vrm 0.6.5 (vendor/three-vrm.min.js, MIT).
+     Mỗi mẫu đọc một lần; mỗi người là bản sao dùng chung hình và chất liệu (nhẹ cho iPhone), có tóc / váy đung đưa riêng (spring bone).
+     Động tác: Quaternius Universal Animation Library (CC0), chuyển sang xương VRoid bằng tools/build-vrm-anim.mjs → assets3d/vrm/anim.json. */
+  var VR = { anim: null, wait: [], base: {}, q: {}, clips: {}, fail: 0 }, NEAR2 = 14 * 14;
+  var H_PEOPLE = 1.22 / 1.6;   // tỉ lệ: người cao 1,6 m ≈ 1,22 đơn vị (cỡ tấm giấy người cũ)
+  /* màu riêng từng người: m mẫu, hair / top / bottom nhân màu (1 = giữ nguyên) */
+  /* màu áo (top), quần / váy (bottom), tóc (hair) là màu giữa của vải sau khi nhuộm; tông màu nước của tranh */
+  var LOOK = {
+    me_m: { m: 'c' }, me_f: { m: 'a' },
+    emma: { m: 'a', top: 0x8fb4dc }, lily: { m: 'a', top: 0xe8a6b4, hair: 0x8a5a3a }, rosa: { m: 'a', top: 0xe0b850, hair: 0x5a3a2a, bottom: 0x7a5a40 },
+    anna: { m: 'a', top: 0xf0ece4, bottom: 0x5a6a8a }, mom: { m: 'a', top: 0xe8b890 }, mia: { m: 'b' }, nora: { m: 'b', top: 0x7ab89a, hair: 0xa8784a },
+    pat: { m: 'a', top: 0xc8a0c8, hair: 0x3a2a24 }, kim: { m: 'a', top: 0x9ad0c0 }, zoe: { m: 'b', top: 0xe8a860 }, lee: { m: 'b', top: 0x80a8d0, hair: 0x6a3a28 },
+    ivy: { m: 'b', top: 0xf0d890, hair: 0xc8a068 }, grace: { m: 'a', top: 0x4a6a9a, bottom: 0x3a4a6a, hair: 0x3a2a24 },
+    tom: { m: 'c', top: 0x5a7aa8 }, sam: { m: 'c', top: 0xf0ece4, bottom: 0xe8e4dc }, leo: { m: 'c', top: 0xa87850, hair: 0x5a3a28 }, ben: { m: 'c', top: 0x5a86c8, hair: 0x6a4a34 },
+    carlos: { m: 'c', top: 0xc06a40, hair: 0x4a3020 }, dan: { m: 'c', top: 0x3a5078, bottom: 0x2a3448 }, owen: { m: 'c', top: 0x6a9a5a, bottom: 0x5a4a3a },
+    jake: { m: 'c', top: 0xd08a50, hair: 0x8a5a30 }, ray: { m: 'c', top: 0x8a8aa0, hair: 0xa8a098 }, grant: { m: 'c', top: 0x7a6a5a, hair: 0x8a8078 }, tony: { m: 'c', top: 0xb04a4a },
+    max: { m: 'c', top: 0xd8a830, hair: 0x9a6a3a }, kai: { m: 'c', top: 0x6a9ad0, hair: 0x3a2a24 }
+  };
+  var NPC_ACT = { leo: 'fold', rosa: 'talk', carlos: 'phone', ben: 'talk', max: 'fold', dan: 'idle' };
+  var WALK_LOOK = [{ m: 'a', top: 0xd88a8a }, { m: 'c', top: 0x7a9a6a, bottom: 0x5a5048 }, { m: 'b', top: 0x8aa0d0 }, { m: 'c', top: 0xc89a60, hair: 0x6a4028 },
+    { m: 'a', top: 0x80b8c8, hair: 0x4a3024 }, { m: 'b' }, { m: 'c', top: 0xe0dcd0, bottom: 0x4a5a7a, hair: 0x8a5a30 }, { m: 'a', top: 0xb090c0, bottom: 0x6a5a7a }];
+  function look(id) { return LOOK[id] || (/[aeiy]$/.test(id) ? { m: 'a', top: 0xa8b8d8 } : { m: 'c' }); }
+
+  function vrmLib(cb) {
+    if (VR.anim) { cb(); return; }
+    VR.wait.push(cb); if (VR.wait.length > 1) return;
+    G.loadScript('vendor/three-vrm.min.js', function () {
+      var fl = new THREE.FileLoader(); fl.setResponseType('json');
+      fl.load(url('vrm/anim.json'), function (j) { VR.anim = j; var q = VR.wait; VR.wait = []; q.forEach(function (f) { f(); }); },
+        null, function () { VR.fail = 1; });
+    });
+  }
+  /* mẫu gốc: đọc tệp một lần, giữ ẩn làm nguồn chép */
+  function vrmBase(m, cb) {
+    if (VR.base[m]) { cb(VR.base[m]); return; }
+    if (VR.q[m]) { VR.q[m].push(cb); return; }
+    VR.q[m] = [cb];
+    vrmLib(function () {
+      loader.load(url('vrm/' + m + '.vrm'), function (g) {
+        var V = window.THREE_VRM;
+        V.VRM.from(g, { materialImporter: new V.VRMMaterialImporter({ encoding: THREE.sRGBEncoding }) }).then(function (v) {
+          v.scene.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+          VR.base[m] = v; var q = VR.q[m]; VR.q[m] = []; q.forEach(function (f) { f(v); });
+        }, function (e) { VR.fail = 1; if (window.console) console.warn('VRM lỗi', m, e); });
+      }, null, function (e) { VR.fail = 1; if (window.console) console.warn('VRM lỗi', m, e); });
+    });
+  }
+  /* chép nhân vật: dùng chung lưới và chất liệu, xương riêng */
+  function pairs(a, b, f) { f(a, b); for (var i = 0; i < a.children.length; i++) pairs(a.children[i], b.children[i], f); }
+  function skClone(src) {
+    var cl = src.clone(true), map = [], i;
+    pairs(src, cl, function (a, b) { map.push([a, b]); });
+    function to(o) { for (var k = 0; k < map.length; k++) if (map[k][0] === o) return map[k][1]; return o; }
+    pairs(src, cl, function (a, b) {
+      if (!b.isSkinnedMesh) return;
+      var sk = a.skeleton.clone();
+      sk.bones = a.skeleton.bones.map(to);
+      b.bind(sk, a.bindMatrix);
+    });
+    return { o: cl, to: to };
+  }
+  /* màu riêng cho mỗi người: nhuộm lại ảnh áo, quần, tóc theo độ sáng (giữ nếp vải, bóng tóc;
+     chi tiết có màu như nơ, khuy giữ nguyên). Ảnh gốc áo VRoid màu đen / kem nên nhân màu không đổi được */
+  var MCACHE = {}, TCACHE = {};
+  function recolor(tex, rgb, all) {
+    var key = tex.uuid + '_' + rgb + (all ? 'h' : '');
+    if (TCACHE[key]) return TCACHE[key];
+    var im = tex.image, w = im && (im.width || im.videoWidth), h = im && im.height;
+    if (!w || !h) return tex;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
+    var D; try { D = cx.getImageData(0, 0, w, h); } catch (e) { return tex; }
+    var d = D.data, n = d.length, i, hist = [], lo, hi, cnt = 0, acc = 0, k;
+    for (i = 0; i < 64; i++) hist.push(0);
+    for (i = 0; i < n; i += 4) if (d[i + 3] > 40) { hist[((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 4.05) | 0]++; cnt++; }
+    for (k = 0; k < 64 && acc < cnt * 0.04; k++) acc += hist[k]; lo = k * 4.05;
+    for (acc = 0, k = 63; k > 0 && acc < cnt * 0.04; k--) acc += hist[k]; hi = Math.max(lo + 30, k * 4.05);
+    var tr = (rgb >> 16) & 255, tg = (rgb >> 8) & 255, tb = rgb & 255;
+    for (i = 0; i < n; i += 4) {
+      if (d[i + 3] < 8) continue;
+      var r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (!all && mx > 40 && (mx - mn) / mx > 0.32) continue;
+      var l = (r * 0.3 + g * 0.59 + b * 0.11 - lo) / (hi - lo); l = l < 0 ? 0 : l > 1 ? 1 : l;
+      var f = 0.62 + 0.62 * l, wt = l > 0.74 ? (l - 0.72) * 1.6 : 0;
+      d[i] = Math.min(255, tr * f * (1 - wt) + 250 * wt);
+      d[i + 1] = Math.min(255, tg * f * (1 - wt) + 246 * wt);
+      d[i + 2] = Math.min(255, tb * f * (1 - wt) + 238 * wt);
+    }
+    cx.putImageData(D, 0, 0);
+    var t = tex.clone(); t.image = cv; t.needsUpdate = true;
+    return (TCACHE[key] = t);
+  }
+  function tintMats(o, m, L) {
+    var key = m + (L.hair || 1) + '_' + (L.top || 1) + '_' + (L.bottom || 1);
+    if (key === m + '1_1_1') return;
+    var cache = MCACHE[key] || (MCACHE[key] = {});
+    o.traverse(function (x) {
+      if (!x.isMesh) return;
+      var arr = Array.isArray(x.material) ? x.material : [x.material];
+      var out = arr.map(function (mt) {
+        var nm = mt.name || '', hair = /HAIR/.test(nm), c = hair ? L.hair : /Tops/.test(nm) ? L.top : /Bottoms/.test(nm) ? L.bottom : null;
+        if (!c) return mt;
+        if (cache[mt.uuid]) return cache[mt.uuid];
+        var n = mt.clone();
+        ['map', 'shadeTexture', 'normalMap', 'rimTexture', 'sphereAdd', 'emissiveMap', 'outlineWidthTexture', 'receiveShadowTexture', 'shadingGradeTexture', 'uvAnimMaskTexture'].forEach(function (k) { if (mt[k]) n[k] = mt[k]; });
+        if (mt.map) n.map = recolor(mt.map, c, hair);
+        if (mt.shadeTexture) n.shadeTexture = mt.shadeTexture === mt.map ? n.map : recolor(mt.shadeTexture, c, hair);
+        n.shouldApplyUniforms = true;
+        if (n.updateVRMMaterials) n.updateVRMMaterials(0);   // MToon: đẩy ảnh, màu mới vào shader
+        cache[mt.uuid] = n;
+        return n;
+      });
+      x.material = Array.isArray(x.material) ? out : out[0];
+    });
+  }
+  /* tóc, váy đung đưa cho bản chép: dựng lại spring bone theo xương của bản chép */
+  function springs(v, to) {
+    var list = [];
+    if (!v.springBoneManager) return list;
+    v.springBoneManager.springBoneGroupList.forEach(function (gr) {
+      gr.forEach(function (sb) {
+        list.push(new window.THREE_VRM.VRMSpringBone(to(sb.bone), { radius: sb.radius, stiffnessForce: sb.stiffnessForce, gravityDir: sb.gravityDir.clone(),
+          gravityPower: sb.gravityPower, dragForce: sb.dragForce, colliders: (sb.colliders || []).map(to) }));
+      });
+    });
+    return list;
+  }
+  /* động tác (dựng một lần cho mỗi mẫu): anim.json lưu độ xoay từng xương theo khung */
+  function clipsFor(v, m) {
+    if (VR.clips[m]) return VR.clips[m];
+    var J = VR.anim, H = v.humanoid, nb = J.bones.length, out = {};
+    var nodes = J.bones.map(function (b) { return H.getBoneNode(b); });
+    var hips = H.getBoneNode('hips'), h0 = hips.position.clone();
+    Object.keys(J.clips).forEach(function (k) {
+      var c = J.clips[k]; if (!c) return;
+      var times = [], f, tracks = [];
+      for (f = 0; f <= c.n; f++) times.push(f * c.d / c.n);
+      nodes.forEach(function (nd, bi) {
+        if (!nd) return;
+        var vals = [];
+        for (f = 0; f <= c.n; f++) { var o = ((f % c.n) * nb + bi) * 4; vals.push(c.q[o], c.q[o + 1], c.q[o + 2], c.q[o + 3]); }
+        tracks.push(new THREE.QuaternionKeyframeTrack(nd.name + '.quaternion', times, vals));
+      });
+      var pv = [];
+      for (f = 0; f <= c.n; f++) { var o2 = (f % c.n) * 3; pv.push(h0.x + c.p[o2], h0.y + c.p[o2 + 1], h0.z + c.p[o2 + 2]); }
+      tracks.push(new THREE.VectorKeyframeTrack(hips.name + '.position', times, pv));
+      out[k] = new THREE.AnimationClip(k, c.d, tracks);
+    });
+    VR.clips[m] = out;
+    return out;
+  }
+  function char(L, gx, gy, pk) {
+    var c = { g: holder(gx, gy, 0), x: gx * A.U, z: gy * A.U, yaw: 0, want: 0, act: null, acts: {}, sp: 0, blinkT: 1 + Math.random() * 3, L: L };
+    c.blob = A.blob(0.24); c.blob.position.set(c.x, 0.012, c.z);
+    vrmBase(L.m, function (v) {
+      var k = skClone(v.scene), o = k.o;
+      tintMats(o, L.m, L);
+      o.rotation.y = Math.PI;   // VRM 0.x nhìn về -z: quay lại cho mặt nhìn +z như người khác
+      o.scale.setScalar(H_PEOPLE);
+      c.g.add(o); c.o = o;
+      c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
+      c.sb = springs(v, k.to);
+      c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
+      o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) { for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { c.face = x; c.blinkI = x.morphTargetDictionary[nm]; } } });
       if (pk) pickable(o, pk);
       c.mix = new THREE.AnimationMixer(o);
-      anims(function () { ['Idle', 'Walk', 'Run'].forEach(function (k) { if (ANIMS[k]) c.acts[k] = c.mix.clipAction(ANIMS[k]); }); play(c, c.moving ? 'Walk' : 'Idle'); });
+      var cl = clipsFor(v, L.m);
+      for (var a in cl) c.acts[a] = c.mix.clipAction(cl[a]);
+      c.mix.update(Math.random() * 2);
+      play(c, c.moving ? 'walk' : c.base0 || 'idle');
     });
     CHARS.push(c);
     return c;
@@ -192,18 +331,39 @@ var G = window.G || (window.G = {});
   function play(c, k) {
     if (c.act === k || !c.acts[k]) return;
     var nx = c.acts[k], old = c.act && c.acts[c.act];
-    nx.reset(); nx.play(); if (old) nx.crossFadeFrom(old, 0.2, false);
+    nx.reset(); nx.play(); if (old) nx.crossFadeFrom(old, 0.25, true);
     c.act = k;
   }
   function turn(c, dt) {
     var d = c.want - c.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     c.yaw += d * Math.min(1, dt * 10); c.g.rotation.y = c.yaw;
   }
+  /* mỗi khung: động tác, chớp mắt; tóc váy đung đưa chỉ cho người ở gần (đỡ nặng máy) */
+  function animate(c, dt, FX, FZ) {
+    if (!c.mix) return;
+    if (c.q0) for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.legs[j].quaternion.copy(c.q0[j]);   // bỏ độ xoay đạp xe của khung trước
+    c.mix.update(dt);
+    if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else c.q0 = null;
+    var dx = c.x - FX, dz = c.z - FZ, near = dx * dx + dz * dz < NEAR2;
+    c.o.visible = near || dx * dx + dz * dz < NEAR2 * 2.2;
+    if (!near) return;
+    c.g.updateMatrixWorld(true);
+    for (var i = 0; i < c.sb.length; i++) c.sb[i].update(dt);
+    if (c.face) {
+      c.blinkT -= dt;
+      var w = c.blinkT < 0 ? Math.max(0, 1 - Math.abs(c.blinkT + 0.07) / 0.07) : 0;
+      if (c.blinkT < -0.14) c.blinkT = 2 + Math.random() * 3.5;
+      c.face.morphTargetInfluences[c.blinkI] = w;
+    }
+  }
 
   /* ---------- nhân vật của mình ---------- */
   R3.player = function () {
-    var c = char('character-medium', 'adventurer', 0, 0, 1.22, null);
-    c.base = 'r3'; c.S = 120; c.dir = 'down'; c.t = 0;
+    if (G.setBikeK) G.setBikeK(1);   // dựng lại nhân vật (đổi khu, đổi nhân vật): xuống xe
+    var who = (G.S && G.S.nhanVat) || 'han';
+    var c = char(who === 'minh' ? { m: 'c', top: 0x5a8ac0 } : who === 'kai' ? LOOK.kai : LOOK.me_m, 0, 0, null);
+    c.base = 'r3'; c.S = 120; c.dir = 'down'; c.t = 0; c.me = true;
+    ME = c;
     return c;
   };
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -216,18 +376,163 @@ var G = window.G || (window.G = {});
     c.x = px; c.z = pz; c.moving = moving;
     c.g.position.set(px, 0, pz); c.blob.position.set(px, 0.012, pz);
     c.g.visible = c.blob.visible = !hidden;
-    if (c.mix) {
-      play(c, moving ? (c.sp > 3.2 ? 'Run' : 'Walk') : 'Idle');
-      if (c.acts.Walk) c.acts.Walk.timeScale = Math.max(0.6, Math.min(1.6, c.sp / 1.9));
+    if (c.mix) {   // tốc độ đi khớp bước chân: đi bộ ~1,1 đơn vị/giây, chạy bộ ~2,3, chạy nhanh ~3,6
+      var k = c.bike ? 'drive' : !moving ? 'idle' : c.sp > 3.1 ? 'run' : c.sp > 1.8 ? 'jog' : 'walk';
+      play(c, k);
+      if (c.bike) { c.acts.drive.timeScale = 0.4; if (c.bike.act) c.bike.act.timeScale = c.sp * BIKE.spin; }
+      if (moving && c.acts[k]) c.acts[k].timeScale = Math.max(0.7, Math.min(1.4, c.sp / (k === 'run' ? 3.6 : k === 'jog' ? 2.3 : 1.1)));
     }
   };
 
+  /* ---------- xe đạp (anh Han 18/12/2026: đạp xe dạo phố như GTA) ----------
+     Xe đạp hoạt hình của Clint Bellanger (CC-BY 3.0, có xương và động tác đạp, chuyển sang .glb bằng Blender).
+     Người ngồi dáng cầm lái ('drive'), hông đặt đúng trên yên (seatFix), cúi lưng (pedal), chân bám bàn đạp và tay nắm tay lái bằng IK hai đoạn (feet, grip); đi nhanh gấp BIKE.k */
+  /* số đo từ mô hình (Blender, xe dài len 1,46): giữa yên z -0,29, mặt yên cao 0,81; tay nắm x ±0,34, z 0,26, cao 0,95.
+     hy, hz: khớp hông người ngay trên giữa yên (seatFix); gx, gy, gz: giữa tay nắm (grip, lòng bàn tay đặt vào đây);
+     fx, fy, fz: cổ chân so với trục bàn đạp (feet) */
+  var ME = null, BIKE = R3.BIKE = { k: 2.1, len: 1.46, hy: 0.86, hz: -0.22, gx: 0.3, gy: 0.92, gz: 0.255, fx: 0.15, fy: 0.07, fz: -0.05, spin: 0.62, col: 0x4f9a8c };
+  R3.bikeOn = function () { return !!(ME && ME.bike); };
+  R3.setBike = function (on) {
+    if (!ME || !ME.o || !!ME.bike === !!on) return;
+    if (!on) {
+      if (ME.bike.h) ME.g.remove(ME.bike.h);
+      ME.bike = null; ME.leanOk = 0; ME.o.position.set(0, 0, 0); G.setBikeK(1);
+      return;
+    }
+    var bk = ME.bike = { h: new THREE.Group() };
+    ME.g.add(bk.h); G.setBikeK(BIKE.k);
+    bikeModel(function (g) {
+      if (ME.bike !== bk) return;
+      var k = skClone(g.scene), o = k.o;
+      prep(o, true);
+      o.traverse(function (m) { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (x) {
+        if (/Paint/.test(x.name || '') || (x.color.r > 0.9 && x.color.g < 0.1)) { x.color.set(BIKE.col); x.emissive.set(0x1e3a34); }
+      }); });
+      fit(o, { w: BIKE.len });
+      bk.h.add(o);
+      o.traverse(function (n) { if (n.name === 'PedalLeft') bk.pl = n; else if (n.name === 'PedalRight') bk.pr = n; else if (n.name === 'Steering') bk.st = n; });
+      bk.mix = new THREE.AnimationMixer(o);
+      if (g.animations[0]) { bk.act = bk.mix.clipAction(g.animations[0]); bk.act.play(); }
+    });
+  };
+  var BIKEG = null, BIKEQ = [];
+  function bikeModel(cb) {
+    if (BIKEG) { cb(BIKEG); return; }
+    BIKEQ.push(cb); if (BIKEQ.length > 1) return;
+    loader.load(url('b/bicycle.glb'), function (g) {
+      BIKEG = g; var q = BIKEQ; BIKEQ = []; q.forEach(function (f) { f(g); });
+    }, null, function () { BIKEQ = []; });
+  }
+  /* đặt hông người đúng trên giữa yên mỗi khung (dáng cầm lái lấy từ động tác lái ô tô nên hông lệch, nhún): người, xe thẳng hàng */
+  var V1 = new THREE.Vector3();
+  function seatFix(c) {
+    var hp = c.legs[7]; if (!hp) return;
+    c.g.updateMatrixWorld(true);
+    hp.getWorldPosition(V1); c.g.worldToLocal(V1);
+    c.o.position.x -= V1.x; c.o.position.y += BIKE.hy - V1.y; c.o.position.z += BIKE.hz - V1.z;
+    c.o.updateMatrixWorld(true);
+  }
+  /* hai tay nắm tay lái: IK hai đoạn (vai → khuỷu → cổ tay), khuỷu chĩa ra ngoài và xuống */
+  var VS = new THREE.Vector3(), VE = new THREE.Vector3(), VW = new THREE.Vector3(), VT = new THREE.Vector3(), VP = new THREE.Vector3(), VD = new THREE.Vector3(), V2 = new THREE.Vector3(),
+    QA = new THREE.Quaternion(), QB = new THREE.Quaternion();
+  function aim(b, from, to) {   // xoay xương b (trong thế giới) cho hướng from thành hướng to
+    QA.setFromUnitVectors(from.normalize(), to.normalize());
+    b.getWorldQuaternion(QB); QB.premultiply(QA);
+    b.parent.getWorldQuaternion(QA); b.quaternion.copy(QA.invert().multiply(QB));
+    b.updateMatrixWorld(true);
+  }
+  /* IK hai đoạn: xương gốc r → xương giữa m → đầu mút e tới điểm T (toạ độ thế giới); pole: hướng gập (khuỷu, đầu gối) theo toạ độ người */
+  function ik(c, r, m, e, T, px, py, pz) {
+    r.getWorldPosition(VS); m.getWorldPosition(VE); e.getWorldPosition(VW);
+    var a = VS.distanceTo(VE), b = VE.distanceTo(VW);
+    VD.subVectors(T, VS); var d = Math.max(0.05, Math.min(a + b - 0.002, VD.length())); VD.normalize();
+    var ca = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), sa = Math.sqrt(1 - ca * ca);
+    VP.set(px, py, pz).transformDirection(c.g.matrixWorld);
+    VP.addScaledVector(VD, -VP.dot(VD)).normalize();
+    V2.copy(VS).addScaledVector(VD, a * ca).addScaledVector(VP, a * sa);
+    aim(r, VE.clone().sub(VS), V2.clone().sub(VS));
+    m.getWorldPosition(VE); e.getWorldPosition(VW);
+    aim(m, VW.clone().sub(VE), VT2.copy(T).sub(VE));
+  }
+  var VT2 = new THREE.Vector3();
+  /* tay nắm tay lái (anh Han 18/12/2026: "tay chưa dính vào tay cầm"):
+     - điểm nắm lấy theo xương Steering của xe (tay lái xoay thì tay theo), số đo từ mô hình (BIKE.gx, gy, gz)
+     - lòng bàn tay (không phải cổ tay) đặt vào tay nắm: cổ tay lùi lại một đoạn palm theo hướng vai → tay nắm
+     - lưng tự cúi (lean) tới khi vai cách tay nắm vừa tầm tay, khuỷu hơi chùng */
+  function gripAt(c, side, out) {
+    var bk = c.bike, sx = side ? -1 : 1;
+    if (bk.st && !bk.go) bk.go = [0, 1].map(function (sd) { var v = new THREE.Vector3((sd ? -1 : 1) * BIKE.gx, BIKE.gy, BIKE.gz); c.g.localToWorld(v); return bk.st.worldToLocal(v); });
+    if (bk.go) { out.copy(bk.go[side]); bk.st.localToWorld(out); }
+    else { out.set(sx * BIKE.gx, BIKE.gy, BIKE.gz); c.g.localToWorld(out); }
+    return out;
+  }
+  function armInfo(c) {   // dài tay (vai → khuỷu → cổ tay), nửa bàn tay: đo một lần
+    if (c.arm) return c.arm;
+    var L = c.legs; if (!L[8] || !L[9] || !L[10]) return null;
+    L[8].getWorldPosition(VS); L[9].getWorldPosition(VE); L[10].getWorldPosition(VW);
+    var palm = L[16] ? L[16].getWorldPosition(V2).distanceTo(VW) * 0.6 : 0.05;
+    return (c.arm = { reach: VS.distanceTo(VE) + VE.distanceTo(VW), palm: palm });
+  }
+  var QL = new THREE.Quaternion();
+  function setLean(c) {   // cúi lưng = góc lean chia cho cột sống, ngực; cổ ngẩng lại để mắt nhìn đường (tính từ dáng gốc q0)
+    var L = c.legs, k = c.lean;
+    if (L[7]) { QL.setFromAxisAngle(AX, -k * 0.35); L[7].quaternion.copy(c.q0[7]).premultiply(QL); }   // hông nghiêng tới như người đạp xe
+    if (L[6]) { QL.setFromAxisAngle(AX, -k * 0.4); L[6].quaternion.copy(c.q0[6]).premultiply(QL); }
+    if (L[14]) { QL.setFromAxisAngle(AX, -k * 0.25); L[14].quaternion.copy(c.q0[14]).premultiply(QL); }
+    if (L[15]) { QL.setFromAxisAngle(AX, k * PED.n); L[15].quaternion.copy(c.q0[15]).premultiply(QL); }
+    c.g.updateMatrixWorld(true);
+  }
+  function lean(c) {
+    var A = armInfo(c); if (!A || !c.legs[11]) return;
+    var want = A.reach * PED.bend + A.palm, n = c.leanOk ? 2 : 12;   // vừa lên xe: tìm ngay; sau đó chỉnh dần theo dáng
+    if (c.lean === undefined) c.lean = 0.5;
+    for (var i = 0; i < n; i++) {
+      setLean(c);
+      var d = 0;
+      for (var sd = 0; sd < 2; sd++) { c.legs[8 + sd * 3].getWorldPosition(VS); d += VS.distanceTo(gripAt(c, sd, VT)) / 2; }
+      var err = d - want;
+      if (Math.abs(err) < 0.004) break;
+      c.lean = Math.max(0, Math.min(1.7, c.lean + Math.max(-0.12, Math.min(0.12, err * 2.2))));
+    }
+    setLean(c);
+    c.leanOk = 1;
+  }
+  function grip(c, side) {
+    var L = c.legs, sx = side ? -1 : 1, ua = L[8 + side * 3], la = L[9 + side * 3], hd = L[10 + side * 3], A = armInfo(c);   // tay trái ở phía +x của người (mặt nhìn +z)
+    if (!ua || !la || !hd || !A) return;
+    var G0 = gripAt(c, side, new THREE.Vector3());
+    ua.getWorldPosition(VS);
+    VW.subVectors(G0, VS).normalize();
+    VT.copy(G0).addScaledVector(VW, -A.palm);   // cổ tay
+    ik(c, ua, la, hd, VT, sx * 0.7, -1, -0.4);
+    var mp = L[16 + side];   // bàn tay hướng thẳng vào tay nắm
+    if (mp) { hd.getWorldPosition(VE); mp.getWorldPosition(VW); aim(hd, VW.sub(VE), G0.clone().sub(VE)); }
+  }
+  function feet(c) {   // bàn chân theo bàn đạp thật của xe (xương PedalLeft / PedalRight)
+    var bk = c.bike, L = c.legs;
+    for (var side = 0; side < 2; side++) {
+      var pd = side ? bk.pr : bk.pl, sx = side ? -1 : 1;
+      if (!pd || !L[side * 2] || !L[side * 2 + 1] || !L[4 + side]) continue;
+      pd.getWorldPosition(VT); c.g.worldToLocal(VT);
+      VT.x = sx * BIKE.fx; VT.y += BIKE.fy; VT.z += BIKE.fz; c.g.localToWorld(VT);
+      ik(c, L[side * 2], L[side * 2 + 1], L[4 + side], VT, sx * 0.12, 0.35, 1);
+    }
+  }
+  /* động tác xe; giữ độ xoay gốc của các xương sắp chỉnh để khung sau trả về */
+  var QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), PED = R3.PED = { n: 0.8, bend: 0.96 };
+  function pedal(c, dt) {
+    var bk = c.bike; bk.mix.update(dt);
+    // bộ trộn động tác chỉ ghi lại xương khi giá trị đổi: giữ độ xoay gốc để khung sau trả về trước khi cộng thêm
+    if (!c.q0) c.q0 = c.legs.map(function () { return new THREE.Quaternion(); });
+    for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.q0[j].copy(c.legs[j].quaternion);
+  }
+
   /* ---------- người đi đường 3D ---------- */
-  var WSK = [['character-feminine', 'skater-feminine'], ['character-medium', 'street-masculine'], ['character-small', 'adventurer']];
-  R3.walkers = function (d) {
-    for (var i = 0; i < 3; i++) {
-      var sp = A.freeSpot(d), c = char(WSK[i][0], WSK[i][1], sp.x / A.U, sp.z / A.U, i === 2 ? 0.95 : 1.16, null);
-      c.d = d; c.wait = Math.random() * 2; c.speed = 1.0 + Math.random() * 0.3; WALK.push(c);
+  R3.walkers = function (d, n) {
+    for (var i = 0; i < (n || 3); i++) {
+      var sp = A.freeSpot(d), c = char(WALK_LOOK[(WALK.length + i) % WALK_LOOK.length], sp.x / A.U, sp.z / A.U, null);
+      c.d = d; c.wait = Math.random() * 2; c.speed = 0.95 + Math.random() * 0.25; WALK.push(c);
+      if (Math.random() < 0.3) c.base0 = 'phone';
     }
   };
   function updateWalk(dt, FX, FZ) {
@@ -242,7 +547,8 @@ var G = window.G || (window.G = {});
         else { w.moving = true; w.want = Math.atan2(ex, ez); }
       }
       w.g.position.set(w.x, 0, w.z); w.blob.position.set(w.x, 0.012, w.z);
-      play(w, w.moving ? 'Walk' : 'Idle');
+      play(w, w.moving ? 'walk' : w.base0 || 'idle');
+      if (w.acts.walk) w.acts.walk.timeScale = w.speed / 1.1;
     });
   }
 
@@ -312,14 +618,29 @@ var G = window.G || (window.G = {});
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
     T += dt;
+    // gió: cây nghiêng nhẹ quanh gốc, hai nhịp chồng nhau cho đỡ đều; gió mạnh hơn khi trời sắp mưa (G.W3D.wind)
+    var wind = (G.W3D && G.W3D.wind ? G.W3D.wind() : 1) * 0.022;
+    for (var t = 0; t < TREES.length; t++) {
+      var tr = TREES[t], dx0 = tr.h.position.x - FX, dz0 = tr.h.position.z - FZ;
+      if (dx0 * dx0 + dz0 * dz0 > 900) continue;
+      tr.h.rotation.z = (Math.sin(T * 1.1 + tr.ph) + 0.35 * Math.sin(T * 2.7 + tr.ph * 2)) * wind * tr.k;
+      tr.h.rotation.x = Math.sin(T * 0.8 + tr.ph * 1.7) * wind * 0.5 * tr.k;
+    }
     var peds = WALK.concat(more || []); if (P3 && P3.g.visible) peds.push(P3);
     updateWalk(dt, FX, FZ);
     updateCars(dt, FX, FZ, peds);
     for (var i = 0; i < CHARS.length; i++) {
       var c = CHARS[i];
-      if (c.npc) { var dx = FX - c.x, dz = FZ - c.z; c.want = dx * dx + dz * dz < 5 ? Math.atan2(dx, dz) : c.want0 !== undefined ? c.want0 : (c.want0 = c.want); }
+      if (c.npc) {   // người dân: mình tới gần thì quay sang, vẫy tay chào một lần
+        var dx = FX - c.x, dz = FZ - c.z, cl = dx * dx + dz * dz < 5;
+        c.want = cl ? Math.atan2(dx, dz) : c.want0;
+        if (cl && !c.hi && c.acts.wave) { c.hi = 1; play(c, 'wave'); c.waveT = 2.2; }
+        if (!cl && dx * dx + dz * dz > 12) c.hi = 0;
+        if (c.waveT > 0 && (c.waveT -= dt) <= 0) play(c, cl ? 'talk' : c.base0);
+        if (!cl && c.act === 'talk' && c.base0 !== 'talk') play(c, c.base0);
+      }
       turn(c, dt);
-      if (c.mix) c.mix.update(dt);
+      animate(c, dt, FX, FZ);
     }
     // nhà nằm giữa camera và mình thì mờ đi
     var cy = Math.cos(YAW), sy = Math.sin(YAW);
@@ -332,5 +653,6 @@ var G = window.G || (window.G = {});
       });
     });
   };
-  R3.state = function () { return { houses: HOUSES.length, chars: CHARS.length, ready: CHARS.filter(function (c) { return !!c.act; }).length, walkers: WALK.length, cars: CARS.length, models: Object.keys(CACHE).length }; };
+  R3._chars = CHARS;   // soát lỗi (tools)
+  R3.state = function () { return { houses: HOUSES.length, chars: CHARS.length, ready: CHARS.filter(function (c) { return !!c.act; }).length, vrmFail: VR.fail, walkers: WALK.length, cars: CARS.length, models: Object.keys(CACHE).length }; };
 })();
