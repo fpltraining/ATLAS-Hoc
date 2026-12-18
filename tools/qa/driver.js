@@ -29,7 +29,17 @@ window.__qa = (function () {
       var o = all('#placement .pl-opts .opt').filter(function (b) { return b.textContent === vi; })[0];
       click(o || pl.querySelector('.pl-idk')); return 'meaning ' + word;
     }
-    var nx = byText('#placement button', /Tiếp: chọn nhân vật|Vào học|Xong ›|Xem kết quả/); if (nx) { click(nx); return 'result'; }
+    // bài xếp lớp đầy đủ: Nghe, Đọc, Giao tiếp chọn đáp án (đúng tới cấp maxLv, cao hơn thì "Không biết"); phần Nói bỏ qua khi tắt micro
+    var sk = byText('#placement button', /^Bỏ qua phần Nói|^Bỏ qua, xem kết quả/); if (sk) { click(sk); return 'skip'; }
+    // phần Nói khi micro bật (máy mới chưa chọn tắt micro): câu đọc to dùng thẻ nói, bỏ qua bằng nút của thẻ
+    if (G._plCur && G._plCur.read && (sk = byText('#placement .pl-card button', /^Bỏ qua ›|^Mình đã nói xong/))) { click(sk); return 'skip-read'; }
+    var op = pl.querySelector('.pl-card .pl-opts');
+    if (op && vis(op) && G._plCur && G._plCur.o) {
+      var want = (G._plLv || 9) <= maxLv ? G._plCur.o[0] : null;
+      var ob = want && all('#placement .pl-opts .opt').filter(function (b) { return b.textContent === want; })[0];
+      click(ob || pl.querySelector('.pl-idk')); return 'mcq ' + (G._plLv || '?');
+    }
+    var nx = byText('#placement button', /Tiếp: chọn nhân vật|Vào lớp|Vào học|Xong ›|Xem kết quả/); if (nx) { click(nx); return 'result'; }
     return 'wait';
   }
   // bài học: R = phòng đang mở

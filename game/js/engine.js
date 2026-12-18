@@ -171,6 +171,7 @@ var G = window.G || (window.G = {});
       return;
     }
     if (b.home) { doorSfx(); G.openHome(); return; }
+    if (b.go && /hall/.test(b.go.scene) && needTest()) { doorSfx(); bellSfx(); G.openSchoolTest(); return; }
     if (b.go) { doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint()); }
     else G.kaiSay(b.soon);
   }
@@ -893,8 +894,19 @@ var G = window.G || (window.G = {});
     if (G.sfx) G.sfx('tap');
     G.kaiSay((zh ? '你好！Nǐ hǎo! ' : 'Hi! ') + (g0 ? 'Việc tiếp theo: ' + g0.text + '. ' : 'Hôm nay bạn làm tốt lắm! ') + 'Ghim đỏ trên bản đồ chỉ đường cho bạn, cần gì cứ quay về đây hỏi cô nhé.');
   }
+  /* chưa làm bài đầu vào (người mới, anh Han 18/12/2026): mọi đường dẫn tới Trường Anh ngữ làm bài xếp lớp */
+  function needTest() { return !G.S.dauVao && scene && scene.city !== 'zh' && !!G.openSchoolTest; }
+  function testGoal() {
+    var id = sceneId, T = 'Tới Trường Anh ngữ làm bài xếp lớp';
+    if (id === 'campus_en') { var sc = bld('school'); if (sc) return { text: 'Vào Trường Anh ngữ làm bài xếp lớp', x: sc.x, y: sc.y + 18, h: 330, label: 'Vào ' + sc.name }; }
+    var g = id === 'city_en' ? gateTo('campus_en') : id === 'home_en' ? (gateTo('river_en') || gateTo('city_en')) : gateTo('city_en');
+    if (g) return { text: T + (id === 'home_en' ? ' (đi nhanh: gọi xe đưa đón)' : ''), x: g.x, y: g.y, h: 170, label: g.label };
+    if (scene.exit) return { text: T, x: scene.exit.x, y: scene.exit.y, h: 120, label: scene.exit.label };
+    return null;
+  }
   function goal() {
     if (scene.city === 'zh' && G.ZH_CITY && G.ZH_CITY.indexOf(sceneId) >= 0) return zhGoal();
+    if (needTest()) return testGoal();
     if (kidOn() && scene.kind !== 'hall' && scene.kind !== 'classroom') return kidGoal();
     var nr = nextRoom(), lf = nr ? null : nextLife();
     var tName = nr ? G.NPCS[G.ROOM_TEACHER[nr.door.room]].name : '';
@@ -1815,20 +1827,23 @@ var G = window.G || (window.G = {});
       if (m > JR) { var k = (m - JR) / m; jx += dx * k; jy += dy * k; place(); dx = q.x - jx; dy = q.y - jy; m = JR; }
       knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
       var n = m / JR;
-      if (n < DZ) { joy.dx = 0; joy.dy = 0; return; }
+      if (n < DZ) { joy.dx = 0; joy.dy = 0; arrows(0, 0, false); return; }
+      arrows(dx, dy, true);
       var sp = 0.4 + 0.6 * Math.min(1, (n - DZ) / (0.6 - DZ));   // nhích nhẹ là đi chậm, kéo quá 60% là hết tốc
       joy.dx = dx / m * sp; joy.dy = dy / m * sp;
     }
-    // hình đế và núm bằng giấy (có hình thì dùng, chưa có thì giữ vòng tròn vẽ bằng CSS)
-    var JC = 'joy';
-    if (G.ASSET_REV && G.ASSET_REV['joy_base.png'] && G.ASSET_REV['joy_knob.png']) {
-      JC = 'joy paper'; base.className = JC;
-      base.style.backgroundImage = 'url(' + G.assetUrl('joy_base.png') + ')'; knob.style.backgroundImage = 'url(' + G.assetUrl('joy_knob.png') + ')';
+    /* cần điều khiển kính trong suốt, 4 mũi tên kiểu game MOBA (anh Han 18/12/2026, thay đế giấy): mũi tên hướng đang đi sáng lên */
+    var JC = 'joy glass', ARS = base.querySelectorAll('.joy-ar'), arOn = '';
+    function arrows(dx, dy, on) {
+      var k = !on ? '' : Math.abs(dx) > Math.abs(dy) * 0.6 ? (dx > 0 ? 'r' : 'l') : '';
+      if (on && Math.abs(dy) > Math.abs(dx) * 0.6) k += dy > 0 ? 'd' : 'u';
+      if (k === arOn) return; arOn = k;
+      for (var i = 0; i < ARS.length; i++) { var c = ARS[i].className.split(' ')[1]; ARS[i].classList.toggle('on', k.indexOf(c) >= 0); }
     }
     function goLive(cx, cy) { JR = (base.offsetWidth / 2) || 60; jlive = true; joy.on = true; jx = cx; jy = cy; place(); base.className = JC + ' live'; }
     function je() {
       if (jlive) eatClick = Date.now() + 400;   // bỏ cú bấm (nếu có) ngay chỗ vừa thả cần
-      jid = null; jlive = false; joy.on = false; joy.dx = 0; joy.dy = 0;
+      jid = null; jlive = false; joy.on = false; joy.dx = 0; joy.dy = 0; arrows(0, 0, false);
       knob.style.transform = ''; base.className = JC; base.style.left = ''; base.style.top = ''; base.style.bottom = '';
     }
     function find(e) { for (var i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === jid) return e.changedTouches[i]; return null; }

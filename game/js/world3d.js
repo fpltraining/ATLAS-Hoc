@@ -155,15 +155,15 @@ var G = window.G || (window.G = {});
     var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
   }
   function plate(text, gx, gy, pop) {   // biển tên nổi (luôn quay về phía camera); pop: hiện theo vật đã dựng
-    // nhãn giấy kem viền nâu, chữ nâu đậm (cùng chất liệu giấy của app, không dùng mảng navy đậm)
+    // nhãn kính tối viền sáng xanh ngọc, chữ trắng (giao diện kính tối, anh Han 18/12/2026; trước là nhãn giấy kem)
     var F = '800 44px "Be Vietnam Pro", -apple-system, system-ui, sans-serif';
     var c = document.createElement('canvas'), x = c.getContext('2d'); x.font = F;
     var w = Math.ceil(x.measureText(text).width) + 60; c.width = w; c.height = 76; x = c.getContext('2d');
     function rr(a, b, ww, hh, r) { x.beginPath(); if (x.roundRect) x.roundRect(a, b, ww, hh, r); else x.rect(a, b, ww, hh); }
-    x.fillStyle = 'rgba(120,80,40,.28)'; rr(2, 6, w - 4, 68, 34); x.fill();            // bóng giấy dưới nhãn
-    x.fillStyle = '#fff8ec'; rr(2, 2, w - 4, 66, 33); x.fill();
-    x.lineWidth = 4; x.strokeStyle = '#cfb48c'; rr(4, 4, w - 8, 62, 31); x.stroke();
-    x.fillStyle = '#6e3d20'; x.font = F; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, 37);
+    x.fillStyle = 'rgba(0,10,25,.35)'; rr(2, 6, w - 4, 68, 34); x.fill();               // bóng dưới nhãn
+    x.fillStyle = 'rgba(12,22,40,.84)'; rr(2, 2, w - 4, 66, 33); x.fill();
+    x.lineWidth = 3; x.strokeStyle = 'rgba(120,235,255,.85)'; rr(4, 4, w - 8, 62, 31); x.stroke();
+    x.fillStyle = '#f2f8ff'; x.font = F; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, 37);
     var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
     sp.scale.set(w / 76 * 0.25, 0.25, 1); sp.position.set(gx * U, 0.16, gy * U + 0.25); sp.renderOrder = 10; sp.userData.pop = pop; SC.add(sp); PLATES.push(sp); return sp;
@@ -637,10 +637,20 @@ var G = window.G || (window.G = {});
     b.dir = Math.random() < 0.5 ? -1 : 1;
     b.x = first ? FX + (Math.random() * 2 - 1) * 5 : FX - b.dir * 9; b.z = FZ - 2.5 + Math.random() * 4; b.y = 2.2 + Math.random() * 1.4;
     b.v = 1.4 + Math.random() * 0.9; b.ph = Math.random() * 6;
+    if (b.g) { b.g.rotation.y = b.dir > 0 ? 0 : Math.PI; b.y += 0.6; return; }   // chim 3D: quay mỏ theo hướng bay, bay cao hơn chút
     var faceRight = !!BIRD_R[b.k], flip = faceRight !== (b.dir > 0);
     b.sp.material.map = flip ? b.tf : b.tn; b.sp.material.needsUpdate = true;
   }
   function buildBirds() {
+    if (R3ON && G.R3 && G.R3.bird) {   // 3D thật: chim 3D vỗ cánh (bỏ chim giấy)
+      for (var b3 = 0; b3 < 6; b3++) (function (i) {
+        var g = new THREE.Group(); SC.add(g);
+        var bd = { g: g, k: i, sp: { visible: true, position: g.position, scale: g.scale, material: {} }, sh: { visible: false, position: new THREE.Vector3(), material: {} }, h: 1 };
+        birdReset(bd, true); BIRDS.push(bd);
+        G.R3.bird('raven', function (r) { g.add(r.o); bd.mx = r.mx; });
+      })(b3);
+      return;
+    }
     for (var bi = 1; bi <= 5; bi++) {
       if (!has('bird_' + bi + '.png')) continue;
       var tn = tex('bird_' + bi + '.png'), tf = texFlip('bird_' + bi + '.png');
@@ -656,6 +666,12 @@ var G = window.G || (window.G = {});
       var show = i < Math.round(BIRDS.length * want + 0.2);
       b.x += b.dir * b.v * dt; b.z += Math.sin(T * 0.4 + b.ph) * dt * 0.2;
       if (Math.abs(b.x - FX) > 10) { birdReset(b, false); b.sp.visible = show; b.sh.visible = show; }
+      if (b.g) {
+        b.g.visible = b.sp.visible;
+        if (b.mx && b.g.visible) b.mx.update(dt);
+        b.g.position.set(b.x, b.y + Math.sin(T * 1.3 + b.ph) * 0.12, b.z); b.g.rotation.z = Math.sin(T * 0.9 + b.ph) * 0.12;
+        return;
+      }
       var flap = Math.sin(T * 9 + b.ph);
       b.sp.scale.y = b.h * (0.82 + 0.18 * Math.abs(flap)); b.sp.position.set(b.x, b.y + flap * 0.05, b.z);
       b.sh.position.set(b.x + 0.3, 0.013, b.z + 0.2); b.sh.material.opacity = 0.3 * (1 - night) * (1 - wxNow.cloud * 0.7);
@@ -1284,7 +1300,7 @@ var G = window.G || (window.G = {});
     return { dome: DOME ? { vis: DOME.visible, img: DOME.material.uniforms.img.value, wt: DOME.material.uniforms.wt.value.toArray(), sc: DOME.scale.x } : null, pops: POPS.length, up: up, walkers: TOWN.length, cars: CARS.length, birds: BIRDS.length, clouds: CLOUDS.length, light: LIGHT, night: night, zoom: zoomK,
       country: W3.countryN || 0, far: FARS.length, farShown: FARS.filter(function (f) { return f.g.visible; }).length,
       fx: FX / U, fz: FZ / U, shuttle: SH ? { x: Math.round(SH.x), y: Math.round(SH.y), phase: SH.phase, face: SH.face } : null,
-      birdFlip: BIRDS.map(function (b) { return (b.sp.material.map === b.tf ? 'flip' : 'norm') + (b.dir > 0 ? '>' : '<') + b.k; }),
+      birdFlip: BIRDS.map(function (b) { return b.g ? '3d' + (b.dir > 0 ? '>' : '<') : (b.sp.material.map === b.tf ? 'flip' : 'norm') + (b.dir > 0 ? '>' : '<') + b.k; }),
       r3: R3ON ? G.R3.state() : null,
       player: P3 && P3.base === 'r3' ? { map: 'r3', y: 0 } : P3 ? { map: P3.g.userData.mesh.material.map.image ? P3.g.userData.mesh.material.map.image.src.split('/').pop().split('?')[0] : '', y: +P3.g.position.y.toFixed(4) } : null };
   };
