@@ -307,12 +307,13 @@ var G = window.G || (window.G = {});
     base.rotation.x = -Math.PI / 2; base.position.set(0, -0.01, 10.24); base.receiveShadow = true; SC.add(base);
     for (var id in G.WORLD3D) if (G.WORLD3D.hasOwnProperty(id) && G.SCENES[id]) DIST.push({ id: id, ox: G.WORLD3D[id].ox, oy: G.WORLD3D[id].oy, s: G.SCENES[id] });
     W3.city = DIST.length && DIST[0].s.city === 'zh' ? 'zh' : 'en';   // bản 3D dựng cho một thành phố (main.js G.useWorld)
+    if (R3ON) G.R3.init({ SC: SC, U: U, R: R, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove, lamp: lamp3, trafficLight: tls3, night: function () { return night; } });
     DIST.forEach(function (d) {
+      if (R3ON && G.R3.ground(d)) return;   // khu dựng 3D hẳn: không trải tờ giấy nền
       var s = d.s, gm = new THREE.Mesh(new THREE.PlaneGeometry(s.w * U, s.h * U), new THREE.MeshLambertMaterial({ map: tex(s.bg) }));
       gm.rotation.x = -Math.PI / 2; gm.position.set((d.ox + s.w / 2) * U, 0, (d.oy + s.h / 2) * U); gm.receiveShadow = true; SC.add(gm);
     });
     buildShadows();
-    if (R3ON) G.R3.init({ SC: SC, U: U, R: R, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove });
     DIST.forEach(buildDistrict);
     buildCountry();
     buildTown(); buildCars(); buildBirds(); buildSky(); buildRiver();
@@ -371,6 +372,7 @@ var G = window.G || (window.G = {});
   function buildRoadOut(C) {
     W3.roadOutN = 0;
     (C.roads || []).forEach(function (r) {
+      if (R3ON && G.R3.roadOut(r)) { W3.roadOutN++; return; }   // khu dựng 3D hẳn: đường nối dài lát mô hình 3D
       var s = G.SCENES[r.tex], t = tex(s.bg), sl = r.slice[1] - r.slice[0];
       var u0 = r.slice[0] / s.w, u1 = r.slice[1] / s.w, v0 = 1 - r.band[1] / s.h, v1 = 1 - r.band[0] / s.h;
       var mt = new THREE.MeshLambertMaterial({ map: t }), dx = r.bx - r.ax, dy = r.by - r.ay, L = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(-dy, dx);
@@ -464,8 +466,18 @@ var G = window.G || (window.G = {});
       if (o.simg) { var cs = o.ss || 280; card(o.simg, d.ox + o.x, d.oy + o.y + 12, cs, 0.975); }
       e.py = py; NPCW.push(e);
     });
-    if (r3) G.R3.deco(d);
+    if (r3) { G.R3.deco(d); G.R3.downtown(d); }
   }
+  /* đèn đường 3D (real3d.js, khu dựng 3D hẳn): quầng sáng ở bóng đèn và vũng sáng dưới đất, sáng khi trời tối như đèn giấy */
+  function lamp3(x, y, z) {
+    var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+    gl.scale.set(1.1, 1.1, 1); gl.position.set(x, y, z); SC.add(gl);
+    var pool = new THREE.Mesh(BLOBG, new THREE.MeshBasicMaterial({ map: GLOW, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+    pool.scale.set(3.4, 1, 3.4); pool.position.set(x, 0.015, z); SC.add(pool);
+    LAMPS.push(gl, pool);
+  }
+  /* đèn giao thông 3D: chỗ đèn sáng cao hy, lệch dz về phía mặt đèn */
+  function tls3(x, z, hy, dz) { TLS.push({ x: x, z: z, y3: hy, dz: dz }); }
 
   /* ---------- người đi đường: mỗi khu vài người, đi tới điểm ngẫu nhiên rồi dừng nghỉ, gặp người chơi thì chào ---------- */
   function blockedW(wx, wz) { return G.blockedWorld ? G.blockedWorld(wx / U, wz / U) : false; }
@@ -568,6 +580,10 @@ var G = window.G || (window.G = {});
     if (!LANES.length) return;
     var cyc = T % 18; LIGHT = cyc < 9 ? 'green' : cyc < 11.5 ? 'yellow' : 'red';
     TLS.forEach(function (t) {
+      if (t.y3) {   // đèn 3D: đỏ trên, vàng giữa, xanh dưới
+        t.glow.position.set(t.x, t.y3 - (LIGHT === 'red' ? 0 : LIGHT === 'yellow' ? 0.17 : 0.34), t.z + t.dz);
+        t.glow.material.color.setHex(LIGHT_C[LIGHT]); t.glow.material.opacity = 0.85; return;
+      }
       var h = (0.96 - LIGHT_Y[LIGHT]) * t.s * U;   // t.s đã quy theo cỡ thật (đèn giao thông là đồ cỡ người)
       var tv = upv(h); t.glow.position.set(t.x + tv[0] + Math.sin(YAW) * 0.03, tv[1], t.z + tv[2] + Math.cos(YAW) * 0.03);
       t.glow.material.color.setHex(LIGHT_C[LIGHT]); t.glow.material.opacity = (0.75 + 0.25 * Math.sin(T * 6)) * (t.pop ? Math.max(0, Math.min(1, t.pop.a)) : 1);
@@ -667,7 +683,28 @@ var G = window.G || (window.G = {});
     if (skyShown[7] !== wf) { SKYIMG[2].style.filter = wf; skyShown[7] = wf; }
     cA.setHex(a.fog); cB.setHex(b.fog); out.copy(cA).lerp(cB, fadeK);
   }
+  /* vòm trời 3D cho phố dựng 3D hẳn (dải trời giấy phủ trên màn hình sẽ che mất ngọn nhà cao tầng): chân trời màu sương, đỉnh màu trời */
+  var DOME = null, DTK = 0;
+  function buildDome() {
+    var any = false; DIST.forEach(function (d) { if (G.downtownOn && G.downtownOn(d.id)) any = true; });
+    if (!any) return;
+    var g = new THREE.SphereGeometry(150, 24, 14), n = g.attributes.position.count;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    DOME = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    DOME.renderOrder = -5; DOME.visible = false; SC.add(DOME);
+  }
+  function domeColors(zen, hor) {
+    if (!DOME || !DOME.visible) return;
+    var pa = DOME.geometry.attributes.position, ca = DOME.geometry.attributes.color;
+    for (var i = 0; i < pa.count; i++) {
+      var t = Math.max(0, Math.min(1, pa.getY(i) / 150 * 2.2)); t = Math.sqrt(t);
+      ca.setXYZ(i, hor.r + (zen.r - hor.r) * t, hor.g + (zen.g - hor.g) * t, hor.b + (zen.b - hor.b) * t);
+    }
+    ca.needsUpdate = true;
+    DOME.position.set(CAM.position.x, 0, CAM.position.z);
+  }
   function buildSky() {
+    buildDome();
     skyEl = document.getElementById('sky3d');
     if (!skyEl) return;
     skyEl.innerHTML = '';
@@ -724,9 +761,10 @@ var G = window.G || (window.G = {});
     cZ.lerp(GRAY, cloud * 0.55 * day).lerp(DARK, dark * 0.6 * day); cH.lerp(GRAY, cloud * 0.4 * day).lerp(DARK, dark * 0.45 * day);
     if (SKYIMG) { skyImages(hour, cloud, dark, cZ); cH.lerp(cZ, 0.55); }   // sương xa hoà với chân trời trong tranh
     SC.fog.color.copy(cH); SC.background.copy(cH);
+    domeColors(cZ, cH);
     var p = seg(PAL, hour);
     mixHex(p.a[1], p.b[1], p.k, HEMI.color); mixHex(p.a[2], p.b[2], p.k, HEMI.groundColor); HEMI.intensity = (p.a[3] + (p.b[3] - p.a[3]) * p.k) * (1 - 0.18 * cloud - 0.12 * dark) * (R3ON ? 0.82 : 1);
-    mixHex(p.a[4], p.b[4], p.k, SUN.color); SUN.color.lerp(GRAY, cloud * 0.5); SUN.intensity = (p.a[5] + (p.b[5] - p.a[5]) * p.k) * (1 - 0.55 * cloud - 0.3 * dark) * (R3ON ? 1.75 : 1);   // 3D thật: nắng gắt hơn, bóng đổ rõ
+    mixHex(p.a[4], p.b[4], p.k, SUN.color); SUN.color.lerp(GRAY, cloud * 0.5); SUN.intensity = (p.a[5] + (p.b[5] - p.a[5]) * p.k) * (1 - 0.55 * cloud - 0.3 * dark) * (R3ON ? 1.75 - 0.6 * DTK : 1);   // 3D thật: nắng gắt hơn, bóng đổ rõ; phố 3D hẳn dịu lại cho khỏi chói
     // đường đi của mặt trời: đông (phải) → hơi về phía sau thành phố lúc trưa → tây (trái); bóng ngả về phía người xem
     var dir = new THREE.Vector3(Math.cos(ang), Math.max(0.1, up) * 1.25 + 0.08, -0.45 - 0.15 * up);
     if (up < 0) dir.set(-0.35, 1.1, -0.4);   // đêm: ánh trăng nhạt
@@ -1076,11 +1114,13 @@ var G = window.G || (window.G = {});
     }
     applyYaw();
     var cy = Math.cos(YAW), sy = Math.sin(YAW);
-    var hd0 = R3ON ? 6.4 * zoomK + 0.4 : 8.4 * zoomK + 0.6, vh0 = R3ON ? 3.3 * zoomK - 0.2 : 5.2 * zoomK - 0.7, Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
+    var hd0 = R3ON ? 6.4 * zoomK + 0.4 : 8.4 * zoomK + 0.6, vh0 = R3ON ? 3.3 * zoomK - 0.2 : 5.2 * zoomK - 0.7;
+    if (DTK > 0) { hd0 += (6.9 * zoomK + 0.4 - hd0) * DTK; vh0 += (2.1 * zoomK - vh0) * DTK; }   // phố 3D hẳn: nhìn ngang hơn để thấy nhà cao tầng
+    var Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
     var lx = FX - sy * 0.6, lz = FZ - cy * 0.6, k = snap ? 1 : 1 - Math.exp(-dt * 6);
     // nhìn thẳng về phía bắc (góc cũ): không để lộ khoảng giấy trắng ngoài mép bản đồ; xoay đi thì bớt dần việc giữ mép;
     // ra đồng cỏ ngoài các tờ bản đồ thì thôi giữ mép trong 1,5 đơn vị đầu: camera theo người ra tới vòng cảnh xa
-    var wgt = Math.max(0, 1 - Math.abs(YAW) / 0.5);
+    var wgt = Math.max(0, 1 - Math.abs(YAW) / 0.5) * (1 - DTK);   // phố 3D hẳn không có mép giấy: thôi giữ mép
     if (wgt > 0 && G.countryOut) wgt *= Math.max(0, 1 - G.countryOut(FX / U, FZ / U) * U / 1.5);
     if (wgt > 0) {
       var hw = 2.6 * zoomK * CAM.aspect, X0 = 1e9, X1 = -1e9, zMax = 0, cx0 = lx, cz0 = lz;
@@ -1092,7 +1132,7 @@ var G = window.G || (window.G = {});
       if (zMax) cz0 = Math.min(cz0, zMax - 0.6 - 3.48 * zoomK);
       lx += (cx0 - lx) * wgt; lz += (cz0 - lz) * wgt;
     }
-    camLook.x += (lx - camLook.x) * k; camLook.y = R3ON ? 1.0 : 0.7; camLook.z += (lz - camLook.z) * k;
+    camLook.x += (lx - camLook.x) * k; camLook.y = (R3ON ? 1.0 : 0.7) + DTK * 0.6; camLook.z += (lz - camLook.z) * k;
     var hd = Rr * Math.cos(el), vh = Rr * Math.sin(el);
     camPos.set(camLook.x + sy * hd, camLook.y + vh, camLook.z + cy * hd);
     CAM.position.copy(camPos); CAM.lookAt(camLook);
@@ -1116,6 +1156,9 @@ var G = window.G || (window.G = {});
   W3.frame = function (st) {
     if (!W3.ready) return;
     var dt = st.dt; ST = st; T += dt; wxNow = st.wx || wxNow;
+    var dtw = R3ON && G.downtownOn && G.downtownOn(st.id) ? 1 : 0; DTK = snap ? dtw : DTK + (dtw - DTK) * Math.min(1, dt * 3);
+    if (DOME) DOME.visible = DTK > 0.01;
+    if (skyEl) skyEl.style.opacity = DTK > 0.99 ? '0' : (1 - DTK).toFixed(2);
     if (R3ON) bikeBtn();
     resize();
     ensurePlayer(st.who);

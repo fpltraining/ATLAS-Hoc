@@ -365,6 +365,11 @@ G.ROAD_OUT = { street_en: { band: [428, 676], slice: [940, 1200] }, newtown_zh: 
 /* đường tâm con đường cong khu Nhà mình (px tờ home_en, đo từ ảnh bản đồ); real3d.js cho xe 3D chạy theo hai làn */
 G.ROAD_HOME = [[1200, -60], [1168, 0], [1092, 48], [998, 96], [907, 144], [813, 192], [747, 240], [714, 288], [700, 336], [705, 384], [724, 432], [751, 480],
   [780, 528], [807, 576], [824, 624], [831, 672], [822, 720], [800, 768], [760, 816], [678, 864], [557, 912], [443, 960], [328, 1008], [250, 1045], [130, 1100]];
+/* khu dựng 3D hẳn, bỏ tờ giấy nền (anh Han 18/12/2026: "như GTA, các thành phố đèn ở Mỹ"; làm thử Phố mua sắm trước).
+   Chỉ khi bật thành phố 3D thật. road: dải mặt đường (px, y) lát bằng mô hình đường Kenney, cross: tâm vạch qua đường (px, x).
+   Quanh khu là phố cao tầng (G.country().blocks): nhà phố gần, nhà chọc trời xa hơn, nhà khối đơn giản ngoài mép đi được; chặn đường như nhà thật */
+G.DOWNTOWN = { street_en: { road: [428, 676], cross: 770, zone: 2600 } };
+G.downtownOn = function (id) { return !!(G.DOWNTOWN[id] && G.real3dOn && G.real3dOn()); };
 G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có trong game/assets, chưa có thì vòng cảnh xa trống
   zh: ['far_zh_mountains_1.webp', 'far_zh_mountains_2.webp', 'far_zh_terraces.webp', 'far_zh_mountains_3.webp', 'far_zh_pagoda_hill.webp'],
   en: ['far_en_hills.webp', 'far_en_forest.webp', 'far_en_wind.webp', 'far_en_mountains.webp']
@@ -423,9 +428,35 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
       var qx = r.ax + vx * t - x, qy = r.ay + vy * t - y; return Math.sqrt(qx * qx + qy * qy);
     }
     function onRoad(x, y, m) { for (var i = 0; i < roads.length; i++) if (segD(x, y, roads[i]) < roads[i].w / 2 + m) return true; return false; }
+    // phố cao tầng quanh khu dựng 3D hẳn: lô nhà theo lưới (khe giữa các lô là phố), mặt nhà quay về phía đường / phía khu
+    var blocks = [], zones = [], bseed = 1812;
+    function brnd() { bseed = (bseed * 16807) % 2147483647; return bseed / 2147483647; }
+    for (id in WD) if (WD.hasOwnProperty(id) && G.SCENES[id] && G.downtownOn && G.downtownOn(id)) {
+      var zd = WD[id], zs = G.SCENES[id], DZ = G.DOWNTOWN[id], Z = DZ.zone, PITCH = 500;
+      var zx0 = zd.ox - 500, zy0 = zd.oy - Z, zx1 = zd.ox + zs.w + Z, zy1 = zd.oy + zs.h + Z;
+      zones.push([zx0, zy0, zx1, zy1, id]);
+      var ry0 = zd.oy + DZ.road[0], ry1 = zd.oy + DZ.road[1], rym = (ry0 + ry1) / 2;
+      for (var by = zy0 + PITCH / 2; by < zy1; by += PITCH) for (var bx = zx0 + PITCH / 2; bx < zx1; bx += PITCH) {
+        var jx = bx + (brnd() - 0.5) * 60, jy = by + (brnd() - 0.5) * 60;
+        if (inside(jx, jy) || jx > zd.ox - 220 && jx < zd.ox + zs.w + 220 && jy > zd.oy - 220 && jy < zd.oy + zs.h + 220) continue;
+        if (onRoad(jx, jy, 230)) { brnd(); continue; }
+        var ed = Math.max(zd.ox - jx, jx - zd.ox - zs.w, zd.oy - jy, jy - zd.oy - zs.h, 0), pick = brnd(), kind, bw;
+        // gần: nhà phố 4–6 tầng xen nhà chọc trời; xa hơn: nhà chọc trời; ngoài mép đi được: nhà khối đơn giản (nhẹ máy), cao, mờ trong sương
+        if (ed < 700) { kind = ['building-i', 'building-l', 'building-m', 'building-h', 'building-skyscraper-a', 'building-l', 'building-m', 'building-skyscraper-c'][Math.floor(pick * 8)]; bw = 380 + brnd() * 40; }
+        else if (ed < C.walk) { kind = 'building-skyscraper-' + 'abcde'.charAt(Math.floor(pick * 5)); bw = 360 + brnd() * 60; }
+        else { kind = 'low-detail-building-' + ['a', 'b', 'c', 'd', 'g', 'h', 'j', 'l', 'm', 'wide-a', 'wide-b'][Math.floor(pick * 11)]; bw = 380 + brnd() * 60; }
+        // mặt nhà: gần đường nối dài thì quay ra đường, còn lại quay về phía khu
+        var face;
+        if (jx > zd.ox + zs.w && Math.abs(jy - rym) < 900) face = jy < rym ? 0 : 2;
+        else { var vx = zd.ox + zs.w / 2 - jx, vy = zd.oy + zs.h / 2 - jy; face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 1 : 3) : (vy > 0 ? 0 : 2); }
+        var hw = bw / 2;
+        blocks.push({ m: 'w/' + kind + '.glb', x: jx, y: jy, w: bw, face: face, tint: brnd(), lit: brnd(), r: [jx - hw, jy - hw, jx + hw, jy + hw] });
+      }
+    }
+    function inZone(x, y) { for (var i = 0; i < zones.length; i++) { var z = zones[i]; if (x > z[0] && x < z[2] && y > z[1] && y < z[3]) return true; } return false; }
     for (var y = y0 - C.band; y < y1 + C.band; y += STEP) for (var x = x0 - C.band; x < x1 + C.band; x += STEP) {
       var px = x + (rnd() - 0.5) * STEP * 0.9, py = y + (rnd() - 0.5) * STEP * 0.9;
-      if (inside(px, py) || onRoad(px, py, 110)) continue;
+      if (inside(px, py) || onRoad(px, py, 110) || inZone(px, py)) continue;   // phố cao tầng: không có cây đồng cỏ
       var edge = Math.max(x0 - px, px - x1, y0 - py, py - y1, 0);   // càng xa thành phố càng thưa
       if (rnd() > (edge < 300 ? 0.5 : edge < C.walk ? 0.32 : 0.24)) continue;
       var k = K[Math.floor(rnd() * K.length)], sz = k[1] * (0.8 + rnd() * 0.45);
@@ -444,11 +475,14 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
         else if (t < 2 * fw + fh) { fxp = fx0 + fw - (t - fw - fh); fyp = fy0 + fh; }
         else { fxp = fx0; fyp = fy0 + fh - (t - 2 * fw - fh); }
         fseed = (fseed * 16807) % 2147483647;
-        if (onRoad(fxp, fyp, 650)) continue;   // chừa khe núi cho đường đi qua
+        if (onRoad(fxp, fyp, 650) || inZone(fxp, fyp)) continue;   // chừa khe núi cho đường đi qua; phố cao tầng thay cho núi
         far.push({ img: imgs[q % imgs.length], x: fxp, y: fyp, h: 520 + (fseed % 380), flip: (fseed >> 3) % 2 === 1 });
       }
     }
-    return (CT = { wd: WD, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads });
+    blocks.forEach(function (bk) {   // nhà chặn đường (ô vuông): ghi vào mọi ô lưới mà chân nhà phủ tới
+      for (var cy = Math.floor(bk.r[1] / C.cell); cy <= Math.floor(bk.r[3] / C.cell); cy++) for (var cx = Math.floor(bk.r[0] / C.cell); cx <= Math.floor(bk.r[2] / C.cell); cx++) (grid[cx + ',' + cy] || (grid[cx + ',' + cy] = [])).push(bk);
+    });
+    return (CT = { wd: WD, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads, blocks: blocks, zones: zones });
   };
   /* đồng cỏ: chặn khi quá mép đi được (tới vòng cảnh xa thì dừng) hoặc vướng gốc cây, bụi, đá */
   G.countryBlocked = function (gx, gy) {
@@ -458,7 +492,11 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
     var cx = Math.floor(gx / cs), cy = Math.floor(gy / cs);
     for (var j = cy - 1; j <= cy + 1; j++) for (var i = cx - 1; i <= cx + 1; i++) {
       var L = C.grid[i + ',' + j]; if (!L) continue;
-      for (var k = 0; k < L.length; k++) { var o = L[k], dx = gx - o.x, dy = (gy - o.y) * 2; if (dx * dx + dy * dy < o.r * o.r) return true; }
+      for (var k = 0; k < L.length; k++) {
+        var o = L[k];
+        if (o.m) { if (gx > o.r[0] && gx < o.r[2] && gy > o.r[1] && gy < o.r[3] + 6) return true; continue; }   // nhà phố cao tầng
+        var dx = gx - o.x, dy = (gy - o.y) * 2; if (dx * dx + dy * dy < o.r * o.r) return true;
+      }
     }
     return false;
   };

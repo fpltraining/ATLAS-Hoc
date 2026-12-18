@@ -125,6 +125,7 @@ var G = window.G || (window.G = {});
   };
   /* cây, hàng rào: có mô hình thì thay tấm giấy. Đèn đường, biển gỗ, bụi hoa giữ tấm giấy vẽ tay (anh Han 17/12/2026: hợp màu tranh hơn) */
   R3.prop = function (d, p) {
+    if (G.downtownOn(d.id)) return cityProp(d, p);
     var m = null, o = {};
     if (/tree/.test(p.img)) { m = p.s >= 240 ? 's/tree-large.glb' : 's/tree-small.glb'; o.h = p.s * A.U * 0.95; }
     else if (/fence/.test(p.img)) { m = 's/fence-1x3.glb'; o.w = p.s * A.U; }
@@ -147,6 +148,13 @@ var G = window.G || (window.G = {});
   var OFF = { dan: [-60, 0], carlos: [30, 0] };   // người đứng sát mép đường: lùi vào vỉa hè cho xe 3D đi qua (dời luôn chỗ nói chuyện, R3.init)
   R3.person = function (d, o, e) {
     var S = o.bimg && SHOP[o.bimg];
+    if (S && G.downtownOn(d.id) && SHOP_DT[o.bimg]) {   // khu dựng 3D hẳn: nhà phố màu thành phố, cửa sổ sáng đèn ban đêm
+      var SD = SHOP_DT[o.bimg];
+      cityBlock(d.ox + o.x, d.oy + o.y + 14, 'w/' + SD.m + '.glb', (o.bs || 260) * A.U * SD.k, 0, SD.tint, 0.9, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }, d);
+      A.plate(o.stall, d.ox + o.x, d.oy + o.y + 40, { a: 1 });
+      e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
+      return true;
+    }
     if (S) {
       house(d, o.x, o.y + 14, S.m, (o.bs || 260) * A.U * S.k, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }, S.tint);
       A.plate(o.stall, d.ox + o.x, d.oy + o.y + 40, { a: 1 });
@@ -161,6 +169,144 @@ var G = window.G || (window.G = {});
     e.bx = c.x; e.bz = c.z; e.bh = 1.62; A.NPCW.push(e);
     return true;
   };
+
+  /* ---------- khu dựng 3D hẳn (G.DOWNTOWN trong world.js; anh Han 18/12/2026: "như GTA, các thành phố đèn ở Mỹ") ----------
+     Bỏ tờ giấy nền: vỉa hè bê tông, mặt đường lát bằng mô hình đường Kenney (City Kit Roads), đèn đường, đèn giao thông 3D;
+     quanh khu là phố cao tầng (City Kit Commercial) theo G.country().blocks. Bảng màu "thành phố" (u/, w/: tools/art/grade3d.py)
+     và glow.png: ban đêm cửa sổ sáng vàng ấm, mỗi nhà sáng một mức. Đồ chưa có mô hình (ghế, trụ cứu hoả, sạp báo…) thì bỏ. */
+  var SHOP_DT = {
+    'pc_post.png': { m: 'building-b', k: 0.92, tint: 0xd98c74 }, 'pc_bank.png': { m: 'building-g', k: 0.92, tint: 0xe6d6b4 },
+    'pc_pharmacy.png': { m: 'building-d', k: 0.92, tint: 0xb9d6b0 }, 'pc_barber.png': { m: 'building-a', k: 0.92, tint: 0xe9b98c },
+    'pc_super.png': { m: 'building-k', k: 1.05, tint: 0xf0dca0 }
+  };
+  var CITY_TINT = [0xeee4d2, 0xcf9a82, 0xdcc9a8, 0xc3c8cc, 0xf2eee6, 0xb9c2ad, 0xdcae8e, 0xa9b4c0];
+  var DTB = [];
+  R3.dtInfo = function () { return DTB.slice(0, 12).map(function (e) { var b = new THREE.Box3().setFromObject(e.h); return [Math.round(e.x), Math.round(e.z), +(b.max.y - b.min.y).toFixed(2), +(b.max.x - b.min.x).toFixed(2), e.h.children.length]; }); };
+  var NIGHTM = [], CMAT = {}, GLOWT = {}, CONC = 0x8c8982, ASPH = 0x4a4c50, DAYE = 0x3a3a3a;
+  function glowTex(dir) {
+    if (!GLOWT[dir]) { GLOWT[dir] = new THREE.TextureLoader().load(url(dir + '/Textures/glow.png')); GLOWT[dir].flipY = false; GLOWT[dir].encoding = THREE.sRGBEncoding; }
+    return GLOWT[dir];
+  }
+  /* vật liệu bảng màu thành phố: không tự sáng ban ngày; ban đêm chỗ kính sáng theo glow.png (lit: mức sáng của nhà) */
+  function cityMat(m, dir, tint, lit) {
+    var key = m.uuid + '|' + tint + '|' + (lit ? Math.round(lit * 4) : 0);
+    if (CMAT[key]) return CMAT[key];
+    var gl = lit && dir === 'w' ? glowTex(dir) : null;
+    // ban ngày tự sáng nhẹ theo chính màu mô hình (mặt nhà quay về camera nằm trong bóng, không thì tối sẫm); ban đêm đổi sang glow.png
+    var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: tint || 0xffffff, emissive: DAYE, emissiveMap: m.map || null });
+    if (tint) n.emissive.multiply(new THREE.Color(tint));
+    if (gl) NIGHTM.push({ m: n, k: 0.35 + Math.round(lit * 4) / 4 * 0.65, day: n.emissive.clone(), map: m.map, glow: gl, on: 0 });
+    return (CMAT[key] = n);
+  }
+  function cityPrep(o, dir, tint, lit, shadow) {
+    o.traverse(function (q) {
+      if (!q.isMesh) return;
+      q.castShadow = shadow !== false; q.receiveShadow = true;
+      q.material = Array.isArray(q.material) ? q.material.map(function (x) { return cityMat(x, dir, tint, lit); }) : cityMat(q.material, dir, tint, lit);
+    });
+    return o;
+  }
+  /* một toà nhà phố: tâm (gx, gy) px, rộng w đơn vị 3D, face 0 nam (mặt trước quay về camera mặc định), 1 đông, 2 bắc, 3 tây */
+  function cityBlock(gx, gy, m, w, face, tint, lit, pk, d) {
+    var h = holder(gx, gy, [0, Math.PI / 2, Math.PI, -Math.PI / 2][face || 0]), e = { h: h, x: gx * A.U, z: gy * A.U, w: w, mats: [] };
+    glb(m, function (o) {
+      cityPrep(o, m.charAt(0), tint, lit); fit(o, { wx: w, front: !!d }); h.add(o);
+      if (d) {   // nhà trong khu: chân nhà thành ô chặn đường như house()
+        h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
+        (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
+        o.traverse(function (q) { if (q.isMesh) e.mats.push(q.material); });
+      }
+      if (pk) pickable(o, pk);
+    });
+    if (d) HOUSES.push(e);
+    return e;
+  }
+  /* mặt phẳng màu (vỉa hè, nền phố): gộp nhiều ô chữ nhật px vào một lưới cho nhẹ máy */
+  function slabs(list, y, color) {
+    if (!list.length) return;
+    var pos = [], U = A.U;
+    list.forEach(function (r) {
+      var x0 = r[0] * U, z0 = r[1] * U, x1 = r[2] * U, z1 = r[3] * U;
+      pos.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+    });
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: color })); m.receiveShadow = true; A.SC.add(m);
+  }
+  /* mặt đường: lát mô hình road-straight (vạch qua đường: road-crossing) dọc trục x, từ x0 tới x1 px, dải y0–y1 px */
+  function roadRun(x0, x1, y0, y1, cross) {
+    var bw = y1 - y0, ym = (y0 + y1) / 2, xs = [];
+    if (cross !== undefined) { xs.push([cross, 1]); for (var a = cross - bw; a > x0 - bw / 2; a -= bw) xs.push([a, 0]); for (var b = cross + bw; b < x1 + bw / 2; b += bw) xs.push([b, 0]); }
+    else for (var c = x0 + bw / 2; c < x1 + bw / 2; c += bw) xs.push([c, 0]);
+    xs.forEach(function (t) {
+      var lo = Math.max(x0, t[0] - bw / 2), hi = Math.min(x1, t[0] + bw / 2); if (hi - lo < 4) return;
+      var h = holder((lo + hi) / 2, ym, 0);
+      glb(t[1] ? 'u/road-crossing.glb' : 'u/road-straight.glb', function (o) {
+        cityPrep(o, 'u', 0, 0, false); fit(o, { w: bw * A.U }); o.scale.x *= (hi - lo) / bw; h.add(o); h.updateMatrixWorld(true);
+      });
+    });
+  }
+  R3.ground = function (d) {
+    if (!G.downtownOn(d.id)) return false;
+    var s = d.s, DZ = G.DOWNTOWN[d.id], C = G.country && G.country();
+    // nền phố cao tầng (nhựa đường) và vỉa hè quanh từng lô nhà
+    if (C) {
+      C.zones.forEach(function (z) { if (z[4] === d.id) slabs([[z[0], z[1], z[2], z[3]]], -0.006, ASPH); });
+      slabs(C.blocks.map(function (b) { return [b.r[0] - 50, b.r[1] - 50, b.r[2] + 50, b.r[3] + 50]; }), -0.003, CONC);
+    }
+    slabs([[d.ox, d.oy, d.ox + s.w, d.oy + s.h]], 0.0, CONC);   // vỉa hè, quảng trường cả khu
+    roadRun(d.ox, d.ox + s.w, d.oy + DZ.road[0], d.oy + DZ.road[1], d.ox + DZ.cross);
+    return true;
+  };
+  /* đường nối ra ngoài của khu dựng 3D hẳn: lát mô hình đường như trong khu (world3d.js buildRoadOut gọi) */
+  R3.roadOut = function (r) {
+    if (!G.downtownOn(r.id) || !r.side) return false;
+    var hw = r.w / 2, a = Math.min(r.ax, r.bx), b = Math.max(r.ax, r.bx);
+    roadRun(a, b, r.ay - hw, r.ay + hw);
+    for (var k = 1; k <= 4; k++) [-1, 1].forEach(function (sd) {   // đèn đường hai bên, so le
+      var lx = r.ax + r.side * (k * 560 - (sd > 0 ? 280 : 0)), ly = r.ay + sd * (hw + 34);
+      var hl = holder(lx, ly, sd < 0 ? Math.PI : 0);
+      glb('u/light-curved.glb', function (q) { cityPrep(q, 'u'); fit(q, { h: 3.3 }); q.position.z += 0.25; hl.add(q); });
+      A.lamp(lx * A.U, 3.2, ly * A.U - sd * 0.75);
+    });
+    return true;
+  };
+  /* phố cao tầng quanh khu (bố cục chung với va chạm: G.country().blocks) */
+  R3.downtown = function (d) {
+    var C = G.country && G.country(); if (!C || !G.downtownOn(d.id)) return;
+    C.blocks.forEach(function (b) {
+      var far = /low-detail/.test(b.m);
+      DTB[DTB.length] = cityBlock(b.x, b.y, b.m, b.w * A.U, b.face, CITY_TINT[Math.floor(b.tint * CITY_TINT.length)], far ? 0 : b.lit, null, null);
+    });
+  };
+  /* đồ đường phố trong khu dựng 3D hẳn: cây 3D, đèn đường, đèn giao thông, chậu cây; đồ chưa có mô hình thì bỏ (không chặn đường) */
+  function cityProp(d, p) {
+    var gx = d.ox + p.x, gy = d.oy + p.y, DZ = G.DOWNTOWN[d.id], north = p.y < (DZ.road[0] + DZ.road[1]) / 2;
+    if (/tree/.test(p.img)) {
+      var h0 = holder(gx, gy, 0), ht = p.s * A.U * 1.15;
+      glb(p.s >= 240 ? 's/tree-large.glb' : 's/tree-large.glb', function (q) { prep(q); fit(q, { h: ht }); h0.add(q); });
+      TREES.push({ h: h0, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: 0.8 });
+      return true;
+    }
+    if (/lamp/.test(p.img)) {   // cần đèn vươn ra phía đường
+      var hl = holder(gx, gy, north ? Math.PI : 0);
+      glb('u/light-curved.glb', function (q) { cityPrep(q, 'u'); fit(q, { h: 3.3 }); q.position.z += 0.25; hl.add(q); });
+      A.lamp(gx * A.U, 3.2, gy * A.U + (north ? 1 : -1) * 0.75, d);
+      return true;
+    }
+    if (/traffic_light/.test(p.img)) {
+      var hg = holder(gx, gy, north ? 0 : Math.PI);
+      glb('u/traffic-light.glb', function (q) { cityPrep(q, 'u'); fit(q, { h: 2.7 }); hg.add(q); });
+      A.trafficLight(gx * A.U, gy * A.U, 2.45, north ? 0.12 : -0.12);
+      return true;
+    }
+    if (/flowerpot/.test(p.img)) {
+      var hp = holder(gx, gy, 0);
+      glb('s/planter.glb', function (q) { prep(q); fit(q, { w: 0.9 }); hp.add(q); });
+      return true;
+    }
+    p.r3gone = 1;   // không có mô hình: bỏ hẳn (engine.js blockedIn không chặn)
+    return true;
+  }
 
   /* ---------- người VRoid (VRM 0.x) ----------
      Mẫu: AvatarSample A, B, C của VRoid Project (pixiv), giấy phép trong tệp: ai cũng dùng, thương mại, sửa, phân phối lại được,
@@ -650,6 +796,12 @@ var G = window.G || (window.G = {});
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
     T += dt;
+    var nt = A.night ? A.night() : 0;   // ban đêm: cửa sổ phố cao tầng sáng đèn
+    for (var nm = 0; nm < NIGHTM.length; nm++) {
+      var q = NIGHTM[nm], on = nt > 0.3 ? 1 : 0;
+      if (on !== q.on) { q.on = on; q.m.emissiveMap = on ? q.glow : q.map; }
+      if (on) q.m.emissive.setScalar(nt * q.k); else q.m.emissive.copy(q.day);
+    }
     // gió: cây nghiêng nhẹ quanh gốc, hai nhịp chồng nhau cho đỡ đều; gió mạnh hơn khi trời sắp mưa (G.W3D.wind)
     var wind = (G.W3D && G.W3D.wind ? G.W3D.wind() : 1) * 0.022;
     for (var t = 0; t < TREES.length; t++) {
@@ -686,5 +838,5 @@ var G = window.G || (window.G = {});
     });
   };
   R3._chars = CHARS;   // soát lỗi (tools)
-  R3.state = function () { return { houses: HOUSES.length, chars: CHARS.length, ready: CHARS.filter(function (c) { return !!c.act; }).length, vrmFail: VR.fail, walkers: WALK.length, cars: CARS.length, models: Object.keys(CACHE).length }; };
+  R3.state = function () { return { nightM: NIGHTM.length, houses: HOUSES.length, chars: CHARS.length, ready: CHARS.filter(function (c) { return !!c.act; }).length, vrmFail: VR.fail, walkers: WALK.length, cars: CARS.length, models: Object.keys(CACHE).length }; };
 })();
