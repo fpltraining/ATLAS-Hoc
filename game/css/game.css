@@ -861,6 +861,16 @@ html:not(.in-city) .rotate { display: none !important; }
 }
 /* nút đưa góc nhìn 3D về hướng cũ (hiện khi đã vuốt xoay camera) */
 .cam-reset { position: absolute; right: calc(max(12px, env(safe-area-inset-right)) + 124px); top: calc(max(10px, env(safe-area-inset-top)) + 88px); z-index: 6; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); background: rgba(27,33,64,.78); color: #fff; font-size: 22px; display: none; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+/* nút đạp xe (thành phố 3D thật): nút đất sét kem góc phải dưới, đang đạp thì viền cam */
+.bike-btn { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) + 4px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 6px); z-index: 6; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgba(120,90,60,.35);
+  background: #fbf3e4; color: #4a3626; font: 700 12px/1 'Be Vietnam Pro', sans-serif; white-space: nowrap; box-shadow: 0 4px 0 rgba(120,90,60,.25), 0 10px 22px -8px rgba(40,30,20,.45);
+  -webkit-tap-highlight-color: transparent; transition: transform .15s var(--ease-ui, ease); }
+.bike-btn .ic3 { width: 34px; height: 34px; margin: 0; vertical-align: 0; }
+.bike-btn:active { transform: translateY(1px) scale(.985); }
+.bike-btn.on { border-color: #e07a3c; }
+.bike-btn:focus-visible { outline: 2px solid #e07a3c; outline-offset: 2px; }
+@media (max-height: 520px) { .bike-btn { right: calc(max(12px, env(safe-area-inset-right)) + 104px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); width: 60px; height: 60px; font-size: 10px; } .bike-btn .ic3 { width: 28px; height: 28px; } }
 @media (max-height: 520px) { .cam-reset { right: calc(max(12px, env(safe-area-inset-right)) + 84px); top: calc(max(6px, env(safe-area-inset-top)) + 60px); width: 40px; height: 40px; font-size: 19px; } }
 
 /* ---------- thẻ "Kế hoạch của bạn" (G.goalCard: kết quả đầu vào, Sảnh) ---------- */

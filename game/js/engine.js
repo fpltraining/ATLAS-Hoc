@@ -13,7 +13,8 @@ var G = window.G || (window.G = {});
   var cam = { x: 0, y: 0 };
   var last = 0, fade = 0, running = false;
   var near = null;
-  var SPEED = 260;
+  var SPEED = 260, bikeK = 1;   // bikeK: đang đạp xe ở thành phố 3D thật thì đi nhanh hơn (G.setBikeK, real3d.js)
+  G.setBikeK = function (k) { bikeK = k || 1; };
   var seat = null;   // ghế đang ngồi trong lớp (G.SEATS)
   var mode3d = false, riding = false, tap3 = null, questWalk = false, lastDt = 0;   // mode3d: khu ngoài phố vẽ bằng bản đồ 3D (js/world3d.js)
   var STEP_RATE = 14;   // nhịp bước chung cho mọi nhân vật (cùng nhịp với Han): pha bước tăng 14 rad/giây khi đang đi
@@ -350,7 +351,7 @@ var G = window.G || (window.G = {});
     if (P.moving) {
       dustT -= dt; if (dustT <= 0) { dustT = 0.22; fx.push({ k: 'dust', x: P.x + (Math.random() - 0.5) * 14, y: P.y + 2, t: 0, life: 0.5 }); }
       vx /= Math.max(1, len); vy /= Math.max(1, len);
-      var step = SPEED * dt;
+      var step = SPEED * bikeK * dt;
       if (target && step > dist) step = dist;   // không vượt quá điểm đích
       var ox = P.x, oy = P.y;
       var moved = slideMove(vx, vy, step);
@@ -509,7 +510,7 @@ var G = window.G || (window.G = {});
     if (kd > 420 && !riding) { K.x = P.x - 50; K.y = P.y + 30; trail = [{ x: K.x, y: K.y }, { x: P.x, y: P.y }]; kgo = null; }   // bị bỏ quá xa (đổi cảnh, dịch chỗ): đứng lại cạnh người chơi
     K.moving = !!kgo;
     if (kgo) {
-      var kx = kgo.x - K.x, ky = kgo.y - K.y, kl = Math.sqrt(kx * kx + ky * ky) || 1, ks = Math.min(kl, SPEED * dt * (lenAhead > 160 ? 1.3 : 1));
+      var kx = kgo.x - K.x, ky = kgo.y - K.y, kl = Math.sqrt(kx * kx + ky * ky) || 1, ks = Math.min(kl, SPEED * bikeK * dt * (lenAhead > 160 ? 1.3 : 1));
       K.x += kx / kl * ks; K.y += ky / kl * ks; K.t = (K.t || 0) + dt;
       if (Math.abs(kx) > 1 || Math.abs(ky) > 1) K.dir = Math.abs(kx) > Math.abs(ky) * 0.8 ? (kx < 0 ? 'left' : 'right') : (ky < 0 ? 'up' : 'down');
     } else if (kd > 4) {   // đứng yên: quay về phía người chơi

@@ -45,6 +45,7 @@ var G = window.G || (window.G = {});
   function upv(h) { var sl = Math.sin(LEAN) * h; return [-Math.sin(YAW) * sl, Math.cos(LEAN) * h, -Math.cos(YAW) * sl]; }
   W3.yaw = function () { return YAW; };
   W3.debugYaw = function (a) { YAW = a; PITCH = 0; camBtn(); };   // bộ soát tự động: quay camera về phía cần chụp (vd. nhìn ra vòng núi)
+  W3.wind = function () { return 1 + wxNow.gather * 2 + wxNow.rain * 1.4; };   // real3d.js: cây 3D đung đưa theo cùng cơn gió
   W3.orbit = function (dy, dp) {
     YAW += dy; while (YAW > Math.PI) YAW -= 2 * Math.PI; while (YAW < -Math.PI) YAW += 2 * Math.PI;
     PITCH = Math.max(-0.22, Math.min(0.42, PITCH + (dp || 0)));
@@ -60,6 +61,27 @@ var G = window.G || (window.G = {});
       play.appendChild(camEl);
     }
     camEl.style.display = W3.active && (Math.abs(YAW) > 0.12 || Math.abs(PITCH) > 0.08) ? 'block' : 'none';
+    bikeBtn();
+  }
+  /* nút lên / xuống xe đạp (chỉ thành phố 3D thật có người VRoid, real3d.js R3.setBike) */
+  var bikeEl = null;
+  function bikeBtn() {
+    var show = W3.active && R3ON && G.R3.people() && P3 && P3.base === 'r3' && !(ST && ST.player && ST.player.hidden);
+    if (!bikeEl && show) {
+      var play = document.getElementById('play'); if (!play) return;
+      bikeEl = document.createElement('button'); bikeEl.id = 'bike3d'; bikeEl.className = 'bike-btn';
+      bikeEl.appendChild(G.ic3('bike', 'ic3-s')); bikeEl.appendChild(document.createElement('span'));
+      bikeEl.onclick = function (e) { e.stopPropagation(); G.R3.setBike(!G.R3.bikeOn()); bikeBtn(); if (G.sfx) G.sfx('tap'); };
+      play.appendChild(bikeEl);
+    }
+    if (!bikeEl) return;
+    var on = !!(show && G.R3.bikeOn()), key = (show ? 1 : 0) + (on ? 2 : 0);
+    if (bikeEl._k === key) return;
+    bikeEl._k = key;
+    bikeEl.style.display = show ? 'flex' : 'none';
+    bikeEl.classList.toggle('on', on);
+    bikeEl.lastChild.textContent = on ? 'Xuống xe' : 'Đạp xe';
+    bikeEl.setAttribute('aria-label', on ? 'Xuống xe đạp' : 'Lên xe đạp');
   }
 
   /* ---------- hình ---------- */
@@ -434,8 +456,8 @@ var G = window.G || (window.G = {});
     if (W3.city === 'zh') return;   // người đi đường Brightford không sang Trường Lạc trấn; ở đó có 8 người dân đứng ở nơi nói chuyện
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
-      var n = d.id === 'home_en' ? (R3ON && G.R3.people() && G.R3.on(d) ? 0 : 4) : 6;
-      if (!n) G.R3.walkers(d);
+      var r3p = R3ON && G.R3.people() && G.R3.on(d), n = r3p ? 0 : d.id === 'home_en' ? 4 : 6;
+      if (r3p) G.R3.walkers(d, d.id === 'home_en' ? 3 : 4);   // người đi đường VRoid
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
         w.d = d; w.wait = Math.random() * 2; w.sp = 1.0 + Math.random() * 0.35; w.t = Math.random() * 3; w.talkCd = 6 + Math.random() * 14; w.sayT = 0;
@@ -669,8 +691,8 @@ var G = window.G || (window.G = {});
     if (SKYIMG) { skyImages(hour, cloud, dark, cZ); cH.lerp(cZ, 0.55); }   // sương xa hoà với chân trời trong tranh
     SC.fog.color.copy(cH); SC.background.copy(cH);
     var p = seg(PAL, hour);
-    mixHex(p.a[1], p.b[1], p.k, HEMI.color); mixHex(p.a[2], p.b[2], p.k, HEMI.groundColor); HEMI.intensity = (p.a[3] + (p.b[3] - p.a[3]) * p.k) * (1 - 0.18 * cloud - 0.12 * dark);
-    mixHex(p.a[4], p.b[4], p.k, SUN.color); SUN.color.lerp(GRAY, cloud * 0.5); SUN.intensity = (p.a[5] + (p.b[5] - p.a[5]) * p.k) * (1 - 0.55 * cloud - 0.3 * dark);
+    mixHex(p.a[1], p.b[1], p.k, HEMI.color); mixHex(p.a[2], p.b[2], p.k, HEMI.groundColor); HEMI.intensity = (p.a[3] + (p.b[3] - p.a[3]) * p.k) * (1 - 0.18 * cloud - 0.12 * dark) * (R3ON ? 0.82 : 1);
+    mixHex(p.a[4], p.b[4], p.k, SUN.color); SUN.color.lerp(GRAY, cloud * 0.5); SUN.intensity = (p.a[5] + (p.b[5] - p.a[5]) * p.k) * (1 - 0.55 * cloud - 0.3 * dark) * (R3ON ? 1.75 : 1);   // 3D thật: nắng gắt hơn, bóng đổ rõ
     // đường đi của mặt trời: đông (phải) → hơi về phía sau thành phố lúc trưa → tây (trái); bóng ngả về phía người xem
     var dir = new THREE.Vector3(Math.cos(ang), Math.max(0.1, up) * 1.25 + 0.08, -0.45 - 0.15 * up);
     if (up < 0) dir.set(-0.35, 1.1, -0.4);   // đêm: ánh trăng nhạt
@@ -778,19 +800,15 @@ var G = window.G || (window.G = {});
     var base = R3ON && G.R3.people() ? 'r3' : who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
     if (P3 && P3.base === base) return;
     if (P3) { SC.remove(P3.g); SC.remove(P3.blob); if (P3.um) SC.remove(P3.um); }
-    if (base === 'r3') {   // thành phố 3D thật: nhân vật của mình là người 3D, Kai không đi theo (bản thử)
-      P3 = G.R3.player();
-      if (K3) { SC.remove(K3.g); SC.remove(K3.blob); if (K3.um) SC.remove(K3.um); K3 = null; }
-      return;
-    }
-    if (base === 'custom') {   // nhân vật tự tạo: ghép lớp hình lên một tấm canvas, cập nhật mỗi khung
+    if (base === 'r3') P3 = G.R3.player();   // thành phố 3D thật: nhân vật của mình là người VRoid; Kai vẫn là tấm giấy đi theo
+    else if (base === 'custom') {   // nhân vật tự tạo: ghép lớp hình lên một tấm canvas, cập nhật mỗi khung
       avCanvas = document.createElement('canvas'); avCanvas.width = avCanvas.height = 256;
       avTex = new THREE.CanvasTexture(avCanvas); avTex.encoding = THREE.sRGBEncoding;
       var m = new THREE.Mesh(PLANE, new THREE.MeshLambertMaterial({ map: avTex, emissive: 0x5a5a5a, emissiveMap: avTex, alphaTest: 0.5, side: THREE.DoubleSide }));
       m.castShadow = true; m.position.y = -0.02; var g = new THREE.Group(); g.add(m); g.scale.set(1.2, 1.2, 1.2); g.rotation.x = -LEAN; bill(g); g.userData.mesh = m; SC.add(g);
       P3 = { base: 'custom', g: g, blob: blob(0.26), S: 120, x: 0, z: 0, dir: 'down', t: 0 }; avMesh = m;
     } else P3 = walker(base, 0, 0, who === 'kai' ? 104 : 120, who === 'kai' ? 490 / 512 : 0.957);
-    addUmbrella(P3, who === 'kai' ? 3 : 0);
+    if (base !== 'r3') addUmbrella(P3, who === 'kai' ? 3 : 0);
     if (K3) { SC.remove(K3.g); SC.remove(K3.blob); if (K3.um) SC.remove(K3.um); K3 = null; }
     var bud = W3.city === 'zh' && G.hasWalk && G.hasWalk('long', 'down') ? 'long' : 'kai';   // Trường Lạc trấn: rồng con Tiểu Long đi theo
     if (who !== bud) {
@@ -801,7 +819,11 @@ var G = window.G || (window.G = {});
   function drawPlayer(st) {
     var p = st.P, d = G.WORLD3D[st.id];
     var px = (d.ox + p.x) * U, pz = (d.oy + p.y) * U;
-    if (P3.base === 'r3') { G.R3.drawPlayer(P3, px, pz, !!p.moving, p.dir, st.dt || 0, !!p.hidden); return; }
+    if (P3.base === 'r3') G.R3.drawPlayer(P3, px, pz, !!p.moving, p.dir, st.dt || 0, !!p.hidden);
+    else drawMe(P3, p, px, pz);
+    drawBuddy(st, p, d);
+  }
+  function drawMe(P3, p, px, pz) {
     headTo(P3, px, pz, p.dir, p.moving);
     P3.x = px; P3.z = pz; P3.moving = p.moving; P3.t = p.t;
     P3.g.visible = P3.blob.visible = !p.hidden;
@@ -812,6 +834,8 @@ var G = window.G || (window.G = {});
       avTex.needsUpdate = true;
       P3.g.position.set(P3.x, 0, P3.z); P3.blob.position.set(P3.x, 0.012, P3.z); if (P3.um) placeUmbrella(P3);
     } else drawWalker(P3);
+  }
+  function drawBuddy(st, p, d) {
     if (!K3) return;
     var k = st.K, kx = (d.ox + k.x) * U, kz = (d.oy + k.y) * U;
     headTo(K3, kx, kz, k.dir || 'down', !!k.moving);
@@ -1028,6 +1052,7 @@ var G = window.G || (window.G = {});
   }
   W3.show = function (on) {
     W3.active = !!on;
+    if (!on && R3ON && G.R3.bikeOn()) G.R3.setBike(false);   // rời bản đồ: xuống xe đạp, đi bộ lại tốc độ thường
     var c = document.getElementById('world3d'), s = document.getElementById('sky3d'), gl = document.getElementById('glare3d'), tl = document.getElementById('tilt3d');
     if (c) c.style.display = on ? 'block' : 'none';
     if (s) s.style.display = on ? 'block' : 'none';
@@ -1044,6 +1069,7 @@ var G = window.G || (window.G = {});
   W3.frame = function (st) {
     if (!W3.ready) return;
     var dt = st.dt; ST = st; T += dt; wxNow = st.wx || wxNow;
+    if (R3ON) bikeBtn();
     resize();
     ensurePlayer(st.who);
     var d = G.WORLD3D[st.id];
