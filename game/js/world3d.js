@@ -30,7 +30,7 @@ var G = window.G || (window.G = {});
   var R, SC, CAM, HEMI, SUN, cv3, Wc = 1, Hc = 1, loader, TEX = {}, TEXF = {}, MATS = {}, DMATS = {};
   var PLANE, FOLD_T, FOLD_B, BLOBG, BLOBM, GLOW, DIST = [];
   var FLATS = [], POPS = [], BUILD = [], SWAY = [], LAMPS = [], FADE = [], PLATES = [], TLS = [], NPCW = [], TOWN = [], CARS = [], BIRDS = [], PICK = [], STAND = [];
-  var R3ON = false, P3 = null, K3 = null, mark, ring, PIN, T = 0, night = 0, wxNow = { cloud: 0.1, rain: 0, gather: 0, kind: 'clear' };
+  var R3ON = false, CAR3 = false, P3 = null, K3 = null, mark, ring, PIN, T = 0, night = 0, wxNow = { cloud: 0.1, rain: 0, gather: 0, kind: 'clear' };
   var FX = 0, FZ = 0, zoomK = 1, camPos, camLook, snap = true, ST = null, isTouch = 'ontouchstart' in window;
   /* góc camera: YAW quay quanh nhân vật (0 = nhìn về phía bắc như bản cũ), PITCH nâng / hạ góc nhìn (lệch so với mặc định) */
   var YAW = 0, PITCH = 0, BILL = [], billYaw = null;
@@ -377,7 +377,8 @@ var G = window.G || (window.G = {});
       }
       if (r3 && (G.R3.prop(d, p) || p.r3hide)) return;
       var tree = /tree|willow|plum|bamboo/.test(p.img);   // cây Trường Lạc trấn (liễu, mai, trúc) đung đưa, mờ đi khi che người như cây Brightford
-      var g = card(p.img, d.ox + p.x, d.oy + p.y, p.s, 0.96, { own: tree || /fountain|zh_gate/.test(p.img), fold: tree || /bush/.test(p.img) ? 'tree' : /fountain|kiosk|cart|news|chess|well/.test(p.img) ? 'b' : null });
+      // đài phun nước tròn: bản 3D thật (camera thấp) không gập đôi tấm giấy, gập thì vành hồ bị méo (anh Han 17/12/2026)
+      var g = card(p.img, d.ox + p.x, d.oy + p.y, p.s, 0.96, { own: tree || /fountain|zh_gate/.test(p.img), fold: tree || /bush/.test(p.img) ? 'tree' : r3 && /fountain/.test(p.img) ? null : /fountain|kiosk|cart|news|chess|well/.test(p.img) ? 'b' : null });
       if (tree) { SWAY.push({ g: g, ph: Math.random() * 6, k: 0.6 + Math.random() * 0.5 }); FADE.push(g); }
       else if (/zh_gate/.test(p.img)) FADE.push(g);   // cổng chào: đi qua thì mờ đi, không che người
       if (/traffic_light/.test(p.img)) TLS.push({ x: (d.ox + p.x) * U, z: (d.oy + p.y) * U, s: p.s, pop: g.userData.pop });
@@ -487,6 +488,7 @@ var G = window.G || (window.G = {});
       { n: 'ride_bike', h: 96, k: 261 / 256, v: 95 }, { n: 'ride_scooter', h: 96, k: 253 / 256, v: 165 }
     ]).filter(function (t) { return has(t.n + '_side.png'); });
     LANES = RD ? RD.lanes.map(function (l) { return { y: st.oy + l[0], dir: l[1] }; }) : [{ y: st.oy + 488, dir: -1 }, { y: st.oy + 622, dir: 1 }];
+    CAR3 = R3ON && G.R3.on(st) && !!G.R3.carModel;
     X0 = st.ox + (RD ? RD.x0 : 30); X1 = st.ox + (RD ? RD.x1 : st.s.w - 30); CROSS0 = st.ox + (RD ? RD.cross[0] : 704); CROSS1 = st.ox + (RD ? RD.cross[1] : 836);
     LANES.forEach(function (L) { L.next = 1 + Math.random() * 3; spawnCar(L, X0 + 300 + Math.random() * 500); });
     TLS.forEach(function (t) {
@@ -496,9 +498,14 @@ var G = window.G || (window.G = {});
   }
   function spawnCar(L, x) {
     if (!CAR_T.length) return;
-    var t = CAR_T[Math.floor(Math.random() * CAR_T.length)], c = carCard(t.n + '_side.png', t.h, t.k);
+    var t = CAR_T[Math.floor(Math.random() * CAR_T.length)], c;
+    if (CAR3) {   // thành phố 3D thật: xe mô hình 3D (real3d.js), không có xe đạp, xe máy, xe buýt giấy
+      t = CAR_T[Math.floor(Math.random() * Math.min(4, CAR_T.length))];
+      c = { g: new THREE.Group(), w: 165, r3: 1 }; SC.add(c.g); G.R3.carModel(c.g); c.g.rotation.y = L.dir * Math.PI / 2;
+      c.b = blob(0.5); c.b.material = BLOBM.clone(); c.b.scale.set(1.75, 1, 0.42);
+    } else c = carCard(t.n + '_side.png', t.h, t.k);
     c.t = t; c.L = L; c.x = x !== undefined ? x : (L.dir > 0 ? X0 : X1); c.v = t.v * (0.85 + Math.random() * 0.3); c.max = c.v; c.ph = Math.random() * 6;
-    c.g.scale.x = (L.dir > 0 ? -1 : 1) * c.w * U;   // hình xe hướng sang trái: chạy sang phải thì lật
+    if (!c.r3) c.g.scale.x = (L.dir > 0 ? -1 : 1) * c.w * U;   // hình xe hướng sang trái: chạy sang phải thì lật
     CARS.push(c); return c;
   }
   function updateCars(dt) {
@@ -529,10 +536,11 @@ var G = window.G || (window.G = {});
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 4 : 1.2));
       c.x += L.dir * c.v * dt;
       var edge = Math.min(c.x - X0, X1 - c.x), op = Math.max(0, Math.min(1, edge / 140));
-      var mm = c.g.userData.mesh.material; mm.opacity = op; mm.alphaTest = 0.5 * op;
       var bump = c.v > 5 ? Math.abs(Math.sin(T * 14 + c.ph)) * 0.008 : 0;
+      if (c.r3) { c.g.visible = op > 0.05; bump *= 0.4; }   // xe 3D: hiện / ẩn ở hai đầu đường (mô hình không mờ dần)
+      else { var mm = c.g.userData.mesh.material; mm.opacity = op; mm.alphaTest = 0.5 * op; }
       c.g.position.set(c.x * U, bump, L.y * U); c.b.position.set(c.x * U, 0.012, L.y * U); c.b.material.opacity = op;
-      c.g.scale.x = (L.dir * Math.cos(YAW) > 0 ? -1 : 1) * c.w * U;   // hình xe hướng sang trái: chạy sang phải màn hình thì lật
+      if (!c.r3) c.g.scale.x = (L.dir * Math.cos(YAW) > 0 ? -1 : 1) * c.w * U;   // hình xe hướng sang trái: chạy sang phải màn hình thì lật
       if ((L.dir > 0 && c.x > X1) || (L.dir < 0 && c.x < X0)) { SC.remove(c.g); SC.remove(c.b); CARS.splice(i, 1); }
     }
   }
