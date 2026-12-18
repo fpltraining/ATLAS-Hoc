@@ -104,7 +104,7 @@ var G = window.G || (window.G = {});
     (sc.buildings || []).forEach(function (b) { ic(g, ICON[b.id] || 'office', X(b.x), Y(b.y - 70), is); });
     st.people.forEach(function (o) {
       if (o.bimg) { ic(g, 'store', X(o.x), Y(o.y - 60), is * 0.9); return; }
-      if (o.guide) { ic(g, 'robot', X(o.x), Y(o.y - 30), is * 0.8); return; }   // Kai / Tiểu Long đứng trước nhà
+      if (o.guide) { ic(g, 'wave', X(o.x), Y(o.y - 30), is * 0.8); return; }   // cô Luna / cô Tiểu Vũ đứng trước nhà
       if (!st.talked(o.life)) { ic(g, 'talk', X(o.x), Y(o.y - 30), is * 0.72); return; }
       g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(X(o.x), Y(o.y), Math.max(2, S * 0.022), 0, 6.283); g.fill();
     });

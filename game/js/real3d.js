@@ -171,9 +171,9 @@ var G = window.G || (window.G = {});
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
     }
-    var n = G.NPCS[o.npc]; if (!n || !R3.people() || o.stall || o.guide) return false;   // Kai, Tiểu Long giữ tấm giấy vẽ tay
+    var n = G.NPCS[o.npc]; if (!n || !R3.people() || o.stall) return false;
     var DIRY = { down: 0, up: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 };
-    var c = char(look(o.npc), d.ox + o.x, d.oy + o.y, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
+    var c = char(look(o.guide || o.npc), d.ox + o.x, d.oy + o.y, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
     c.yaw = c.want = c.want0 = DIRY[o.dir] || 0; c.npc = true; c.base0 = NPC_ACT[o.npc] || 'idle';
     A.plate(n.name, d.ox + o.x, d.oy + o.y + 22, { a: 1 });
     e.bx = c.x; e.bz = c.z; e.bh = 1.62; A.NPCW.push(e);
@@ -458,6 +458,8 @@ var G = window.G || (window.G = {});
     carlos: { m: 'c', top: 0xc06a40, hair: 0x4a3020 }, dan: { m: 'c', top: 0x3a5078, bottom: 0x2a3448 }, owen: { m: 'c', top: 0x6a9a5a, bottom: 0x5a4a3a },
     jake: { m: 'c', top: 0xd08a50, hair: 0x8a5a30 }, ray: { m: 'c', top: 0x8a8aa0, hair: 0xa8a098 }, grant: { m: 'c', top: 0x7a6a5a, hair: 0x8a8078 }, tony: { m: 'c', top: 0xb04a4a },
     max: { m: 'c', top: 0xd8a830, hair: 0x9a6a3a }, kai: { m: 'c', top: 0x6a9ad0, hair: 0x3a2a24 },
+    // người hướng dẫn đứng trước nhà, thay robot Kai và rồng Tiểu Long (anh Han 18/12/2026): cô Luna ở Brightford, cô Tiểu Vũ ở Trường Lạc trấn
+    luna: { m: 'a', top: 0xe08a5c, bottom: 0x4a5a78, hair: 0x7a4a2e }, yu: { m: 'a', top: 0xc8463c, bottom: 0x2e3440, hair: 0x221c1a },
     // Trường Lạc trấn: tóc đen, ông bà tóc bạc
     lin: { m: 'a', top: 0x5a9a8a, bottom: 0x3a4a48, hair: 0x2a2220 }, nainai: { m: 'a', top: 0x8a6ab0, bottom: 0x4a4048, hair: 0xb8b2aa },
     zhao: { m: 'c', top: 0xf0ece4, bottom: 0x4a5468, hair: 0x2a2220 }, xiaomei: { m: 'b', top: 0xe89aa8, hair: 0x2a2220 },
@@ -470,6 +472,7 @@ var G = window.G || (window.G = {});
   var WALK_LOOK_ZH = [{ m: 'a', top: 0xd86a6a, hair: 0x2a2220 }, { m: 'c', top: 0x5a7a9a, bottom: 0x3a3a40, hair: 0x2a2220 }, { m: 'b', top: 0xf0d890, hair: 0x2a2220 },
     { m: 'c', top: 0xe0dcd0, bottom: 0x4a5a7a, hair: 0x2a2220 }, { m: 'a', top: 0x7ab89a, hair: 0x3a2a24 }, { m: 'b', top: 0x9ab0d8, hair: 0x2a2220 },
     { m: 'c', top: 0xc08a50, hair: 0x2a2220 }, { m: 'a', top: 0xe8b0c0, bottom: 0x5a4a5a, hair: 0x2a2220 }];
+  R3.LOOK = LOOK;
   function look(id) { return LOOK[id] || (/[aeiy]$/.test(id) ? { m: 'a', top: 0xa8b8d8 } : { m: 'c' }); }
 
   function vrmLib(cb) {
@@ -656,6 +659,38 @@ var G = window.G || (window.G = {});
       c.face.morphTargetInfluences[c.blinkI] = w;
     }
   }
+
+  /* ---------- chụp chân dung từ mô hình VRoid (tools/art/render-guide.mjs, chạy lúc dựng hình, không dùng trong app):
+     o.act động tác, o.t giây trong động tác, o.frame 'full' cả người / 'face' đầu vai, o.size cạnh ảnh, o.joy mức cười, o.yaw quay người ---------- */
+  R3.snap = function (L, o, cb) {
+    if (!loader) loader = new THREE.GLTFLoader();
+    vrmBase(L.m, function (v) {
+      var k = skClone(v.scene), ob = k.o, S = o.size || 512;
+      tintMats(ob, L.m, L);
+      ob.rotation.y = Math.PI + (o.yaw || 0);
+      ob.traverse(function (x) {
+        if (!x.isMesh || !x.morphTargetDictionary) return;
+        x.morphTargetInfluences = x.morphTargetInfluences.slice();
+        for (var nm in x.morphTargetDictionary) if (/Fcl_ALL_Joy$/.test(nm)) x.morphTargetInfluences[x.morphTargetDictionary[nm]] = o.joy || 0;
+      });
+      var sc = new THREE.Scene(); sc.add(ob);
+      sc.add(new THREE.HemisphereLight(0xfff6ea, 0xc8b89c, 0.75));
+      var dl = new THREE.DirectionalLight(0xfff4e4, 0.85); dl.position.set(1.4, 2.6, 3.2); sc.add(dl);
+      var mix = new THREE.AnimationMixer(ob), cl = clipsFor(v, L.m), ac = mix.clipAction(cl[o.act || 'idle'] || cl.idle);
+      ac.play(); mix.update(o.t || 0);
+      ob.updateMatrixWorld(true);
+      var cam = new THREE.PerspectiveCamera(o.frame === 'face' ? 14 : 20, 1, 0.05, 30), hp = new THREE.Vector3();
+      k.to(v.humanoid.getBoneNode('head')).getWorldPosition(hp);
+      if (o.frame === 'face') { cam.position.set(hp.x, hp.y + 0.08, hp.z + 2.4); cam.lookAt(hp.x, hp.y + 0.05, hp.z); }
+      else { var top = hp.y + 0.16, d = (top / 2 + 0.08) / Math.tan(10 * Math.PI / 180); cam.position.set(0, top / 2, d); cam.lookAt(0, top / 2, 0); }
+      var r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      r.setSize(S, S); r.setPixelRatio(1); r.outputEncoding = THREE.sRGBEncoding; r.setClearColor(0x000000, 0);
+      r.render(sc, cam);
+      var out = r.domElement.toDataURL('image/png');
+      r.dispose(); if (r.forceContextLoss) r.forceContextLoss();
+      cb(out);
+    });
+  };
 
   /* ---------- nhân vật của mình ---------- */
   R3.player = function () {

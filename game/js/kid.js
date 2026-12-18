@@ -152,8 +152,8 @@ var G = window.G || (window.G = {});
       if (gen !== G.panelGen) return;
       var body = panelOpen('Góc của Bé'), nx = G.kidNext(), L = G.kidLevel(), ks = G.kidStats(), learned = G.kidLearned().length;
       var s1 = G.kidStats(1), s2 = G.kidStats(2);
-      body.appendChild(G.el('div.kd-hello', G.imgEl('kai_follow.png', 'kd-kai'),
-        G.el('div', G.el('b', L === 3 ? 'Bé học xong cả Bé 1 và Bé 2 rồi!' : ks.done ? 'Học tiếp nào!' : L === 2 ? 'Chào bé! Mình học chữ cái nhé.' : 'Chào bé! Mình là Kai.'),
+      body.appendChild(G.el('div.kd-hello', G.imgEl('luna_follow.png', 'kd-kai'),
+        G.el('div', G.el('b', L === 3 ? 'Bé học xong cả Bé 1 và Bé 2 rồi!' : ks.done ? 'Học tiếp nào!' : L === 2 ? 'Chào bé! Mình học chữ cái nhé.' : 'Chào bé! Cô là cô Luna.'),
           G.el('span', L === 3 ? 'Bé đã đọc được từ và câu ngắn. Sẵn sàng lên Tầng 1 Nền tảng!' : L === 2 ? 'Bé 2: chữ cái, đọc từ, hỏi đáp và truyện ngắn.' : 'Nghe, chạm hình, rồi nói theo. Không cần biết đọc.'))));
       if (nx) body.appendChild(G.el('button.big.bic.seal.kd-go', { onclick: function () { G.openKidSession(nx.id); } },
         G.bigIc(nx.ic, (nx.lv === 2 ? 'Bé 2 · ' : '') + 'Buổi ' + nx.n + ': ' + nx.name),
@@ -469,7 +469,7 @@ var G = window.G || (window.G = {});
     return out;
   }
   G.openKidTalk = function (npc) {
-    var n = (G.NPCS && G.NPCS[npc]) || { name: 'Kai', img: 'kai_follow.png' }, gen0 = G.panelGen;
+    var n = (G.NPCS && G.NPCS[npc]) || { name: 'Cô Luna', img: 'luna_follow.png' }, gen0 = G.panelGen;
     pics(function () {
       if (gen0 !== G.panelGen) return;
       var body = panelOpen('Nói chuyện với ' + n.name), gen = G.panelGen, res = { sai: 0, noi: 0 };

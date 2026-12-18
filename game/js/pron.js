@@ -64,7 +64,7 @@ var G = window.G || (window.G = {});
       var it = T[i], box = frame(host), out = G.el('div.pl-heard');
       box.appendChild(G.el('div.pl-top', G.el('span.small.faint', 'Bắt lỗi phát âm · từ ' + (i + 1) + '/' + T.length),
         G.el('div.pl-prog', T.map(function (q, k) { return G.el('i' + (k < i ? '.done' : k === i ? '.on' : '')); }).slice(0, 12))));
-      if (i === 0) box.appendChild(G.el('div.pl-kai', G.imgEl('kai_follow.png', 'pl-kai-img'), G.el('span', 'Đọc to từng từ như bình thường bạn vẫn nói, đừng cố quá. Máy nghe xem bạn có mắc lỗi người Việt hay gặp không.')));
+      if (i === 0) box.appendChild(G.el('div.pl-kai', G.imgEl('luna_talk.png', 'pl-kai-img'), G.el('span', 'Đọc to từng từ như bình thường bạn vẫn nói, đừng cố quá. Máy nghe xem bạn có mắc lỗi người Việt hay gặp không.')));
       var card = G.el('div.pl-card.pr-card',
         G.el('div.small.faint', 'Đọc to từ này:'),
         G.el('div.pr-word', it.w), G.el('div.pr-vi', it.vi),
@@ -127,7 +127,7 @@ var G = window.G || (window.G = {});
       var q = Q[i], box = frame(host);
       box.appendChild(G.el('div.pl-top', G.el('span.small.faint', 'Luyện theo lỗi · câu ' + (i + 1) + '/' + Q.length + ' · ' + D.tags[q.tag]),
         G.el('button.btn.ghost.pr-x', { onclick: end }, 'Dừng')));
-      if (!shownTip[q.tag]) { shownTip[q.tag] = 1; box.appendChild(G.el('div.pl-kai', G.imgEl('kai_follow.png', 'pl-kai-img'), G.el('span', G.el('b', D.tags[q.tag] + ': '), D.tips[q.tag]))); }
+      if (!shownTip[q.tag]) { shownTip[q.tag] = 1; box.appendChild(G.el('div.pl-kai', G.imgEl('luna_talk.png', 'pl-kai-img'), G.el('span', G.el('b', D.tags[q.tag] + ': '), D.tips[q.tag]))); }
       var card = G.el('div.pl-card.pr-card'); box.appendChild(card);
       if (q.say) sayQ(q, card); else hearQ(q, card);
     }

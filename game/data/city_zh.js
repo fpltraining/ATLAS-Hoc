@@ -96,7 +96,7 @@ var G = window.G || (window.G = {});
 
   // người dân đứng ở nơi nói chuyện (x, y: chân; dir: hướng nhìn). Trà sữa: Tiểu Mỹ đứng trong quầy (bimg) vì đã đứng ở cổng Học viện
   G.PEOPLE.oldtown_zh = [
-    { npc: 'longg', guide: 'long', x: 470, y: 345, dir: 'left' },   // Tiểu Long đứng trước nhà, không đi theo nữa (anh Han 18/12/2026)
+    { npc: 'longg', guide: 'yu', x: 470, y: 345, dir: 'left' },   // Tiểu Long đứng trước nhà, không đi theo nữa (anh Han 18/12/2026)
     { npc: 'lin', life: 'zh-teahouse', x: 1215, y: 322, dir: 'left' },
     { npc: 'nainai', life: 'zh-market', x: 905, y: 946, dir: 'left' },
     { npc: 'zhao', life: 'zh-clinic', x: 1425, y: 946, dir: 'left' }

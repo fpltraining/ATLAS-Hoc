@@ -18,7 +18,7 @@ var G = window.G || (window.G = {});
     return G.el('div.tline', pic, G.el('div.tbubble', G.el('b', n.name || ''), G.el('div.en', en), vi ? G.el('div.small.faint', vi) : null, G.sayBtns(en, 'en')));
   }
   function kaiLine(vi, en) {
-    return G.el('div.tline', G.el('div.tpic', G.imgEl('kai_follow.png', 'tpic-img')), G.el('div.tbubble', G.el('b', 'Hiệu trưởng Kai'), G.el('div', vi), en ? G.sayBtns(en, 'en') : null));
+    return G.el('div.tline', G.el('div.tpic', G.imgEl('luna_talk.png', 'tpic-img')), G.el('div.tbubble', G.el('b', 'Hiệu trưởng Luna'), G.el('div', vi), en ? G.sayBtns(en, 'en') : null));
   }
   function words(t) { return G.words(t).length; }
 
@@ -197,8 +197,8 @@ var G = window.G || (window.G = {});
           G.el('div.dip-title', 'BẰNG TỐT NGHIỆP CONNECTLIFE · GIAO TIẾP TIẾNG ANH'),
           G.el('div.dip-name', name),
           G.el('div.dip-meta', 'Nghe ' + s.nghe + '/10 · Xử lý ' + s.xuly + '/100 · Trò chuyện ' + s.tro + '/100 · ' + G.S.totNghiepCL.luc.slice(0, 10).split('-').reverse().join('/')))),
-      G.el('div.grad-talk', G.imgEl('kai_follow.png', 'grad-kai'),
-        G.el('div', G.el('b', 'Hiệu trưởng Kai'), G.el('div.en', speech), G.el('div.small.faint', 'Chúc mừng ' + name + '! Bạn đã chứng minh mình giao tiếp được bằng tiếng Anh: nghe hiểu hội thoại thật, tự xử lý tình huống và trò chuyện với người lạ.'))),
+      G.el('div.grad-talk', G.imgEl('luna_follow.png', 'grad-kai'),
+        G.el('div', G.el('b', 'Hiệu trưởng Luna'), G.el('div.en', speech), G.el('div.small.faint', 'Chúc mừng ' + name + '! Bạn đã chứng minh mình giao tiếp được bằng tiếng Anh: nghe hiểu hội thoại thật, tự xử lý tình huống và trò chuyện với người lạ.'))),
       G.el('div.grad-xp', '+300 XP'),
       G.el('button.btn.seal.big1', { onclick: function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); G.kaiSay('Bạn đã Tốt nghiệp ConnectLife! Bằng đã lưu trong hồ sơ. Cứ dạo phố, nói chuyện và ôn mỗi ngày để giữ phong độ nhé.'); if (document.getElementById('lobby').style.display !== 'none') G.renderLobby(); } }, 'Nhận bằng ›')));
     document.body.appendChild(wrap);

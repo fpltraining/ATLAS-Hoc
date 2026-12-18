@@ -41,8 +41,13 @@ var G = window.G || (window.G = {});
     G.WORLD3D = w;
     return true;
   };
-  /* bạn đồng hành: Kai ở Brightford, rồng con Tiểu Long ở Trường Lạc trấn (hình Đơn Q1: long_*.png) */
+  /* bạn đồng hành: Kai ở Brightford, rồng con Tiểu Long ở Trường Lạc trấn (hình Đơn Q1: long_*.png); chỉ dùng khi bật lại kiểu đi theo (G.KAI_FOLLOW) */
   G.buddy = function () { return G.lang && G.lang() === 'zh' && G.ASSET_REV && G.ASSET_REV['long_down.png'] ? 'long' : 'kai'; };
+  /* người hướng dẫn (anh Han 18/12/2026: bỏ robot Kai và rồng Tiểu Long, thay bằng cô hướng dẫn VRoid): cô Luna ở Brightford,
+     cô Tiểu Vũ ở Trường Lạc trấn. Hình chụp từ mô hình VRoid (tools/art/render-guide.mjs): _down đứng, _follow vẫy tay, _talk đang nói, _face đầu vai */
+  G.GUIDES = { en: { id: 'luna', name: 'Luna', call: 'cô Luna' }, zh: { id: 'yu', name: '小雨 Tiểu Vũ', call: 'cô Tiểu Vũ' } };
+  G.guide = function (lang) { return G.GUIDES[lang || (G.lang && G.lang() === 'zh' ? 'zh' : 'en')]; };
+  G.guideImg = function (kind, lang) { return G.guide(lang).id + '_' + (kind || 'follow') + '.png'; };
   G.goCity = function (id) {
     var zh = !!(G.lang && G.lang() === 'zh' && G.WORLDS && G.WORLDS.zh);
     id = zh ? 'zh' : 'en';   // thành phố theo thứ tiếng đang học
@@ -55,7 +60,7 @@ var G = window.G || (window.G = {});
     document.documentElement.classList.add('in-city');   // điện thoại cầm dọc: chỉ ngoài phố mới nhắc xoay ngang
     document.getElementById('lobby').style.display = 'none';
     document.getElementById('play').style.display = 'block';
-    var ri = document.getElementById('rot-img'); if (ri) ri.src = G.assetUrl(G.buddy() === 'long' ? 'long_rotate.png' : 'kai_rotate.png');
+    var ri = document.getElementById('rot-img'); if (ri) ri.src = G.assetUrl(G.guideImg('follow'));
     G.updateHud();
     // vị trí đã lưu thuộc thành phố này thì đi tiếp từ đó, không thì về nhà (Trường Lạc trấn: chỉ nhận vị trí trên bản đồ mới, bỏ cảnh cũ city_zh, zh_hall)
     var v = G.S.viTri, sv = v && G.SCENES[v.canh];
@@ -141,9 +146,9 @@ var G = window.G || (window.G = {});
   // taste-skill: lời Kai gọn một dòng để không che cảnh; chạm để đọc hết (giữ lâu hơn), chạm lần nữa để đóng
   G.kaiSay = function (text) {
     var k = document.getElementById('kai');
-    // Trường Lạc trấn: Tiểu Long nói thay Kai
-    var fi = k.querySelector('.kai-face img'), fn = G.buddy && G.buddy() === 'long' ? 'long_face.png' : 'kai_follow.png';
-    if (fi && fi.getAttribute('data-asset') !== fn) { fi.setAttribute('data-asset', fn); fi.src = G.assetUrl(fn); k.setAttribute('aria-label', (fn === 'long_face.png' ? 'Lời Tiểu Long' : 'Lời Kai') + ', chạm để đọc hết'); }
+    // người hướng dẫn nói: cô Luna ở Brightford, cô Tiểu Vũ ở Trường Lạc trấn
+    var fi = k.querySelector('.kai-face img'), fn = G.guideImg('face');
+    if (fi && fi.getAttribute('data-asset') !== fn) { fi.setAttribute('data-asset', fn); fi.src = G.assetUrl(fn); k.setAttribute('aria-label', 'Lời ' + G.guide().call + ', chạm để đọc hết'); }
     document.getElementById('kai-text').textContent = String(text).replace(/^(?:[☀-➿]|[\ud83c-\ud83e][\udc00-\udfff])[️‍]*\s*/, '');
     k.className = 'kai show';
     clearTimeout(kaiTimer);

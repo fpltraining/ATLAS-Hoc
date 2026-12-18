@@ -20,7 +20,7 @@ var G = window.G || (window.G = {});
     var LVZ = { 'Nền tảng': '基础', 'HSK 2': 'HSK二级', 'HSK 4': 'HSK四级', 'HSK 5': 'HSK五级' };
     var speech = zh ? '恭喜你，' + name + '！你通过了' + (LVZ[level] || level) + '的考试，继续加油！'
       : 'Congrats, ' + name + '! You\'ve earned your ConnectLife certificate for ' + (levelEn || level) + '. So proud of you!';
-    var who = zh ? (G.NPCS.wang || { name: '王老师 Cô Vương', img: 'npc_wang.png' }) : { name: 'Hiệu trưởng Kai', img: 'kai_follow.png' };
+    var who = zh ? (G.NPCS.wang || { name: '王老师 Cô Vương', img: 'npc_wang.png' }) : { name: 'Hiệu trưởng Luna', img: 'luna_follow.png' };
     // tốt nghiệp Nền tảng: lên Tầng 2 · A1
     var after = 'Chứng chỉ ' + level + ' đã lưu trong hồ sơ ở Ngôi nhà chung. Cấp tiếp theo sẽ mở ở bản cập nhật sau!';
     if (lang === 'en' && level === 'Nền tảng') { G.S.tangEn = 2; G.save(); after = 'Tầng 2 · A1 đã mở! Ra hành lang, đi thang máy bên phải lên Tầng 2 nhé.'; }

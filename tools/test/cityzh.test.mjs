@@ -31,7 +31,7 @@ eq('nơi nói chuyện chưa có người trên bản đồ', places.filter((k) 
 const badP = [];
 ids.forEach((id) => (G.PEOPLE[id] || []).forEach((p) => { if (p.guide) return; const L = G.LIFE[p.life]; if (!L || L.lang !== 'zh' || L.npc !== p.npc || !G.NPCS[p.npc]) badP.push(id + ':' + p.npc + ':' + p.life); }));
 eq('người dân đúng người, đúng nơi', badP, []);
-ok('Tiểu Long đứng trước nhà ở Phố cổ (không đi theo)', (G.PEOPLE.oldtown_zh || []).some((p) => p.guide === 'long' && G.NPCS[p.npc]));
+ok('cô Tiểu Vũ đứng trước nhà ở Phố cổ (thay rồng Tiểu Long, có hình chụp từ VRoid)', (G.PEOPLE.oldtown_zh || []).some((p) => p.guide === 'yu' && G.NPCS[p.npc] && has(G.NPCS[p.npc].img)));
 ok('Học viện mở bảng phòng học', ids.some((id) => G.SCENES[id].buildings.some((b) => b.id === 'school' && b.panel === 'openZhHall')));
 ok('nhà mình ở phố cổ, chỗ xuất hiện là trước cửa nhà', G.SCENES.oldtown_zh.buildings.some((b) => b.home) && G.SCENES.oldtown_zh.spawn.y > G.SCENES.oldtown_zh.buildings[0].y);
 

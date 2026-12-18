@@ -1,5 +1,5 @@
 /* Bài kiểm tra đầu vào tiếng Anh · "Ngày đầu tới Brightford" (dữ liệu: data/placement_en.js).
-   Kai dẫn người học đi một vòng thành phố: mỗi câu diễn ra ở một nơi (ảnh nơi đó, người ở đó nói với bạn).
+   Cô Luna dẫn người học đi một vòng thành phố: mỗi câu diễn ra ở một nơi (ảnh nơi đó, người ở đó nói với bạn).
    5 phần, theo cách các bài kiểm tra đầu vào chuẩn (Duolingo English Test, EF SET, Cambridge) đang làm:
    1. Từ vựng kiểu Có/Không (như "Read and Select" của Duolingo, LexTALE): mỗi cấp 12 từ, 8 thật 4 giả; chạm từ giả bị trừ,
       2 từ đã chạm được hỏi lại nghĩa để kiểm chứng. Điểm cấp = từ thật biết / 8 − từ giả chạm / 4, đạt từ 0,75.
@@ -98,11 +98,11 @@ var G = window.G || (window.G = {});
     screen();
     if (opts.quick) head(opts.first ? 'Bước 1/2 · khoảng 3 phút' : 'Khoảng 3 phút', 'Kiểm tra nhanh vốn từ', 'Chạm những từ bạn biết nghĩa, app xếp bạn vào đúng tầng để học ngay. Bài đầy đủ 4 kỹ năng (Nghe, Đọc, Giao tiếp, Nói) làm sau ở Sảnh để xếp chính xác hơn.');
     else head(opts.mandatory ? 'Bắt buộc trước khi học tiếp' : 'Làm lại để đo tiến bộ',
-      'Ngày đầu tới Brightford', 'Kiểm tra trình độ tiếng Anh theo khung CEFR quốc tế, từ A0 (mới bắt đầu) tới B2. Kai dẫn bạn đi một vòng thành phố: sân bay, xe buýt, quán cà phê, chợ, bệnh viện, ngân hàng… Ở mỗi nơi, người ta nói với bạn, bạn nghe, đọc, đáp lời như thật.');
+      'Ngày đầu tới Brightford', 'Kiểm tra trình độ tiếng Anh theo khung CEFR quốc tế, từ A0 (mới bắt đầu) tới B2. Cô Luna dẫn bạn đi một vòng thành phố: sân bay, xe buýt, quán cà phê, chợ, bệnh viện, ngân hàng… Ở mỗi nơi, người ta nói với bạn, bạn nghe, đọc, đáp lời như thật.');
     var intro = P.places.airport;
     var sc = G.el('div.pl-scene.pl-scene-intro'); sc.style.backgroundImage = 'url("' + G.assetUrl(intro.bg) + '")';
-    sc.appendChild(G.imgEl('kai_follow.png', 'pl-npc pl-kai-big'));
-    sc.appendChild(G.el('div.pl-scene-say', G.el('b', 'Kai'), G.el('span', 'Chào mừng tới Brightford! Đi một vòng với mình nhé. Xong vòng này, mình biết bạn đã tự lo được ở đâu trong thành phố.')));
+    sc.appendChild(G.imgEl('luna_follow.png', 'pl-npc pl-kai-big'));
+    sc.appendChild(G.el('div.pl-scene-say', G.el('b', 'Cô Luna'), G.el('span', 'Chào mừng tới Brightford! Đi một vòng với mình nhé. Xong vòng này, mình biết bạn đã tự lo được ở đâu trong thành phố.')));
     box.appendChild(sc);
     box.appendChild(G.el('div.pl-parts', PARTS.map(function (p) {
       return G.el('div.pl-part', G.el('b', pic(p), p.name), G.el('span.small.faint', p.what));
@@ -280,11 +280,11 @@ var G = window.G || (window.G = {});
     if (w && w[1] && p.id !== 'doc') sc.appendChild(G.imgEl(w[1].replace('.png', '_talk.png'), 'pl-npc', w[1]));
     return sc;
   }
-  /* Kai dẫn đường: chỉ nói khi tới nơi mới */
+  /* cô Luna dẫn đường: chỉ nói khi tới nơi mới */
   function kaiLine(it) {
     if (it.pl === lastPl) return null;
     lastPl = it.pl;
-    return G.el('div.pl-kai', G.imgEl('kai_follow.png', 'pl-kai-img'), G.el('span', placeOf(it).kai));
+    return G.el('div.pl-kai', G.imgEl('luna_talk.png', 'pl-kai-img'), G.el('span', placeOf(it).kai));
   }
   /* ---------- một câu hỏi ---------- */
   function ask(p, it, lv, cb) {

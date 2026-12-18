@@ -886,11 +886,11 @@ var G = window.G || (window.G = {});
     }
     return null;
   }
-  /* Kai / Tiểu Long đứng trước nhà: chạm thì nói việc nên làm tiếp (cùng việc với ghim nhiệm vụ) */
+  /* cô Luna / cô Tiểu Vũ đứng trước nhà: chạm thì nói việc nên làm tiếp (cùng việc với ghim nhiệm vụ) */
   function guideTalk() {
     var zh = scene.city === 'zh', g0 = goal();
     if (G.sfx) G.sfx('tap');
-    G.kaiSay((zh ? '你好！Nǐ hǎo! ' : 'Hi! ') + (g0 ? 'Việc tiếp theo: ' + g0.text + '. ' : 'Hôm nay bạn làm tốt lắm! ') + 'Ghim đỏ trên bản đồ chỉ đường cho bạn, cần gì cứ quay về đây hỏi ' + (zh ? 'Tiểu Long' : 'Kai') + ' nhé.');
+    G.kaiSay((zh ? '你好！Nǐ hǎo! ' : 'Hi! ') + (g0 ? 'Việc tiếp theo: ' + g0.text + '. ' : 'Hôm nay bạn làm tốt lắm! ') + 'Ghim đỏ trên bản đồ chỉ đường cho bạn, cần gì cứ quay về đây hỏi cô nhé.');
   }
   function goal() {
     if (scene.city === 'zh' && G.ZH_CITY && G.ZH_CITY.indexOf(sceneId) >= 0) return zhGoal();
