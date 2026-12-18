@@ -552,14 +552,24 @@ var G = window.G || (window.G = {});
     return false;
   }
   /* đi theo hướng (dx,dy); chạm tường thì trượt dọc tường thay vì đứng khựng */
+  var slideSide = 0;   // bên đang lách vòng qua vật nhỏ (1 / -1), giữ nguyên tới khi đi thẳng được để không lắc qua lắc lại
   function slideMove(dx, dy, step) {
-    if (tryMove(dx, dy, step)) return true;
+    if (tryMove(dx, dy, step)) { slideSide = 0; return true; }
     if (Math.abs(dx) > 0.2 && tryMove(dx > 0 ? 1 : -1, 0, step * Math.abs(dx))) return true;
     if (Math.abs(dy) > 0.2 && tryMove(0, dy > 0 ? 1 : -1, step * Math.abs(dy))) return true;
     var a = [0.5, -0.5, 0.9, -0.9];
     for (var i = 0; i < a.length; i++) {
       var c = Math.cos(a[i]), sn = Math.sin(a[i]);
       if (tryMove(dx * c - dy * sn, dx * sn + dy * c, step * 0.8)) return true;
+    }
+    /* vật nhỏ hình bầu dục chặn ngay trước mặt (bãi xe đạp, người dân, cột đèn): mặt trước gần phẳng nên lách 51° chưa đủ, xe đạp đứng khựng
+       (lỗi 18/12/2026 ở Khu mới). Dò hai bên: chỗ chếch lên trước 30 px, sang ngang 64 px còn trống thì lách hẳn sang đó; tường nhà dài thì
+       hai bên đều chặn nên vẫn đứng lại như cũ */
+    var sides = slideSide ? [slideSide, -slideSide] : [1, -1];
+    for (var k = 0; k < 2; k++) {
+      var sd = sides[k], qx = -dy * sd, qy = dx * sd;
+      if (blocked(P.x + dx * 30 + qx * 64, P.y + dy * 30 + qy * 64)) continue;
+      if (tryMove(qx * 0.94 + dx * 0.34, qy * 0.94 + dy * 0.34, step * 0.7) || tryMove(qx, qy, step * 0.6)) { slideSide = sd; return true; }
     }
     return false;
   }
