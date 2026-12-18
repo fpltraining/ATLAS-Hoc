@@ -65,7 +65,7 @@ var G = window.G || (window.G = {});
     P.x = clamp(sp.x, wk.x0 + 5, wk.x1 - 5); P.y = clamp(sp.y, wk.y0 + 5, wk.y1 - 5); P.dir = sp.dir || 'up';
     unstick();
     K.x = P.x - 50; K.y = P.y + 30; trail = [{ x: K.x, y: K.y }];
-    target = null; pending = null; path = []; fade = 1;
+    target = null; pending = null; path = []; fade = 1; navStop();
     G.S.viTri = { canh: id, x: Math.round(P.x), y: Math.round(P.y) };
     G.save();
     var PH = people(); for (var ph = 0; ph < PH.length; ph++) if (PH[ph].hx !== undefined) { PH[ph].x = PH[ph].hx; PH[ph].pmov = false; }   // NPC đi dạo: vào cảnh thì đứng lại chỗ cũ
@@ -339,8 +339,8 @@ var G = window.G || (window.G = {});
     else if (seatAnim) { /* đang kéo ghế */ }
     else if (seat && (joy.on && (joy.dx || joy.dy) || keys.l || keys.r || keys.u || keys.d)) G.standUp();   // đang ngồi học: kéo cần là đứng dậy
     else if (seat) { /* ngồi yên */ }
-    else if (joy.on && (joy.dx || joy.dy)) { vx = joy.dx; vy = joy.dy; target = null; pending = null; path = []; camRel = true; }
-    else if (keys.l || keys.r || keys.u || keys.d) { vx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); vy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); target = null; pending = null; path = []; camRel = true; }
+    else if (joy.on && (joy.dx || joy.dy)) { vx = joy.dx; vy = joy.dy; target = null; pending = null; path = []; camRel = true; navStop(); }
+    else if (keys.l || keys.r || keys.u || keys.d) { vx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); vy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); target = null; pending = null; path = []; camRel = true; navStop(); }
     else if (target) {
       var tx = target.x - P.x, ty = target.y - P.y, dist = Math.sqrt(tx * tx + ty * ty);
       if (pending && near && near.label === pendingLabel) {
@@ -683,6 +683,7 @@ var G = window.G || (window.G = {});
     G.S.viTri = { canh: id, x: Math.round(P.x), y: Math.round(P.y) }; G.save();
     fx = []; makePuddles(); weatherHint(); hudT = 0; hudWeather();
     if (questWalk && target && !riding) { updateQuest(); G.goQuest(); }   // đang đi theo nhiệm vụ: sang khu mới thì chỉ tiếp tới đích
+    else if (nav && !riding) navGo();   // đang tự đi tới nơi chọn trên bản đồ: sang khu mới thì tìm đường tiếp
   }
   /* ---------- xe đưa đón học sinh (G.SHUTTLE ở world.js): bản 3D chạy trên đường, bản 2D chuyển cảnh nhanh ---------- */
   function startShuttle(kind) {
@@ -969,7 +970,7 @@ var G = window.G || (window.G = {});
   /* bấm thanh nhiệm vụ: tự đi tới chỗ cần đến rồi làm luôn */
   G.goQuest = function () {
     if (!curGoal || riding) return;
-    questWalk = true;
+    questWalk = true; nav = null;
     if (scene.kind === 'classroom' && !seat && G.SEATS && G.SEATS[sceneId] && G.currentRoom && curGoal.label.indexOf('Nói chuyện với') === 0) { sitDown(function () { G.openLesson(G.currentRoom); }); return; }   // vào bài: đi thẳng tới ghế
     var ts = triggers();
     for (var i = 0; i < ts.length; i++) if (ts[i].label === curGoal.label) {
@@ -978,6 +979,62 @@ var G = window.G || (window.G = {});
     }
     goTo(curGoal.x, curGoal.y);
   };
+  /* ---------- bản đồ thành phố (radar.js G.openCityMap): chọn một nơi, nhân vật tự đi tới (đi bộ hoặc đang đạp xe),
+     qua khu khác thì tự tìm đường tiếp; kéo cần điều khiển, bấm phím hoặc chạm chỗ khác trên bản đồ là dừng ---------- */
+  var nav = null;   // { scene, x, y, name, label }
+  function navStop() { if (nav) { nav = null; navUi(); } }
+  function navUi() { document.documentElement.classList.toggle('nav-on', !!nav); }
+  /* các nơi đi tới được: nhà, tiệm, trường… và người dân, theo từng khu của thành phố đang ở */
+  G.navPlaces = function () {
+    var ids = [], out = [];
+    if (mode3d && G.WORLD3D && G.WORLD3D[sceneId]) { for (var id in G.WORLD3D) if (G.WORLD3D.hasOwnProperty(id) && G.SCENES[id]) ids.push(id); }
+    else if (scene && scene.kind === 'city') ids.push(sceneId);
+    ids.forEach(function (id) {
+      var sc = G.SCENES[id];
+      (sc.buildings || []).forEach(function (b) {
+        if (b.ride || b.shuttle) return;
+        out.push({ scene: id, x: b.x, y: b.y + 18, name: b.home ? (G.lang && G.lang() === 'zh' ? 'Nhà mình 我家' : 'Nhà mình') : b.name, kind: b.home ? 'home' : b.id, label: b.home ? null : 'Vào ' + b.name });
+      });
+      ((G.PEOPLE && G.PEOPLE[id]) || []).forEach(function (o) {
+        if (guideOff(o)) return;
+        var pn = G.NPCS[o.npc]; if (!pn) return;
+        var shop = G.SHOPS && G.SHOPS[o.life], L = G.LIFE && G.LIFE[o.life];
+        if (shop) out.push({ scene: id, x: o.x, y: o.y + 40, name: shop.title, kind: 'store', label: 'Vào ' + shop.title });
+        else out.push({ scene: id, x: o.x, y: o.y + 40, name: pn.name + (L && L.title && !o.guide ? ' · ' + L.title : ''), kind: o.guide ? 'guide' : 'talk', label: 'Nói chuyện với ' + pn.name });
+      });
+    });
+    return out;
+  };
+  G.navScene = function () { return sceneId; };
+  G.navNow = function () { return nav; };
+  G.navTo = function (p) {
+    if (!p || riding === 'go' || riding === 'wait' || seat) return false;
+    questWalk = false; nav = { scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
+    if (!navGo()) { G.toast('Chưa tìm được đường tới ' + p.name + '.'); return false; }
+    G.kaiSay('Đang đi tới ' + p.name + '. Kéo cần điều khiển là dừng lại.');
+    return true;
+  };
+  function navLocal() {
+    if (!nav) return null;
+    if (nav.scene === sceneId) return { x: nav.x, y: nav.y };
+    var a = G.WORLD3D && G.WORLD3D[sceneId], b = G.WORLD3D && G.WORLD3D[nav.scene];
+    return mode3d && a && b ? { x: nav.x + b.ox - a.ox, y: nav.y + b.oy - a.oy } : null;
+  }
+  function navGo() {
+    var q = navLocal(); if (!q) { navStop(); return false; }
+    var lb = nav.scene === sceneId ? nav.label : '';
+    goTo(q.x, q.y, navArrive, lb);
+    if (!target) { if (nav) navArrive(); return true; }
+    return true;
+  }
+  function navArrive() {
+    if (!nav) return;
+    var n = nav; nav = null; navUi();
+    G.sfx('quest');
+    G.kaiSay('Tới ' + n.name + ' rồi!' + (n.label && near && near.label === n.label ? ' Bấm "' + n.label + '" nhé.' : ''));
+  }
+  /* ghim đỏ của nơi đang tự đi tới (thay ghim nhiệm vụ trên bản đồ nhỏ và trên bản đồ 3D) */
+  function navGoal() { var q = navLocal(); return q ? { x: q.x, y: q.y, h: 120, text: 'Đi tới ' + nav.name, label: nav.label } : null; }
   /* dấu 📍 trên đích; nếu đích ngoài màn hình thì mũi tên ở mép chỉ hướng */
   function drawGoalMark() {
     if (!curGoal) return;
@@ -1426,7 +1483,7 @@ var G = window.G || (window.G = {});
     vg.addColorStop(0, 'rgba(10,12,30,0)'); vg.addColorStop(1, 'rgba(10,12,30,.28)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     drawGoalMark();
-    if (G.drawRadar) G.drawRadar({ scene: scene, id: sceneId, P: P, goal: curGoal, people: people(), talked: talkedToday, dpr: dpr, out: outNow });
+    if (G.drawRadar) G.drawRadar({ scene: scene, id: sceneId, P: P, goal: navGoal() || curGoal, people: people(), talked: talkedToday, dpr: dpr, out: outNow });
     if (fade > 0) { ctx.fillStyle = 'rgba(27,33,64,' + fade + ')'; ctx.fillRect(0, 0, W, H); }
   }
 
@@ -1434,7 +1491,7 @@ var G = window.G || (window.G = {});
   function playerWho() { return G.S.nhanVat === 'custom' && G.S.avatar ? 'custom' : (G.S.nhanVat || 'han'); }
   function draw3d() {
     var wx = G.wxNow();
-    G.W3D.frame({ id: sceneId, P: { x: P.x, y: P.y, dir: P.dir, moving: P.moving, t: P.t, hidden: riding === 'go' }, K: K, who: playerWho(), hour: hourFrac(), wx: wx, near: riding ? null : near, goal: riding ? null : curGoal, tap: tap3, dt: lastDt });
+    G.W3D.frame({ id: sceneId, P: { x: P.x, y: P.y, dir: P.dir, moving: P.moving, t: P.t, hidden: riding === 'go' }, K: K, who: playerWho(), hour: hourFrac(), wx: wx, near: riding ? null : near, goal: riding ? null : navGoal() || curGoal, tap: tap3, dt: lastDt });
     tap3 = null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     updateQuest();
@@ -1467,7 +1524,7 @@ var G = window.G || (window.G = {});
         ctx.restore();
       }
     }
-    if (G.drawRadar) G.drawRadar({ scene: scene, id: sceneId, P: P, goal: curGoal, people: people(), talked: talkedToday, dpr: dpr, out: outNow });
+    if (G.drawRadar) G.drawRadar({ scene: scene, id: sceneId, P: P, goal: navGoal() || curGoal, people: people(), talked: talkedToday, dpr: dpr, out: outNow });
     if (fade > 0) { ctx.fillStyle = 'rgba(27,33,64,' + fade + ')'; ctx.fillRect(0, 0, W, H); }
   }
   /* người đi đường trong bản 3D: tự chào khi đi ngang, bấm vào thì nói một câu (có giọng đọc), Kai dịch nghĩa */
@@ -1484,7 +1541,7 @@ var G = window.G || (window.G = {});
     var a = G.WORLD3D[sceneId], lx, ly;
     if (pk.kind === 'ground') { lx = pk.gx - a.ox; ly = pk.gy - a.oy; }
     else { var b = G.WORLD3D[pk.id]; lx = pk.x + b.ox - a.ox; ly = pk.y + b.oy - a.oy; }
-    questWalk = false;
+    questWalk = false; navStop();
     var ts = triggers(), hit = null, bd = 1e9;
     for (var i = 0; i < ts.length; i++) {
       var t = ts[i], dx = lx - t.x, dy = ly - t.y, d = Math.sqrt(dx * dx + dy * dy);
@@ -1724,7 +1781,7 @@ var G = window.G || (window.G = {});
 
   function tapAt(cx, cy) {
     if (mode3d) { tap3d(cx, cy); return; }
-    var w = toWorld(cx, cy);
+    var w = toWorld(cx, cy); navStop();
     if (seat) {   // đang ngồi: chạm cô giáo / thầy giáo thì học tiếp, chạm chỗ khác thì đứng dậy đi tới đó
       if (G.currentRoom && Math.abs(w.x - TX()) < 120 && w.y < TY() + 60 && w.y > TY() - 260) { G.openLesson(G.currentRoom); return; }
       G.standUp();
@@ -1801,13 +1858,16 @@ var G = window.G || (window.G = {});
     });
     /* bản đồ 3D kiểu GTA: tay trái đi (cần điều khiển), tay phải vuốt để xoay góc nhìn quanh nhân vật (ngang: xoay, dọc: nâng hạ).
        Chạm nhẹ không vuốt vẫn là bấm đi tới chỗ đó. Máy tính: kéo chuột trên bản đồ, hoặc phím Q / E. */
-    var lid = null, lsx = 0, lsy = 0, lpx = 0, lpy = 0, ldrag = false;
+    var lid = null, lsx = 0, lsy = 0, lpx = 0, lpy = 0, ldrag = false, pinch = null;
     function lfind(e) { for (var i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === lid) return e.changedTouches[i]; return null; }
+    /* tay trái đang giữ cần mà tay phải vuốt thì vẫn là xoay góc nhìn (không tính số ngón trên màn, chỉ bỏ ngón của cần) */
     cv.addEventListener('touchstart', function (e) {
-      if (!mode3d || lid !== null || e.touches.length > 1) return;
-      var t = e.changedTouches[0]; if (t.identifier === jid) return;
-      var q = rel(t); if (inZone(q)) return;
-      lid = t.identifier; lsx = lpx = q.x; lsy = lpy = q.y; ldrag = false;
+      if (!mode3d || lid !== null || pinch) return;
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i]; if (t.identifier === jid) continue;
+        var q = rel(t); if (inZone(q)) continue;
+        lid = t.identifier; lsx = lpx = q.x; lsy = lpy = q.y; ldrag = false; return;
+      }
     }, { passive: true });
     cv.addEventListener('touchmove', function (e) {
       if (lid === null) return;
@@ -1828,20 +1888,35 @@ var G = window.G || (window.G = {});
       md.px = e.clientX; md.py = e.clientY;
     });
     window.addEventListener('mouseup', function (e) { if (md && md.drag) { eatClick = Date.now() + 400; lastQ = rel(e); } md = null; });
-    /* bản đồ 3D: hai ngón tay để phóng to / thu nhỏ, cuộn chuột cũng được */
-    var pinch = null;
+    /* bản đồ 3D: chụm / mở hai ngón tay đặt gần nhau (một bàn tay) mới phóng to / thu nhỏ; ngón đang giữ cần không tính,
+       hai tay xa nhau (tay trái cần, tay phải vuốt) thì không bao giờ zoom. Cuộn chuột cũng được. */
+    function pinchPair(e) {
+      var a = [];
+      for (var i = 0; i < e.touches.length; i++) if (e.touches[i].identifier !== jid) a.push(e.touches[i]);
+      return a.length === 2 ? a : null;
+    }
+    function pinchNear() { return Math.min(230, play.clientWidth * 0.3); }
     cv.addEventListener('touchstart', function (e) {
-      if (!mode3d || e.touches.length !== 2) return;
-      var t0 = e.touches[0], t1 = e.touches[1]; pinch = { d: Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY), k: G.W3D.zoom() };
-      if (jid !== null) je();
+      if (!mode3d || pinch) return;
+      var a = pinchPair(e); if (!a) return;
+      var d = Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY);
+      if (d > pinchNear()) return;
+      pinch = { a: a[0].identifier, b: a[1].identifier, d: Math.max(20, d), k: G.W3D.zoom() };
       lid = null; ldrag = false;
     }, { passive: true });
     cv.addEventListener('touchmove', function (e) {
-      if (!pinch || e.touches.length !== 2) return;
-      var t0 = e.touches[0], t1 = e.touches[1], dd = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+      if (!pinch) return;
+      var p0 = null, p1 = null;
+      for (var i = 0; i < e.touches.length; i++) { var t = e.touches[i]; if (t.identifier === pinch.a) p0 = t; else if (t.identifier === pinch.b) p1 = t; }
+      if (!p0 || !p1) return;
+      var dd = Math.hypot(p0.clientX - p1.clientX, p0.clientY - p1.clientY);
       G.W3D.zoom(pinch.k * pinch.d / Math.max(20, dd)); eatClick = Date.now() + 400; e.preventDefault();
     }, { passive: false });
-    cv.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+    function pinchEnd(e) {
+      if (!pinch) return;
+      for (var i = 0; i < e.changedTouches.length; i++) { var id = e.changedTouches[i].identifier; if (id === pinch.a || id === pinch.b) { pinch = null; return; } }
+    }
+    cv.addEventListener('touchend', pinchEnd); cv.addEventListener('touchcancel', pinchEnd);
     cv.addEventListener('wheel', function (e) { if (!mode3d) return; G.W3D.zoom(G.W3D.zoom() * (e.deltaY > 0 ? 1.08 : 0.93)); e.preventDefault(); }, { passive: false });
     cv.addEventListener('click', function (e) { var q = rel(e); if (Date.now() < eatClick && Math.abs(q.x - lastQ.x) + Math.abs(q.y - lastQ.y) < 40) return; tapAt(e.clientX, e.clientY); });
     base.addEventListener('mousedown', function (e) {

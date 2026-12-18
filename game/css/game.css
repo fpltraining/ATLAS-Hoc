@@ -1660,3 +1660,22 @@ html.act-on .bike-btn { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 66
   .kd-npc-img { width: 64px; height: 80px; }
   .kd-read { min-height: 64px; }
 }
+
+/* Bản đồ thành phố (radar.js G.openCityMap): chạm một nơi rồi "Đi tới", nhân vật tự đi */
+.cm-modal .choose.cm { width: min(980px, 100%); max-height: calc(100vh - 24px); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.cm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cm-head h2 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 6px; }
+.cm-x { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--paper); font-size: 24px; line-height: 1; color: #5b3a22; }
+.cm-x:active, .cm-row:active { transform: translateY(1px) scale(.985); }
+.cm-body { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(200px, 1fr); gap: 12px; min-height: 0; flex: 1; }
+.cm-map { align-self: start; width: 100%; height: min(62vh, 520px); border-radius: 16px; box-shadow: 0 0 0 1.5px #ecdcc0, 0 8px 18px -10px rgba(60,35,10,.5); cursor: pointer; touch-action: manipulation; }
+.cm-list { height: min(62vh, 520px); overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+.cm-dist { position: sticky; top: 0; z-index: 1; background: var(--paper); padding: 6px 4px 4px; font-size: 12px; font-weight: 800; color: #8a6a4c; text-transform: uppercase; letter-spacing: .04em; }
+.cm-row { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; border: 1.5px solid transparent; background: rgba(255,251,242,.9); text-align: left; font-weight: 650; color: #3c2a1a; }
+.cm-row.on { border-color: var(--coral); background: #fff3ea; }
+.cm-row:focus-visible, .cm-x:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.cm-foot { display: flex; align-items: center; gap: 10px; }
+.cm-info { flex: 1; font-size: 14px; font-weight: 650; color: #5b3a22; min-width: 0; }
+.cm-go[disabled] { opacity: .45; }
+@media (max-height: 500px) { .cm-map, .cm-list { height: calc(100vh - 150px); } .cm-head h2 { font-size: 16px; } }
+@media (max-width: 600px) { .cm-body { grid-template-columns: 1fr; } .cm-map { height: 42vh; } .cm-list { height: 26vh; } }
