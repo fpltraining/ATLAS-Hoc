@@ -71,10 +71,10 @@ var G = window.G || (window.G = {});
   /* thư viện 3D (three.js ~600 KB) và js/world3d.js chỉ nạp khi vào thành phố (taste-skill perf: mở app nhẹ hơn);
      nạp sẵn ở nền vài giây sau khi mở app để lúc bấm "Vào Brightford" không phải chờ. SW giữ sẵn hai tệp này để chạy offline. */
   var goCity0 = G.goCity, load3dQ = null;
-  /* thành phố 3D thật (bản thử khu Nhà mình, anh Han 17/12/2026): bật ở Sảnh → Cài đặt, lưu trong máy này */
-  G.real3dOn = function () { try { return localStorage.getItem('cl-real3d') === '1'; } catch (e) { return false; } };
+  /* thành phố 3D thật (anh Han 17/12/2026): bật sẵn cho mọi máy (anh Han 18/12/2026), máy yếu tắt ở Sảnh → Cài đặt, lưu trong máy này ('0' = tắt) */
+  G.real3dOn = function () { try { return localStorage.getItem('cl-real3d') !== '0'; } catch (e) { return true; } };
   G.setReal3d = function (on) {
-    try { if (on) localStorage.setItem('cl-real3d', '1'); else localStorage.removeItem('cl-real3d'); } catch (e) {}
+    try { localStorage.setItem('cl-real3d', on ? '1' : '0'); } catch (e) {}
     if (window.G.W3D && G.W3D.ready) location.reload();   // bản 3D đã dựng: nạp lại trang để dựng theo cách mới
   };
   function need3d(cb) {
