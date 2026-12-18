@@ -81,7 +81,7 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
 {
   const vm = await import('node:vm');
   const ctx = { console }; ctx.window = ctx; ctx.G = {}; vm.createContext(ctx);
-  for (const f of ['game/data/en_a1.js', 'game/data/en_a1_more.js', 'game/data/en_found.js', 'game/data/en_a2.js', 'game/data/en_b1.js', 'game/data/cert_en.js', 'game/data/final_en.js', 'game/data/life.js', 'game/data/life_morning.js', 'game/data/life_school.js', 'game/data/life_after.js', 'game/data/practice_en.js', 'game/data/placement_en.js', 'game/data/pron_en.js', 'game/data/fix_en.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
+  for (const f of ['game/data/en_a1.js', 'game/data/en_a1_more.js', 'game/data/en_found.js', 'game/data/en_a2.js', 'game/data/en_a2_more.js', 'game/data/en_b1.js', 'game/data/en_b1_more.js', 'game/data/cert_en.js', 'game/data/final_en.js', 'game/data/life.js', 'game/data/life_morning.js', 'game/data/life_school.js', 'game/data/life_after.js', 'game/data/life_vi.js', 'game/data/life_b1.js', 'game/data/practice_en.js', 'game/data/placement_en.js', 'game/data/pron_en.js', 'game/data/fix_en.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
   const FEM = { emma: 1, lily: 1, rosa: 1, anna: 1, mom: 1, mia: 1, nora: 1, pat: 1, kim: 1, zoe: 1, lee: 1, ivy: 1, grace: 1 };
   // bắt lỗi câu (game/data/fix_en.js): câu đúng
   (ctx.G.FIX_EN || []).forEach((x, i) => add('en', ctx.G.fixSentence(x), alt(i)));
@@ -135,7 +135,37 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
   }
   // thi chứng chỉ phần nói (data/cert_en.js): câu người kia hỏi và câu mẫu
   for (const list of Object.values(ctx.G.CERT_SPEAK || {})) for (const f of list) { add('en', f.q, FEM[f.npc] ? 'f' : 'm'); f.sample.forEach((t) => add('en', t, 'm')); }
+  // từ theo chủ đề (game/data/topic_en.json): từ và câu ví dụ
   {
+    const TP = J('game/data/topic_en.json').t;
+    let i = 0;
+    for (const rows of Object.values(TP)) for (const r of rows) { add('en', r[0]); add('en', r[4], alt(i++)); }
+  }
+  // Góc của Bé, Bé 2 (game/data/kid_en_index.js, js/kid.js): từ, câu của buổi, chữ cái, hỏi đáp, truyện, nói chuyện ngoài phố
+  {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'game/data/kid_en_index.js'), 'utf8'), ctx);
+    const K = ctx.G.KID_EN;
+    const fill = (t, w) => { const x = t.replace(/\{a\}/g, w.a || '').replace(/\{w\}/g, w.w).replace(/\{vi\}/g, w.vi).replace(/\s+/g, ' ').replace(/ ([.?!,])/g, '$1').trim(); return x.charAt(0).toUpperCase() + x.slice(1); };
+    const all = K.sessions.concat(K.b2 || []);
+    const NOT_THING = { 'be-01': 1, 'be-02': 1, 'be-03': 1, 'be-11': 1, 'be-12': 1 };   // như js/kid.js
+    for (const s of all) {
+      const thing = !NOT_THING[s.id];
+      for (const w of s.words) { add('en', w.w, 'f'); if (thing && (s.lv !== 2 || w.a)) add('en', `Where is the ${w.w}?`, 'f'); if (w.a) add('en', fill("It's {a} {w}.", w), 'f'); }
+      if (s.say) add('en', s.say, 'f');
+      for (const L of s.letters || []) {
+        const ws = s.words.filter((w) => (w.l ? w.l === L.k : w.w.toLowerCase().indexOf(L.k) === 0));
+        add('en', L.k.length === 1 ? `${L.k.toUpperCase()}. ${L.k.toUpperCase()} is for ${ws[0] ? ws[0].w : ''}. ${ws.map((w) => w.w).join(', ')}.` : `${ws.map((w) => w.w).join(', ')}.`, 'f');
+      }
+      if (s.qa) for (const w of s.words) if (w.a) { add('en', fill(s.qa.q, w), 'f'); add('en', fill(s.qa.a, w), 'f'); }
+      for (const l of s.story || []) add('en', l.en, 'f');
+      if (s.sq) add('en', s.sq.q, 'f');
+    }
+    for (const t of ['Great job!', 'Well done!', 'Super!', 'Good job!', 'Yes! You did it!', "What's this?", 'Yes! Here it is!', 'Goodbye! See you!', 'Hello!', 'Goodbye!']) add('en', t, 'f');
+    const wsrc = fs.readFileSync(path.join(ROOT, 'game/js/world.js'), 'utf8');
+    const npcs = wsrc.slice(wsrc.indexOf('G.NPCS = {'), wsrc.indexOf('\n};', wsrc.indexOf('G.NPCS = {')));
+    const names = [...npcs.matchAll(/name: '([^']+)'/g)];
+    for (const v of Object.values(ctx.G.NPC_MORE || {})) names.push([0, v.name]);
+    for (const m of names) { const nm = m[1].replace(/^(Hiệu trưởng|Chef|Dr\.|Mr\.|Mrs\.|Ms\.|Officer)\s+/, ''); if (/^[\x20-\x7e]+$/.test(nm)) add('en', `Hello! I am ${nm}.`, 'f'); }
   }
   // câu cố định trong js/ride.js, js/flight.js, js/grad.js (câu tiếng Anh viết hoa đầu, kết thúc bằng . ? !)
   for (const f of ['game/js/ride.js', 'game/js/flight.js']) {
@@ -157,8 +187,11 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
   for (const g of ['Morning!', 'Hey there!', 'Evening!']) add('en', `${g} Where you headed?`);
   // câu người đi đường nói (engine.js, LINES)
   const eng = fs.readFileSync(path.join(ROOT, 'game/js/engine.js'), 'utf8');
-  const lb = eng.slice(eng.indexOf('var LINES = ['), eng.indexOf('];', eng.indexOf('var LINES = [')));
-  [...lb.matchAll(/\['((?:[^'\\]|\\.)*)', '/g)].forEach((m, i) => add('en', m[1].replace(/\\'/g, "'"), alt(i)));
+  for (const nmL of ['var LINES = [', 'var RAIN_LINES = [']) {   // câu thường và câu khi trời mưa
+    const lb = eng.slice(eng.indexOf(nmL), eng.indexOf('];', eng.indexOf(nmL)));
+    [...lb.matchAll(/\['((?:[^'\\]|\\.)*)', '/g)].forEach((m, i) => add('en', m[1].replace(/\\'/g, "'"), alt(i)));
+  }
+  add('en', 'Nice to meet you.');   // nghe thử tốc độ đọc (lobby.js)
 }
 
 // Trường Lạc trấn (tiếng Trung trong game): buổi học HSK 1–5 (game/data/zh_*.js, dựng bằng tools/build-zh-game.mjs), hội thoại với người dân.
@@ -192,6 +225,17 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
     add('zh', f.q, FEMZ[f.npc] ? 'f' : 'm');
     for (const s of f.sample) for (const nm of ['Han', 'Minh', 'Kai']) add('zh', s.replace(/\{name\}/g, nm), 'm');
   }
+  // viết chữ Hán (js/write.js): đọc từng chữ — chữ mới của bài, chữ trong từ của bài, 20 chữ nền tảng
+  {
+    const chars = new Set(['一', '二', '三', '十', '人', '大', '口', '中', '日', '月', '山', '水', '火', '木', '女', '子', '小', '上', '下', '不']);
+    for (const R of Object.values(ctx.G.ROOMS || {})) {
+      if (R.lang !== 'zh') continue;
+      for (const c of R.newChars || []) chars.add(c);
+      for (const it of R.items || []) for (const c of String(it.zh || '')) if (/[一-鿿]/.test(c)) chars.add(c);
+    }
+    for (const c of chars) add('zh', c);
+  }
+  add('zh', '很高兴认识你。');   // nghe thử tốc độ đọc (lobby.js)
   // lời cô Vương trong code (js/lesson.js, js/zh.js, js/grad.js): đọc phần chữ Hán
   for (const t of ['很好！', '练得很好！', '没关系，多练习就好了！', '你好！欢迎来到汉语学院。']) add('zh', t, 'f');
   for (const nm of ['Han', 'Minh', 'Kai']) for (const lv of ['基础', 'HSK二级', 'HSK四级', 'HSK五级']) add('zh', '恭喜你，' + nm + '！你通过了' + lv + '的考试，继续加油！', 'f');   // js/grad.js

@@ -31,13 +31,14 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = 'http://127.0.0.1:' + server.address().port + '/game/';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const report = [], problems = [];
+const report = [], problems = [], ttsMiss = new Set();   // ttsMiss: câu đọc bằng giọng máy (chưa có tệp Kokoro)
 
 async function page(dev, save) {
   const ctx = await browser.newContext({ ...devices[dev], serviceWorkers: 'block' });
   // Supabase giả: không gửi gì ra ngoài
   await ctx.route('**/*supabase.co/**', (r) => r.fulfill({ status: /app_events/.test(r.request().url()) ? 201 : 200, contentType: 'application/json', body: /settings/.test(r.request().url()) ? '{"external":{"google":false}}' : '[]' }));
   await ctx.addInitScript(DRV);
+  await ctx.exposeFunction('__qaMiss', (lang, t) => { if (lang === 'en' || lang === 'zh') ttsMiss.add(lang + ' | ' + t); });
   if (save) await ctx.addInitScript((s) => { if (!localStorage.getItem('qa-seed')) { localStorage.setItem('qa-seed', 1); localStorage.setItem('thegioi-save-v1', JSON.stringify(s)); } }, save);
   const p = await ctx.newPage();
   const errs = [], fails = [];
@@ -504,6 +505,7 @@ if (!ONLY || ONLY === 'moi') {
 if (!ONLY || ONLY === 'dau-ra') await outcome();
 if (!ONLY || ONLY === 'quet') await crawl();
 await browser.close(); server.close();
+if (ttsMiss.size) { fs.writeFileSync(path.join(OUT, 'giong-may.txt'), [...ttsMiss].join('\n')); report.push('Câu đọc bằng giọng máy (chưa có Kokoro): ' + ttsMiss.size + ' (danh sách: ' + path.join(OUT, 'giong-may.txt') + ')'); }
 console.log(report.map((r) => '· ' + r).join('\n'));
 console.log(problems.length ? '\n✗ ' + problems.length + ' vấn đề:\n' + [...new Set(problems)].map((x) => '  - ' + x).join('\n') : '\n✓ Đạt: học được trọn từ đầu, không lỗi JS, không tệp hỏng');
 process.exit(problems.length ? 1 : 0);
