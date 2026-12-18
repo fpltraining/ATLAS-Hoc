@@ -56,7 +56,7 @@ var G = window.G || (window.G = {});
   G.introStory = function (cb) {
     var lines = [
       G.S.nhanVat === 'kai' ? 'Chào ' + G.playerName() + '! Bạn là một robot nhỏ vừa được gửi tới Brightford để học tiếng Anh.'
-        : 'Chào ' + G.playerName() + '! Mình là Kai, bạn robot sẽ đi cùng bạn.',
+        : 'Chào ' + G.playerName() + '! Mình là Kai, bạn robot đứng trước nhà bạn. Cần gì cứ quay về hỏi mình nhé!',
       'Bạn vừa chuyển tới Brightford, một thị trấn nhỏ ở nước Mỹ tương lai. Ở đây ai cũng nói tiếng Anh.',
       'Hôm nay là ngày đầu đi học ở Trường Anh ngữ. Nhà bạn ở khu phố Maple, trường ở trung tâm.',
       'Đi bộ sang Trung tâm tới trường, hoặc ra bến xe buýt nghe thông báo trạm bằng tiếng Anh và xuống đúng trạm nhé!'

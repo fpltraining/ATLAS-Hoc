@@ -302,7 +302,7 @@ var G = window.G || (window.G = {});
       gm.rotation.x = -Math.PI / 2; gm.position.set((d.ox + s.w / 2) * U, 0, (d.oy + s.h / 2) * U); gm.receiveShadow = true; SC.add(gm);
     });
     buildShadows();
-    R3ON = !!(G.R3 && G.R3.on() && W3.city === 'en');   // thành phố 3D thật (bản thử, real3d.js): khu Nhà mình dựng bằng mô hình 3D
+    R3ON = !!(G.R3 && G.R3.on());   // thành phố 3D thật (bản thử, real3d.js): Brightford và Trường Lạc trấn dựng bằng mô hình 3D
     if (R3ON) G.R3.init({ SC: SC, U: U, R: R, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove });
     DIST.forEach(buildDistrict);
     buildCountry();
@@ -413,6 +413,7 @@ var G = window.G || (window.G = {});
       }
     });
     ((G.PEOPLE && G.PEOPLE[d.id]) || []).forEach(function (o) {
+      if (G.guideOff && G.guideOff(o)) return;
       var n = G.NPCS[o.npc], e = { o: o, d: d, bub: talkBubble() };
       if (r3 && G.R3.person(d, o, e)) return;
       if (o.bimg) {   // tiệm nhỏ có hình toà nhà: người bán ở bên trong
@@ -453,11 +454,11 @@ var G = window.G || (window.G = {});
     return { x: (d.ox + d.s.w / 2) * U, z: (d.oy + d.s.h / 2) * U };
   }
   function buildTown() {
-    if (W3.city === 'zh') return;   // người đi đường Brightford không sang Trường Lạc trấn; ở đó có 8 người dân đứng ở nơi nói chuyện
+    if (W3.city === 'zh' && !R3ON) return;   // người đi đường giấy là người Brightford; Trường Lạc trấn chỉ có người đi đường VRoid khi bật 3D thật
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
-      var r3p = R3ON && G.R3.people() && G.R3.on(d), n = r3p ? 0 : d.id === 'home_en' ? 4 : 6;
-      if (r3p) G.R3.walkers(d, d.id === 'home_en' ? 3 : 4);   // người đi đường VRoid
+      var r3p = R3ON && G.R3.people() && G.R3.on(d), n = r3p || W3.city === 'zh' ? 0 : d.id === 'home_en' ? 4 : 6;
+      if (r3p) G.R3.walkers(d, d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
         w.d = d; w.wait = Math.random() * 2; w.sp = 1.0 + Math.random() * 0.35; w.t = Math.random() * 3; w.talkCd = 6 + Math.random() * 14; w.sayT = 0;
@@ -811,7 +812,7 @@ var G = window.G || (window.G = {});
     if (base !== 'r3') addUmbrella(P3, who === 'kai' ? 3 : 0);
     if (K3) { SC.remove(K3.g); SC.remove(K3.blob); if (K3.um) SC.remove(K3.um); K3 = null; }
     var bud = W3.city === 'zh' && G.hasWalk && G.hasWalk('long', 'down') ? 'long' : 'kai';   // Trường Lạc trấn: rồng con Tiểu Long đi theo
-    if (who !== bud) {
+    if (who !== bud && G.KAI_FOLLOW) {   // Kai không đi theo nữa (engine.js G.KAI_FOLLOW): đứng trước nhà như người dân
       if (G.hasWalk && G.hasWalk(bud, 'down')) K3 = walker(bud, 0, 0, 86, 490 / 512);
       else { K3 = { base: null, x: 0, z: 0, dir: 'down', t: 0, S: 82 }; K3.g = card(bud + '_follow.png', 0, 0, 82, 497 / 512, { own: true, pop: false }); K3.blob = blob(0.18); }
     }

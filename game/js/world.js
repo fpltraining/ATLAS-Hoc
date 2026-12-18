@@ -8,6 +8,8 @@ G.NPCS = {
   lily: { name: 'Mrs. Lily', img: 'npc_lily.png', role: 'Giáo viên phòng A1-3' },
   sam: { name: 'Chef Sam', img: 'npc_sam.png', role: 'Giáo viên phòng A1-4' },
   kai: { name: 'Hiệu trưởng Kai', img: 'kai_follow.png', role: 'Hiệu trưởng, phòng thi cuối cấp A1' },
+  kaig: { name: 'Kai', img: 'kai_down.png', role: 'Bạn robot đứng trước nhà, chỉ việc tiếp theo' },
+  longg: { name: 'Tiểu Long', img: 'long_down.png', role: 'Rồng con đứng trước nhà ở Trường Lạc trấn, chỉ việc tiếp theo' },
   leo: { name: 'Leo', img: 'npc_leo.png', role: 'Pha chế ở quán cà phê' },
   rosa: { name: 'Mrs. Rosa', img: 'npc_rosa.png', role: 'Bán hoa quả ở chợ' },
   anna: { name: 'Dr. Anna', img: 'npc_anna.png', role: 'Bác sĩ ở bệnh viện' },

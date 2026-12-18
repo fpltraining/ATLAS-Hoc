@@ -871,6 +871,9 @@ html:not(.in-city) .rotate { display: none !important; }
 .bike-btn.on { border-color: #e07a3c; }
 .bike-btn:focus-visible { outline: 2px solid #e07a3c; outline-offset: 2px; }
 @media (max-height: 520px) { .bike-btn { right: calc(max(12px, env(safe-area-inset-right)) + 104px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); width: 60px; height: 60px; font-size: 10px; } .bike-btn .ic3 { width: 28px; height: 28px; } }
+/* nút Nói chuyện / Vào … hiện ở góc phải dưới: nút xe đạp nhích lên trên, không che chữ */
+html.act-on .bike-btn { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 66px); }
+@media (max-height: 520px) { html.act-on .bike-btn { right: calc(max(16px, env(safe-area-inset-right)) + 4px); bottom: calc(max(40px, env(safe-area-inset-bottom)) + 62px); } }
 @media (max-height: 520px) { .cam-reset { right: calc(max(12px, env(safe-area-inset-right)) + 84px); top: calc(max(6px, env(safe-area-inset-top)) + 60px); width: 40px; height: 40px; font-size: 19px; } }
 
 /* ---------- thẻ "Kế hoạch của bạn" (G.goalCard: kết quả đầu vào, Sảnh) ---------- */
