@@ -316,7 +316,7 @@ var G = window.G || (window.G = {});
       c.g.add(o); c.o = o;
       c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
       c.sb = springs(v, k.to);
-      c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
+      c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
       o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) { for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { c.face = x; c.blinkI = x.morphTargetDictionary[nm]; } } });
       if (pk) pickable(o, pk);
       c.mix = new THREE.AnimationMixer(o);
@@ -343,7 +343,7 @@ var G = window.G || (window.G = {});
     if (!c.mix) return;
     if (c.q0) for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.legs[j].quaternion.copy(c.q0[j]);   // bỏ độ xoay đạp xe của khung trước
     c.mix.update(dt);
-    if (c.bike && c.bike.mix) pedal(c, dt); else c.q0 = null;
+    if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); feet(c); grip(c, 0); grip(c, 1); } else c.q0 = null;
     var dx = c.x - FX, dz = c.z - FZ, near = dx * dx + dz * dz < NEAR2;
     c.o.visible = near || dx * dx + dz * dz < NEAR2 * 2.2;
     if (!near) return;
@@ -386,18 +386,21 @@ var G = window.G || (window.G = {});
 
   /* ---------- xe đạp (anh Han 18/12/2026: đạp xe dạo phố như GTA) ----------
      Xe đạp hoạt hình của Clint Bellanger (CC-BY 3.0, có xương và động tác đạp, chuyển sang .glb bằng Blender).
-     Người ngồi dáng cầm lái ('drive'), chân đạp theo bàn đạp bằng cách xoay đùi, cẳng chân (pedal); đi nhanh gấp BIKE.k */
-  var ME = null, BIKE = R3.BIKE = { k: 2.1, len: 1.28, seat: 0.21, dz: 0.3, spin: 0.62, col: 0x4f9a8c };
+     Người ngồi dáng cầm lái ('drive'), hông đặt đúng trên yên (seatFix), cúi lưng (pedal), chân bám bàn đạp và tay nắm tay lái bằng IK hai đoạn (feet, grip); đi nhanh gấp BIKE.k */
+  /* số đo từ mô hình (Blender, xe dài len 1,46): giữa yên z -0,29, mặt yên cao 0,81; tay nắm x ±0,34, z 0,26, cao 0,95.
+     hy, hz: khớp hông người ngay trên giữa yên (seatFix); gx, gy, gz: cổ tay ngay sau tay nắm (grip);
+     fx, fy, fz: cổ chân so với trục bàn đạp (feet) */
+  var ME = null, BIKE = R3.BIKE = { k: 2.1, len: 1.46, hy: 0.86, hz: -0.29, gx: 0.28, gy: 0.9, gz: 0.19, fx: 0.15, fy: 0.07, fz: -0.05, spin: 0.62, col: 0x4f9a8c };
   R3.bikeOn = function () { return !!(ME && ME.bike); };
   R3.setBike = function (on) {
     if (!ME || !ME.o || !!ME.bike === !!on) return;
     if (!on) {
       if (ME.bike.h) ME.g.remove(ME.bike.h);
-      ME.bike = null; ME.o.position.y = 0; G.setBikeK(1);
+      ME.bike = null; ME.o.position.set(0, 0, 0); G.setBikeK(1);
       return;
     }
     var bk = ME.bike = { h: new THREE.Group() };
-    ME.g.add(bk.h); bk.h.position.z = BIKE.dz; ME.o.position.y = BIKE.seat; G.setBikeK(BIKE.k);
+    ME.g.add(bk.h); G.setBikeK(BIKE.k);
     bikeModel(function (g) {
       if (ME.bike !== bk) return;
       var k = skClone(g.scene), o = k.o;
@@ -407,6 +410,7 @@ var G = window.G || (window.G = {});
       }); });
       fit(o, { w: BIKE.len });
       bk.h.add(o);
+      o.traverse(function (n) { if (n.name === 'PedalLeft') bk.pl = n; else if (n.name === 'PedalRight') bk.pr = n; });
       bk.mix = new THREE.AnimationMixer(o);
       if (g.animations[0]) { bk.act = bk.mix.clipAction(g.animations[0]); bk.act.play(); }
     });
@@ -419,22 +423,64 @@ var G = window.G || (window.G = {});
       BIKEG = g; var q = BIKEQ; BIKEQ = []; q.forEach(function (f) { f(g); });
     }, null, function () { BIKEQ = []; });
   }
-  /* chân đạp: đùi, cẳng chân, bàn chân xoay theo vòng bàn đạp (hai chân lệch nửa vòng) */
-  var QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), PED = R3.PED = { s: -0.35, u0: 0, u: 0.28, l0: 0, l: 0.42, f0: 0, f: 0.18 };
+  /* đặt hông người đúng trên giữa yên mỗi khung (dáng cầm lái lấy từ động tác lái ô tô nên hông lệch, nhún): người, xe thẳng hàng */
+  var V1 = new THREE.Vector3();
+  function seatFix(c) {
+    var hp = c.legs[7]; if (!hp) return;
+    c.g.updateMatrixWorld(true);
+    hp.getWorldPosition(V1); c.g.worldToLocal(V1);
+    c.o.position.x -= V1.x; c.o.position.y += BIKE.hy - V1.y; c.o.position.z += BIKE.hz - V1.z;
+    c.o.updateMatrixWorld(true);
+  }
+  /* hai tay nắm tay lái: IK hai đoạn (vai → khuỷu → cổ tay), khuỷu chĩa ra ngoài và xuống */
+  var VS = new THREE.Vector3(), VE = new THREE.Vector3(), VW = new THREE.Vector3(), VT = new THREE.Vector3(), VP = new THREE.Vector3(), VD = new THREE.Vector3(), V2 = new THREE.Vector3(),
+    QA = new THREE.Quaternion(), QB = new THREE.Quaternion();
+  function aim(b, from, to) {   // xoay xương b (trong thế giới) cho hướng from thành hướng to
+    QA.setFromUnitVectors(from.normalize(), to.normalize());
+    b.getWorldQuaternion(QB); QB.premultiply(QA);
+    b.parent.getWorldQuaternion(QA); b.quaternion.copy(QA.invert().multiply(QB));
+    b.updateMatrixWorld(true);
+  }
+  /* IK hai đoạn: xương gốc r → xương giữa m → đầu mút e tới điểm T (toạ độ thế giới); pole: hướng gập (khuỷu, đầu gối) theo toạ độ người */
+  function ik(c, r, m, e, T, px, py, pz) {
+    r.getWorldPosition(VS); m.getWorldPosition(VE); e.getWorldPosition(VW);
+    var a = VS.distanceTo(VE), b = VE.distanceTo(VW);
+    VD.subVectors(T, VS); var d = Math.max(0.05, Math.min(a + b - 0.002, VD.length())); VD.normalize();
+    var ca = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), sa = Math.sqrt(1 - ca * ca);
+    VP.set(px, py, pz).transformDirection(c.g.matrixWorld);
+    VP.addScaledVector(VD, -VP.dot(VD)).normalize();
+    V2.copy(VS).addScaledVector(VD, a * ca).addScaledVector(VP, a * sa);
+    aim(r, VE.clone().sub(VS), V2.clone().sub(VS));
+    m.getWorldPosition(VE); e.getWorldPosition(VW);
+    aim(m, VW.clone().sub(VE), VT2.copy(T).sub(VE));
+  }
+  var VT2 = new THREE.Vector3();
+  function grip(c, side) {   // tay nắm tay lái
+    var L = c.legs, sx = side ? -1 : 1;   // tay trái ở phía +x của người (mặt nhìn +z)
+    if (!L[8 + side * 3] || !L[9 + side * 3] || !L[10 + side * 3]) return;
+    VT.set(sx * BIKE.gx, BIKE.gy, BIKE.gz); c.g.localToWorld(VT);
+    ik(c, L[8 + side * 3], L[9 + side * 3], L[10 + side * 3], VT, sx * 0.7, -1, -0.4);
+  }
+  function feet(c) {   // bàn chân theo bàn đạp thật của xe (xương PedalLeft / PedalRight)
+    var bk = c.bike, L = c.legs;
+    for (var side = 0; side < 2; side++) {
+      var pd = side ? bk.pr : bk.pl, sx = side ? -1 : 1;
+      if (!pd || !L[side * 2] || !L[side * 2 + 1] || !L[4 + side]) continue;
+      pd.getWorldPosition(VT); c.g.worldToLocal(VT);
+      VT.x = sx * BIKE.fx; VT.y += BIKE.fy; VT.z += BIKE.fz; c.g.localToWorld(VT);
+      ik(c, L[side * 2], L[side * 2 + 1], L[4 + side], VT, sx * 0.12, 0.35, 1);
+    }
+  }
+  /* dáng ngồi: cúi lưng, ngực tới tay lái; giữ độ xoay gốc để khung sau trả về */
+  var QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), PED = R3.PED = { s: -0.55, c: -0.3, n: 0.55 };
   function pedal(c, dt) {
     var bk = c.bike; bk.mix.update(dt);
     // bộ trộn động tác chỉ ghi lại xương khi giá trị đổi: giữ độ xoay gốc để khung sau trả về trước khi cộng thêm
     if (!c.q0) c.q0 = c.legs.map(function () { return new THREE.Quaternion(); });
     for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.q0[j].copy(c.legs[j].quaternion);
-    var ph = bk.act ? bk.act.time / bk.act.getClip().duration * Math.PI * 2 : 0;
     if (c.legs[6]) { QX.setFromAxisAngle(AX, PED.s); c.legs[6].quaternion.premultiply(QX); }   // cúi người tới tay lái
-    for (var s = 0; s < 2; s++) {
-      var a = ph + s * Math.PI, ul = c.legs[s * 2], ll = c.legs[s * 2 + 1], ft = c.legs[4 + s];
-      if (!ul || !ll) continue;
-      QX.setFromAxisAngle(AX, PED.u0 + PED.u * Math.sin(a)); ul.quaternion.premultiply(QX);
-      QX.setFromAxisAngle(AX, PED.l0 + PED.l * Math.sin(a + 1.3)); ll.quaternion.premultiply(QX);
-      if (ft) { QX.setFromAxisAngle(AX, PED.f0 + PED.f * Math.sin(a + 0.4)); ft.quaternion.premultiply(QX); }
-    }
+    if (c.legs[14]) { QX.setFromAxisAngle(AX, PED.c); c.legs[14].quaternion.premultiply(QX); }
+    if (c.legs[15]) { QX.setFromAxisAngle(AX, PED.n); c.legs[15].quaternion.premultiply(QX); }   // ngẩng đầu nhìn đường
   }
 
   /* ---------- người đi đường 3D ---------- */
