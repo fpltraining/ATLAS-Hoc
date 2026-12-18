@@ -391,7 +391,7 @@ async function zhFlow() {
     && zx.dv.lv >= 1 && zx.dv.start && zx.wkr && zx.wkr.tong >= 60 && zx.cert;
   report.push(`Trường Lạc trấn · Học viện: ${zx.hall.floors} tầng; Nền tảng 1 (nghe chọn pinyin) ${zx.p.n01 ? zx.p.n01.diem + '/10' : 'CHƯA QUA'}; HSK1 bài 1 ${zx.p.l001 ? zx.p.l001.diem + '/10' : 'CHƯA QUA'} (tải ${zx.p.c1 ? 'đúng' : 'THIẾU'} tệp cấp 1${zx.p.c3 ? ', TẢI THỪA cấp 3' : ''}); hội thoại ${zx.talk === 'done' ? 'xong, pinyin ' + zx.talkPy + ' dòng' : 'dừng ở "' + zx.talk + '"'}; bài đo ${zx.dv.lv !== undefined ? 'cấp ' + zx.dv.lv + ' → bắt đầu ' + zx.dv.start : 'CHƯA XONG'}; kiểm tra tuần ${zx.wkr ? zx.wkr.tong + '/100' : 'CHƯA XONG'}; thi Nền tảng ${zx.cert ? 'có chứng chỉ, hiểu ' + zx.cert.diem + '/' + zx.cert.tong : 'CHƯA ĐẠT (' + zx.ex + ')'}`);
   if (!ok2) problems.push('Trường Lạc trấn: Học viện / hội thoại / bài đo / thi chưa chạy hết');
-  // bản đồ 3D Trường Lạc trấn (data/city_zh.js): vào từ nút đất sét ở Sảnh, Tiểu Long nói, đi qua 3 khu,
+  // bản đồ 3D Trường Lạc trấn (data/city_zh.js): vào từ nút đất sét ở Sảnh, cô Tiểu Vũ nói, đi qua 3 khu,
   // nói chuyện với Tiểu Mỹ ở cổng Học viện, vào Học viện mở bảng phòng học, về Sảnh
   await P.ev(() => { const b = [].filter.call(document.querySelectorAll('button.clay-btn'), (x) => /Trường Lạc/.test(x.textContent))[0]; b.click(); });
   await wait(7000); await P.shot('zh-10-city');
@@ -420,9 +420,9 @@ async function zhFlow() {
   await P.ev(() => { G.closeLesson(); G.goLobby(); }); await wait(900);
   const outOk = city.out.s === 'oldtown_zh' && city.out.x < -300 && city.out.out > 0 && city.out.far >= 8 && city.out.farShown >= 8 && city.out.country > 150
     && city.out.limit === false && /Đồng cỏ/.test(city.out.radar) && city.edge < -1200 && city.edge > -1530 && city.back.x > 0 && city.back.out === 0;
-  const cityOk = city.c === 'zh' && city.d3 && city.s === 'oldtown_zh' && city.face === 'long_face.png' && /Học viện/.test(city.goal || '')
+  const cityOk = city.c === 'zh' && city.d3 && city.s === 'oldtown_zh' && city.face === 'yu_face.png' && /Học viện/.test(city.goal || '')
     && city.walk.join() === 'center_zh,newtown_zh,oldtown_zh' && /Tiểu Mỹ/.test(city.near || '') && /bạn cùng lớp/.test(city.talk || '') && /Học viện Hán ngữ/.test(city.hall || '') && outOk;
-  report.push(`Trường Lạc trấn · bản đồ 3D: ${city.d3 ? '3D' : '2D'}, vào ${city.s}, Tiểu Long ${city.face === 'long_face.png' ? 'nói' : 'CHƯA'}; ghim "${city.goal}"; đi qua ${city.walk.join(' → ')}; ${city.near} → ${city.talk || 'KHÔNG MỞ'}; Học viện → ${city.hall}`);
+  report.push(`Trường Lạc trấn · bản đồ 3D: ${city.d3 ? '3D' : '2D'}, vào ${city.s}, cô Tiểu Vũ ${city.face === 'yu_face.png' ? 'nói' : 'CHƯA'}; ghim "${city.goal}"; đi qua ${city.walk.join(' → ')}; ${city.near} → ${city.talk || 'KHÔNG MỞ'}; Học viện → ${city.hall}`);
   report.push(`Trường Lạc trấn · đồng cỏ: ra tới x ${city.out.x} (cách phố ${city.out.out} px, bản đồ nhỏ "${city.out.radar}"), ${city.out.country} cây đá, núi xa ${city.out.farShown}/${city.out.far} tấm; tới mép dừng ở x ${city.edge}${city.out.limit === false ? ', quá mép bị chặn' : ', QUÁ MÉP VẪN ĐI ĐƯỢC'}; quay về ${city.back.s} x ${city.back.x}${outOk ? '' : ' · CHƯA ĐẠT'}`);
   if (!cityOk) problems.push('Trường Lạc trấn: bản đồ 3D chưa chạy hết' + (outOk ? '' : ' (đồng cỏ ngoài phố)'));
   // về Brightford: hồ sơ tiếng Anh còn nguyên
