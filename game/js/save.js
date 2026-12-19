@@ -57,7 +57,7 @@ var G = window.G || (window.G = {});
      nằm trong G.R.zh. G.S là hồ sơ đang học: mọi phần của game vẫn đọc ghi G.S nên XP, chuỗi ngày học, rank, phòng,
      kho ôn, ngày học, bài đầu vào, mốc thời gian… của mỗi thứ tiếng tách riêng. Lưu, sao lưu, đồng bộ mây đi theo cả bản gốc.
      Danh tính (nhân vật, tên, micro) dùng chung: đổi ở thứ tiếng nào cũng đổi cả hai. */
-  var SHARE = ['nhanVat', 'ten', 'avatar', 'micro'];
+  var SHARE = ['nhanVat', 'ten', 'avatar', 'micro', 'ngoai'];   // ngoai: nhân vật 3D (create.js)
   function zhOf(R) {
     if (!R.zh || R.zh.v !== 1) {
       var z = blank(), cd = JSON.parse(JSON.stringify(R.caiDat || {}));

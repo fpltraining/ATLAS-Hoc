@@ -927,7 +927,7 @@ var G = window.G || (window.G = {});
       AMB.duckT -= dt;
       if (AMB.duckT <= 0) {
         AMB.duckT = 6 + Math.random() * 12;
-        var best = 1e9; for (var i = 0; i < DUCKS.length; i++) { var p = DUCKS[i].sp.position; best = Math.min(best, Math.sqrt((p.x - FX) * (p.x - FX) + (p.z - FZ) * (p.z - FZ))); }
+        var best = 1e9; for (var i = 0; i < DUCKS.length; i++) { var dk = DUCKS[i].sp || DUCKS[i].o; if (!dk) continue; var p = dk.position; best = Math.min(best, Math.sqrt((p.x - FX) * (p.x - FX) + (p.z - FZ) * (p.z - FZ))); }
         if (best < 6 && G.sfxFile) G.sfxFile('sfx_duck', 0.35 * (1 - best / 7), 0.92 + Math.random() * 0.16);
       }
     }
@@ -1036,20 +1036,21 @@ var G = window.G || (window.G = {});
   function buildRiver() {
     if (!G.RIVER || !G.WORLD3D[G.RIVER.id]) return;
     RV = G.RIVER; RV.d = G.WORLD3D[RV.id];
-    for (var i = 0; i < 8; i++) {
+    var r3 = R3ON && G.R3 && G.R3.animal; if (r3) river3d();   // 3D thật: cá, vịt 3D (không hình giấy)
+    for (var i = 0; !r3 && i < 8; i++) {
       var n = 'fish_' + (i % 4 + 1) + '.png'; if (!has(n)) continue;
       var m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(n), transparent: true, alphaTest: 0.3, depthWrite: false, opacity: 0.92 }));
       m.rotation.x = -Math.PI / 2; m.renderOrder = 2; SC.add(m);
       var sz = 46 + Math.random() * 26;
       FISH.push({ m: m, y: 40 + Math.random() * 940, v: (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 40), u: Math.random(), ph: Math.random() * 6, sz: sz, rest: 0 });
     }
-    for (var k = 1; k <= 2; k++) {
+    for (var k = 1; !r3 && k <= 2; k++) {
       if (!has('duck_' + k + '.png')) continue;
       var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('duck_' + k + '.png'), transparent: true, alphaTest: 0.3 }));
       sp.scale.set(0.62, 0.43, 1); SC.add(sp);
       DUCKS.push({ sp: sp, tn: tex('duck_' + k + '.png'), tf: texFlip('duck_' + k + '.png'), y: k === 1 ? 260 : 640, v: (k === 1 ? 1 : -1) * 18, u: 0.3 + k * 0.2, ph: k * 2 });
     }
-    if (has('fish_jump.png')) { JUMP = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('fish_jump.png'), transparent: true, alphaTest: 0.3 })); JUMP.visible = false; SC.add(JUMP); }
+    if (!r3 && has('fish_jump.png')) { JUMP = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('fish_jump.png'), transparent: true, alphaTest: 0.3 })); JUMP.visible = false; SC.add(JUMP); }
     if (has('water_sparkle.png')) {   // hai lớp lấp lánh trên lòng sông, chớp tắt xen kẽ
       var st = tex('water_sparkle.png'); st.wrapS = st.wrapT = THREE.RepeatWrapping;
       for (var L = 0; L < 2; L++) {
@@ -1068,10 +1069,62 @@ var G = window.G || (window.G = {});
       }
     }
   }
+  /* 3D thật (anh Han 19/12/2026: bỏ hình giấy): cá, vịt là mô hình 3D (real3d.js R3.animal); lấp lánh mặt nước vẫn giữ */
+  var JUMP3 = null;
+  function river3d() {
+    var i;
+    for (i = 0; i < 7; i++) (function (f, nm) {
+      FISH.push(f);
+      G.R3.animal(nm, 0.34 + Math.random() * 0.14, function (o) { o.visible = false; SC.add(o); f.o = o; });
+    })({ y: 40 + Math.random() * 940, v: (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 40), u: Math.random(), ph: Math.random() * 6 }, 'fish' + (i % 3 + 1));
+    for (i = 0; i < 3; i++) (function (k, w) {
+      DUCKS.push(k);
+      G.R3.animal('duck', w, function (o) { o.visible = false; SC.add(o); k.o = o; });
+    })({ y: [260, 640, 300][i], v: [18, -18, 16][i], u: [0.5, 0.7, 0.62][i], ph: i * 2 }, i === 2 ? 0.34 : 0.5);
+    JUMP3 = { t: -1 };
+    G.R3.animal('fish1', 0.42, function (o) { o.visible = false; SC.add(o); JUMP3.o = o; });
+  }
+  function river3dFrame(dt, near) {
+    var i;
+    for (i = 0; i < FISH.length; i++) {
+      var f = FISH[i]; if (!f.o) continue;
+      f.y += f.v * dt;
+      if (f.y < 20 || f.y > 1000) { f.v = -f.v; f.y = Math.max(20, Math.min(1000, f.y)); }
+      if (Math.random() < dt * 0.08) f.v = -f.v;   // thỉnh thoảng quay đầu
+      f.o.visible = near && !underBridge(f.y); if (!f.o.visible) continue;
+      var cc = chanAt(f.y), x = cc[0] + 16 + (cc[1] - cc[0] - 32) * (f.u + Math.sin(T * 0.5 + f.ph) * 0.12);
+      f.o.rotation.y = (f.v > 0 ? 0 : Math.PI) + Math.sin(T * 7 + f.ph) * 0.18;   // nhóm nhìn +z = xuôi theo trục y của tờ bản đồ
+      f.o.position.set((RV.d.ox + x) * U, -0.07, (RV.d.oy + f.y) * U);   // lưng nhô trên mặt nước
+    }
+    for (i = 0; i < DUCKS.length; i++) {
+      var k = DUCKS[i]; if (!k.o) continue; k.o.visible = near; if (!near) continue;
+      k.y += k.v * dt; if (k.y < 60 || k.y > 980 || underBridge(k.y + (k.v > 0 ? 40 : -40))) { k.v = -k.v; k.y += k.v * dt * 2; }
+      var ck = chanAt(k.y), xk = ck[0] + (ck[1] - ck[0]) * k.u;
+      k.o.rotation.y += ((k.v > 0 ? 0 : Math.PI) - k.o.rotation.y) * Math.min(1, dt * 3);   // quay đầu từ từ
+      k.o.rotation.z = Math.sin(T * 2 + k.ph) * 0.04;
+      k.o.position.set((RV.d.ox + xk) * U, -0.12 + Math.sin(T * 2 + k.ph) * 0.012, (RV.d.oy + k.y) * U);   // chân dưới nước
+    }
+    var J = JUMP3;
+    if (!J.o) return;
+    jumpT -= dt;
+    if (near && jumpT <= 0 && J.t < 0) {   // cá nhảy khỏi mặt nước gần người chơi
+      jumpT = 5 + Math.random() * 7;
+      var jy = Math.max(30, Math.min(990, FZ / U - RV.d.oy + (Math.random() * 2 - 1) * 260));
+      if (!underBridge(jy)) { var cj = chanAt(jy); J.t = 0; J.x = (RV.d.ox + (cj[0] + cj[1]) / 2) * U; J.z = (RV.d.oy + jy) * U; J.dir = Math.random() < 0.5 ? 1 : -1; if (G.sfxFile) G.sfxFile('sfx_fish_splash'); }
+    }
+    if (J.t >= 0) {
+      J.t += dt; var q = Math.min(1, J.t / 1.1);
+      J.o.visible = J.t < 1.1;
+      J.o.rotation.set(-Math.cos(q * Math.PI) * 0.9, J.dir > 0 ? 0 : Math.PI, 0, 'YXZ');   // ngóc đầu lên rồi chúi xuống
+      J.o.position.set(J.x, -0.1 + Math.sin(q * Math.PI) * 0.55, J.z + (q - 0.5) * 0.6 * J.dir);
+      if (J.t >= 1.1) J.t = -1;
+    }
+  }
   function updateRiver(dt) {
     if (!RV) return;
     var near = Math.abs(FX - (RV.d.ox + 768) * U) < 14, i;
-    for (i = 0; i < FISH.length; i++) {
+    if (JUMP3) river3dFrame(dt, near);
+    for (i = 0; !JUMP3 && i < FISH.length; i++) {
       var f = FISH[i];
       f.m.visible = near; if (!near) continue;
       f.y += f.v * dt;
@@ -1083,7 +1136,7 @@ var G = window.G || (window.G = {});
       f.m.rotation.z = -dir + wig; f.m.scale.set(f.sz * U, f.sz * 0.5 * U, 1);
       f.m.position.set((RV.d.ox + x) * U, 0.017, (RV.d.oy + f.y) * U);
     }
-    for (i = 0; i < DUCKS.length; i++) {
+    for (i = 0; !JUMP3 && i < DUCKS.length; i++) {
       var k = DUCKS[i]; k.sp.visible = near; if (!near) continue;
       k.y += k.v * dt; if (k.y < 60 || k.y > 980 || underBridge(k.y + (k.v > 0 ? 40 : -40))) { k.v = -k.v; k.y += k.v * dt * 2; }
       var ck = chanAt(k.y), xk = ck[0] + (ck[1] - ck[0]) * k.u;
@@ -1220,6 +1273,23 @@ var G = window.G || (window.G = {});
     camBtn();
   };
   W3.snap = function () { snap = true; };
+  /* chụp thành phố 3D từ trên cao (công cụ tools/art/map3d.mjs dựng ảnh bản đồ nhỏ, Bản đồ thành phố; anh Han 19/12/2026: bỏ bản đồ giấy):
+     vùng x0..x1, y0..y1 theo toạ độ bản đồ (px của các tờ ghép), rộng Wpx điểm ảnh; giấu biển tên, tấm giấy, chim, trời, sương */
+  W3.topShot = function (x0, y0, x1, y1, Wpx) {
+    var w = (x1 - x0) * U, h = (y1 - y0) * U, Hpx = Math.round(Wpx * h / w);
+    var cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 400);
+    cam.up.set(0, 0, -1); cam.position.set((x0 + x1) / 2 * U, 200, (y0 + y1) / 2 * U); cam.lookAt((x0 + x1) / 2 * U, 0, (y0 + y1) / 2 * U); cam.updateProjectionMatrix();
+    var hid = [];
+    function hide(o) { if (o && o.visible) { o.visible = false; hid.push(o); } }
+    POPS.forEach(function (p) { hide(p.g); }); PLATES.forEach(hide); BIRDS.forEach(function (b) { hide(b.sp); hide(b.sh); }); hide(DOME);
+    var fog = SC.fog; SC.fog = null;
+    var rt = new THREE.WebGLRenderTarget(Wpx, Hpx); rt.texture.encoding = R.outputEncoding; R.setRenderTarget(rt); R.render(SC, cam);
+    var px = new Uint8Array(Wpx * Hpx * 4); R.readRenderTargetPixels(rt, 0, 0, Wpx, Hpx, px); R.setRenderTarget(null); rt.dispose();
+    SC.fog = fog; hid.forEach(function (o) { o.visible = true; });
+    var c = document.createElement('canvas'); c.width = Wpx; c.height = Hpx; var g = c.getContext('2d'), id = g.createImageData(Wpx, Hpx);
+    for (var y = 0; y < Hpx; y++) id.data.set(px.subarray((Hpx - 1 - y) * Wpx * 4, (Hpx - y) * Wpx * 4), y * Wpx * 4);   // đọc từ dưới lên
+    g.putImageData(id, 0, 0); return c;
+  };
   W3.zoom = function (k) { if (k !== undefined) zoomK = Math.max(0.6, Math.min(1.7, k)); return zoomK; };
   /* engine gọi mỗi khung: st = { id, P, K, who, hour, wx, near, goal, target, dt } */
   W3.frame = function (st) {

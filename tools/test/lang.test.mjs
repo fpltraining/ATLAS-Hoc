@@ -21,8 +21,10 @@ eq('cài đặt nghe nhìn theo bản tiếng Anh, mốc thời gian riêng', [G
 eq('vị trí ở Trường Lạc trấn', G.S.viTri.canh, 'city_zh');
 
 G.S.xp += 50; G.S.phong['zh-hsk1-1'] = { sao: 2, diem: 9 }; G.S.chuoi = { hienTai: 1, ngayCuoi: '2026-11-25' }; G.S.ten = 'Hân';
+G.S.ngoai = { g: 'm', toc: 'c', ao: 'c', quan: 'c', giay: 'c', mat: 'vui', mu: 'cap' };
 G.save();
 const saved = JSON.parse(store['thegioi-save-v1']);
+eq('nhân vật 3D tạo ở tiếng Trung thì tiếng Anh cũng dùng', saved.ngoai && saved.ngoai.mu, 'cap');
 eq('lưu cả bản gốc: tiếng Anh giữ nguyên, tiếng Trung có tiến độ mới', [saved.xp, saved.chuoi.hienTai, saved.zh.xp, saved.zh.phong['zh-hsk1-1'].sao, saved.lang], [420, 6, 50, 2, 'zh']);
 eq('đổi tên ở tiếng Trung thì tiếng Anh cũng đổi', saved.ten, 'Hân');
 ok('mốc lưu gốc và hồ sơ cùng cập nhật', saved.luuLuc === saved.zh.luuLuc && saved.luuLuc > 100);
