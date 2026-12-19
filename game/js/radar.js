@@ -91,13 +91,15 @@ var G = window.G || (window.G = {});
     g.fillStyle = GRASS; g.fillRect(0, 0, S, S);   // đồng cỏ quanh thành phố, cùng màu nền 3D
     // ngoài phố: vẽ cả các khu liền kề (Bờ sông, Trung tâm…) theo vị trí ghép trong thành phố 3D, không hụt mép tờ bản đồ
     var W3 = G.WORLD3D, me = W3 && W3[st.id];
-    if (me) {
+    var M3 = me && G.map3dFor && G.map3dFor(st.id), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao thay tranh giấy
+    if (a3 && a3.ok) g.drawImage(a3.img, X(M3.x0 - me.ox), Y(M3.y0 - me.oy), (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
+    else if (me) {
       for (var id in W3) if (W3.hasOwnProperty(id) && id !== st.id && G.SCENES[id] && G.SCENES[id].bg) {
         var s2 = G.SCENES[id], a2 = G.asset(s2.bg); if (!a2.ok) continue;
         g.drawImage(a2.img, X(W3[id].ox - me.ox), Y(W3[id].oy - me.oy), s2.w * k, s2.h * k);
       }
     }
-    var img = sceneImage(sc);
+    var img = a3 && a3.ok ? null : sceneImage(sc);
     if (img) g.drawImage(img, 0, 0, img.width, img.height, X(0), Y(0), sc.w * k, sc.h * k);
     // nhà, tiệm, cổng: icon 3D
     var is = Math.max(14, S * 0.15);
@@ -169,7 +171,8 @@ var G = window.G || (window.G = {});
       draw();
     }
     function draw() {
-      if (cv.clientWidth) cv.style.height = Math.round(Math.max(170, Math.min(cv.clientWidth * (Y1 - Y0) / (X1 - X0) + 28, window.innerHeight * 0.62))) + 'px';   // khung vừa hình thành phố
+      var big = W3[here] && G.map3dFor && G.map3dFor(here);   // ảnh 3D phủ rộng hơn các khu: khung cao hơn, thấy cả phố quanh
+      if (cv.clientWidth) cv.style.height = Math.round(Math.max(170, Math.min(cv.clientWidth * (Y1 - Y0) / (X1 - X0) * (big ? 1.6 : 1) + 28, window.innerHeight * 0.62))) + 'px';   // khung vừa hình thành phố
       var css = cv.clientWidth, ch = cv.clientHeight; if (!css || !ch) return;
       var dpr = Math.min(2, window.devicePixelRatio || 1), Wp = Math.round(css * dpr), Hp = Math.round(ch * dpr);
       if (cv.width !== Wp || cv.height !== Hp) { cv.width = Wp; cv.height = Hp; }
@@ -177,7 +180,9 @@ var G = window.G || (window.G = {});
       var ox = (Wp - (X1 - X0) * k) / 2 - X0 * k, oy = (Hp - (Y1 - Y0) * k) / 2 - Y0 * k;
       fit = { k: k, ox: ox, oy: oy, dpr: dpr };
       g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = GRASS; g.fillRect(0, 0, Wp, Hp);
-      tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
+      var M3 = W3[here] && G.map3dFor && G.map3dFor(here), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao
+      if (a3 && a3.ok) g.drawImage(a3.img, ox + M3.x0 * k, oy + M3.y0 * k, (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
+      else tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
       var is = Math.max(15, Math.min(22, 400 * k / dpr)) * dpr;   // icon theo cỡ bản đồ (CSS 15–22 px)
       places.forEach(function (p) {
         var x = ox + gx(p) * k, y = oy + gy(p) * k, on = p === sel;

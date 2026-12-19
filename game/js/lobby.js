@@ -298,6 +298,11 @@ var G = window.G || (window.G = {});
         G.el('div.sh-ic', G.ic3(sh.ic)),
         G.el('div.sh-txt', G.el('span.sh-k', 'Việc tiếp theo' + (sh.k ? ' · ' + sh.k : '')), G.el('b', sh.t), G.el('span', sh.s)),
         G.el('button.btn.seal.sh-go', { onclick: sh.go }, sh.b + ' ›')));
+      // người học từ trước bản nhân vật 3D (anh Han 19/12/2026): mời tạo nhân vật 3D, không chen nút cam
+      if (!G.S.ngoai && !(G.isKid && G.isKid()) && G.can3dAvatar && G.can3dAvatar()) P.home.appendChild(G.el('div.nv3d-card',
+        G.el('div.sh-ic', G.ic3('star')),
+        G.el('div.sh-txt', G.el('span.sh-k', 'Bản mới'), G.el('b', 'Tạo nhân vật 3D của bạn'), G.el('span', 'Nam hoặc nữ, kiểu tóc, áo, quần, giày, nón và nét mặt. Nhân vật đi trong phố 3D.')),
+        G.el('button.btn.sh-go', { onclick: function () { G.openCreator(function () { G.goLobby(); }); } }, 'Tạo nhân vật ›')));
       // 2. Nhiệm vụ hôm nay: 5 việc, chạm cả dòng là làm, rương +30 XP
       if (G.questList) P.home.appendChild(G.questList({ noSeal: true, more: true, tap: true, onChange: function () { G.goLobby(); } }));
       // 3. Học thêm, ôn, đo trình độ (Chế độ Bé: Góc của Bé thay các phần của người lớn)

@@ -71,7 +71,8 @@ G.ASSET_LIST = [
   /* Trả về đối tượng { img, ok, name }. ok = false khi file chưa có (vẽ ô màu thay thế). */
   /* icon 3D (Microsoft Fluent Emoji, MIT, vendor/fluentui-emoji.LICENSE; anh Han duyệt 21/11/2026 để thay emoji của máy).
      Tệp assets/ic3_<tên>.webp. G.bigIc: icon + tiêu đề cho nút .big.bic */
-  G.ic3 = function (name, cls) { return G.el('img.ic3' + (cls ? '.' + cls : ''), { src: G.assetUrl('ic3_' + name + '.webp'), alt: '', draggable: 'false' }); };
+  var IC_DARK = { speak: 'talk' };   // icon gốc màu đen (đầu người nói) chìm trên giao diện kính tối: dùng bong bóng lời (anh Han 19/12/2026)
+  G.ic3 = function (name, cls) { name = IC_DARK[name] || name; return G.el('img.ic3' + (cls ? '.' + cls : ''), { src: G.assetUrl('ic3_' + name + '.webp'), alt: '', draggable: 'false' }); };
   G.bigIc = function (name, title) { return [G.ic3(name), G.el('b', title)]; };
   G.asset = function (name) {
     if (cache[name]) return cache[name];

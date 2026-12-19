@@ -378,6 +378,9 @@ G.DOWNTOWN = {
   home_en: { ground: 'g/home_en.png', style: 'suburb' }
 };
 G.DOWNTOWN_ZONE = 2600;   // vùng phố quanh các khu (px): nhà chặn đường, không cây đồng cỏ, không núi
+/* ảnh bản đồ 3D chụp từ trên cao (tools/art/map3d.mjs tự ghi dòng này): bản đồ nhỏ, Bản đồ thành phố dùng thay tranh giấy khi phố 3D hẳn */
+G.MAP3D = { en: { img: 'map3d_en.webp', x0: -3772, y0: -700, x1: 3772, y1: 2748 } };
+G.map3dFor = function (id) { return G.downtownOn(id) ? G.MAP3D.en : null; };   // G.DOWNTOWN chỉ có các khu Brightford
 G.downtownOn = function (id) { return !!(G.DOWNTOWN[id] && G.real3dOn && G.real3dOn()); };
 G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có trong game/assets, chưa có thì vòng cảnh xa trống
   zh: ['far_zh_mountains_1.webp', 'far_zh_mountains_2.webp', 'far_zh_terraces.webp', 'far_zh_mountains_3.webp', 'far_zh_pagoda_hill.webp'],

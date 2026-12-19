@@ -423,8 +423,8 @@ var G = window.G || (window.G = {});
   /* tên tấm giấy (pc_…) → mô hình: w rộng theo cỡ tấm giấy, h cao (ps: theo cỡ tấm giấy, không thì đơn vị 3D), own giữ màu gốc */
   var PROP3 = {
     fountain: { f: 'f/fountain-round-detail.glb', w: 0.85, own: 1 }, kiosk: { f: 'f/stall-red.glb', w: 0.85 }, news_stand: { f: 'f/stall-green.glb', w: 0.8 },
-    rowboat: { f: 'pi/boat-row-small.glb', w: 0.95, y: -0.12 }, flagpole: { f: 'pi/flag-high.glb', h: 4.2 }, reeds: { f: 'n/grass_large.glb', h: 0.45, ps: 1 },
-    lilypads: { f: 'n/lily_large.glb', w: 0.7, y: -0.05 }, rock: { f: 'n/rock_smallA.glb', w: 0.8 }, rock_moss: { f: 'n/rock_smallC.glb', w: 0.8 },
+    rowboat: { f: 'pi/boat-row-small.glb', wa: 2.1, y: -0.12 }, flagpole: { f: 'pi/flag-high.glb', h: 4.2 }, reeds: { f: 'n/grass_large.glb', h: 0.45, ps: 1, tint: 0xa89a50 },
+    lilypads: { f: 'n/lily_large.glb', w: 0.7, y: -0.05, tint: 0xb0a868 }, rock: { f: 'n/rock_smallA.glb', w: 0.8 }, rock_moss: { f: 'n/rock_smallC.glb', w: 0.8 },
     mushroom: { f: 'n/mushroom_redGroup.glb', w: 0.7 }, signpost: { f: 'n/sign.glb', h: 1.3 }
   };
   function cityProp(d, p) {
@@ -461,7 +461,7 @@ var G = window.G || (window.G = {});
     var M = PROP3[(/pc_([a-z_]+)/.exec(p.img) || [])[1]];
     if (M) {
       var hm = holder(gx, gy, M.ry || 0);
-      glb(M.f, function (q) { prep(q, M.own); fit(q, M.h ? { h: M.h * (M.ps ? p.s * A.U : 1) } : { w: M.w * p.s * A.U }); if (M.y) q.position.y += M.y; hm.add(q); });
+      glb(M.f, function (q) { prep(q, M.own || M.tint, M.tint); fit(q, M.h ? { h: M.h * (M.ps ? p.s * A.U : 1) } : { w: M.wa || M.w * p.s * A.U }); if (M.y) q.position.y += M.y; hm.add(q); });   // wa: dài tuyệt đối (thuyền ~3 m)
       return true;
     }
     if (KEEP_PAPER.test(p.img)) return false;
@@ -1150,7 +1150,16 @@ var G = window.G || (window.G = {});
     loader.load(url('bird/' + k + '.glb'), function (g) { c.g = g; var q = c.q; c.q = []; q.forEach(function (f) { f(g); }); },
       null, function (e) { if (window.console) console.warn('Chim 3D lỗi', k, e); });
   };
-  var BIRD_YAW = { raven: -Math.PI / 2 };   // mô hình mỏ hướng −z: xoay cho mỏ hướng +x
+  var BIRD_YAW = { raven: -Math.PI / 2 };
+  /* cá, vịt 3D ở Bờ sông thay hình giấy (anh Han 19/12/2026): cá Quaternius Animated Fish Pack (CC0), vịt "Rigged Duck" trên OpenGameArt (CC0),
+     chuyển bằng tools/art/hat2glb.py → assets3d/an/. Nhóm trả về nhìn về +z (cá đã nhìn +z, vịt mỏ +x nên xoay) */
+  var AN_YAW = { duck: -Math.PI / 2 };
+  R3.animal = function (nm, w, cb) {
+    glb('an/' + nm + '.glb', function (q) {
+      prep(q, true); fit(q, { w: w });
+      var g = new THREE.Group(), inner = new THREE.Group(); inner.rotation.y = AN_YAW[nm] || 0; inner.add(q); g.add(inner); cb(g);
+    });
+  };   // mô hình mỏ hướng −z: xoay cho mỏ hướng +x
   R3.carModel = function (g) {
     glb(CAR_M[Math.floor(Math.random() * CAR_M.length)], function (o) { prep(o); fit(o, { w: 1.6 }); g.add(o); });
   };

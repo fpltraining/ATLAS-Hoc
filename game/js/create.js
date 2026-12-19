@@ -29,8 +29,11 @@ var G = window.G || (window.G = {});
   function def(g) { return g === 'm' ? { g: 'm', toc: 'c', ao: 'c', quan: 'c', giay: 'c', mat: 'vui' } : { g: 'f', toc: 'a', ao: 'a', quan: 'a', giay: 'a', mat: 'vui' }; }
   function can3d() {
     if (!(G.real3dOn && G.real3dOn() && G.need3d)) return false;
-    try { var c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { return false; }
+    if (GL === null) { try { var c = document.createElement('canvas'); GL = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { GL = false; } }
+    return GL;
   }
+  var GL = null;   // dò WebGL một lần (Sảnh vẽ lại nhiều lần, mỗi lần tạo ngữ cảnh mới là phí)
+  G.can3dAvatar = can3d;
   function dress(ao) { return ao === 'e' || ao === 'f' || ao === 'g'; }   // váy liền (cùng R3.avDress)
   function hex(n) { return '#' + ('000000' + n.toString(16)).slice(-6); }
 
