@@ -306,7 +306,7 @@ async function zhFlow() {
   const en0 = await P.ev(() => ({ xp: G.S.xp, viec: Object.keys(G.today().viec).length }));
   await P.ev(() => { const b = [].filter.call(document.querySelectorAll('.city-chip'), (x) => /Trường Lạc/.test(x.textContent))[0]; b.click(); });
   await wait(1500); await P.shot('zh-1-lobby');
-  const a = await P.ev(() => ({ lang: G.lang(), xp: G.S.xp, hero: document.querySelector('.hero-sub').textContent, sh: (document.querySelector('.sh-card b') || {}).textContent || '' }));
+  const a = await P.ev(() => ({ lang: G.lang(), xp: G.S.xp, hero: document.querySelector('.lhero .clay-btn').textContent, sh: (document.querySelector('.sh-card b') || {}).textContent || '' }));
   const switched = a.lang === 'zh' && a.xp === 0 && /Trường Lạc/.test(a.hero) && /pinyin/.test(a.sh);
   // việc nên làm đầu tiên: phòng Phát âm (pinyin, 4 thanh) với cô Vương
   await P.ev(() => document.querySelector('.sh-card .sh-go').click()); await wait(1500);

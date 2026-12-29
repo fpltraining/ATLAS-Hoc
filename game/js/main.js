@@ -117,7 +117,7 @@ var G = window.G || (window.G = {});
     G.closeLesson();
     document.getElementById('play').style.display = 'none';
     var lob = document.getElementById('lobby');
-    lob.style.display = 'block';
+    lob.style.display = '';   // CSS (#lobby) xếp Sảnh vừa một màn hình
     G.renderLobby();
     window.scrollTo(0, 0);
     // máy khác đã lưu tiến độ lúc người học đang ngoài phố / trong bài: giờ ở Sảnh mới gộp (G.cloudSync)

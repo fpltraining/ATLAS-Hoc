@@ -141,20 +141,17 @@ var G = window.G || (window.G = {});
     var zh = G.lang && G.lang() === 'zh';
     var r = enRooms(), sh0 = G.weeklyChart ? (zh ? G.zhStartHere() : startHere()) : null;
 
-    // đầu trang kiểu giấy thủ công: tranh hai hòn đảo (Brightford, Trường Lạc trấn) + chữ ConnectLife đất sét + nút vào thành phố
-    root.appendChild(G.el('header.lhero',
-      G.el('div.hero-pic', zh ? G.imgEl('card_city_zh_v2.webp', 'hero-img zh-hero', 'lobby_hero.webp') : G.imgEl('lobby_hero.webp', 'hero-img')),   // Trường Lạc trấn: thẻ thành phố có Tiểu Long (Đơn Q1)
-      G.el('div.hero-text',
-        G.el('img.lobby-title', { src: G.assetUrl('lobby_title.png'), alt: 'ConnectLife · Kết nối cuộc sống' }),
-        citySwitch(),
-        G.el('p.hero-sub', zh ? 'Sống ở Trường Lạc trấn, học tiếng Trung như người bản xứ: pinyin và thanh điệu, viết chữ từng nét, nói chuyện ở quán trà, chợ, ga tàu.'
-          : 'Sống ở Brightford, học tiếng Anh như người bản xứ: học ở trường, nói chuyện ở quán, đi khắp thành phố.'),
+    // đầu trang gọn một hàng (anh Han 29/12/2026: bỏ tranh cạnh logo, bỏ icon các dòng, cả Sảnh vừa một màn hình không phải cuộn):
+    // chữ ConnectLife · Kết nối cuộc sống, chọn Brightford / Trường Lạc trấn, nút vào thành phố và dòng tiến độ
+    root.appendChild(G.el('header.lhero.lhero1',
+      G.el('img.lobby-title', { src: G.assetUrl('lobby_title.png'), alt: 'ConnectLife · Kết nối cuộc sống' }),
+      citySwitch(),
+      G.el('div.hero-go',
         zh ? G.el('button.clay-btn', { onclick: function () { G.goCity('zh'); } }, 'Vào Trường Lạc trấn ›')   // bản đồ 3D (data/city_zh.js): đi bộ tới Học viện, nói chuyện với người dân
           : G.el('button.clay-btn', { onclick: function () { G.goCity(lastCity()); } }, 'Vào Brightford ›'),
         G.el('p.hero-prog', zh ? (function () { var f = G.zhFloorNow(), c = G.zhFloorCount(f), st = G.ROADMAP_ZH[f - 1]; return st.name + ' · ' + c.k + '/' + c.all + ' phòng · ' + G.S.xp + ' XP'; })()
           : G.isKid && G.isKid() ? 'Góc của Bé · ' + (G.kidLevel() === 2 ? 'Bé 2 · ' : '') + G.kidStats().done + '/' + G.kidStats().all + ' buổi · ' + G.S.xp + ' XP'
-          : (function () { var f = G.enFloorNow(), c = floorCount(f), st = G.ROADMAP_EN && G.ROADMAP_EN[f - 1]; return (st ? st.name : 'Tầng ' + f) + ' · ' + c.k + '/' + c.all + ' buổi · ' + G.S.xp + ' XP'; })())
-      )
+          : (function () { var f = G.enFloorNow(), c = floorCount(f), st = G.ROADMAP_EN && G.ROADMAP_EN[f - 1]; return (st ? st.name : 'Tầng ' + f) + ' · ' + c.k + '/' + c.all + ' buổi · ' + G.S.xp + ' XP'; })()))
     ));
 
     // Sảnh chia tab (taste-skill: mỗi màn một ý chính); thanh tab dính trên cùng khi cuộn.
@@ -165,7 +162,7 @@ var G = window.G || (window.G = {});
     function tabIdx(k) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === k) return i; return 0; }
     var curTab = G._lobbyTab || 'home', P = {}, tabPill = G.el('i.epill'), tabBtns = [];
     var tabBar = G.el('nav.etabs.lb-tabs', { 'aria-label': 'Các mục của Sảnh' }, tabPill, TABS.map(function (t, i) {
-      var b = G.el('button' + (t[0] === curTab ? '.on' : ''), { 'aria-pressed': t[0] === curTab ? 'true' : 'false', onclick: function () { showTab(i); } }, G.ic3(t[2]), G.el('b', t[1]));
+      var b = G.el('button' + (t[0] === curTab ? '.on' : ''), { 'aria-pressed': t[0] === curTab ? 'true' : 'false', onclick: function () { showTab(i); } }, G.el('b', t[1]));
       tabBtns.push(b); return b;
     }));
     tabBar.style.setProperty('--n', TABS.length);
@@ -180,8 +177,7 @@ var G = window.G || (window.G = {});
       TABS.forEach(function (t) { P[t[0]].hidden = t[0] !== k; });
       G.pillTo(tabPill, i, TABS.length, from);
       G.viewIn(P[k]);
-      var top = tabBar.getBoundingClientRect().top;
-      if (top < 0 || top > innerHeight * 0.6) window.scrollTo(0, window.pageYOffset + top - 4);
+      P[k].scrollTop = 0;   // Sảnh vừa một màn hình: chỉ phần tab cuộn bên trong khi dài
     }
 
     // lộ trình tới đầu ra giao tiếp: mỗi tầng một Chứng chỉ ConnectLife, cuối cùng là Tốt nghiệp ConnectLife
@@ -295,16 +291,14 @@ var G = window.G || (window.G = {});
       // 1. Bắt đầu từ đây: một việc, một nút cam (người học mở app là biết bấm vào đâu)
       var sh = sh0 || startHere();
       P.home.appendChild(G.el('div.sh-card',
-        G.el('div.sh-ic', G.ic3(sh.ic)),
         G.el('div.sh-txt', G.el('span.sh-k', 'Việc tiếp theo' + (sh.k ? ' · ' + sh.k : '')), G.el('b', sh.t), G.el('span', sh.s)),
         G.el('button.btn.seal.sh-go', { onclick: sh.go }, sh.b + ' ›')));
       // người học từ trước bản nhân vật 3D (anh Han 19/12/2026): mời tạo nhân vật 3D, không chen nút cam
       if (!G.S.ngoai && !(G.isKid && G.isKid()) && G.can3dAvatar && G.can3dAvatar()) P.home.appendChild(G.el('div.nv3d-card',
-        G.el('div.sh-ic', G.ic3('star')),
         G.el('div.sh-txt', G.el('span.sh-k', 'Bản mới'), G.el('b', 'Tạo nhân vật 3D của bạn'), G.el('span', 'Nam hoặc nữ, kiểu tóc, áo, quần, giày, nón và nét mặt. Nhân vật đi trong phố 3D.')),
         G.el('button.btn.sh-go', { onclick: function () { G.openCreator(function () { G.goLobby(); }); } }, 'Tạo nhân vật ›')));
       // 2. Nhiệm vụ hôm nay: 5 việc, chạm cả dòng là làm, rương +30 XP
-      if (G.questList) P.home.appendChild(G.questList({ noSeal: true, more: true, tap: true, onChange: function () { G.goLobby(); } }));
+      if (G.questList) P.home.appendChild(G.questList({ noSeal: true, more: true, tap: true, noIc: true, onChange: function () { G.goLobby(); } }));
       // 3. Học thêm, ôn, đo trình độ (Chế độ Bé: Góc của Bé thay các phần của người lớn)
       if (!zh && G.isKid && G.isKid()) kidHome(P.home);
       else {
