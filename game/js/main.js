@@ -108,10 +108,6 @@ var G = window.G || (window.G = {});
     if ((G.lang && G.lang() === 'zh') || G.S.dauVao || G._placementOpen) { if (after) after(); return; }
     G.openPlacement(after, { mandatory: true });
   }
-  // người mới: mở thẳng buổi học đầu (học ngay, không phải đi bộ tới trường lần đầu)
-  function firstLesson() {
-    setTimeout(function () { var nl = G.nextLesson && G.nextLesson(); if (nl && G.openLesson && !G.S.phong[nl.id]) { G.openLesson(nl.id); G.toast('📖 Buổi học đầu tiên của bạn. Học xong rồi ra phố đi dạo nhé.'); } }, 1400);
-  }
 
   G.goLobby = function () {
     if (G._newVer) { G._newVer = false; G.save(); location.reload(); return; }   // bản app mới / tiến độ từ máy khác: nạp lại khi về Sảnh (tiến độ đã lưu)
@@ -330,8 +326,8 @@ var G = window.G || (window.G = {});
   /* chọn nhân vật xong: bé vào thẳng Buổi 1 của Góc của Bé; người lớn nghe lời mở đầu, vào thành phố và mở buổi học đầu */
   function afterCreate() {
     if (G.isKid && G.isKid()) { G.goLobby(); setTimeout(function () { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); }, 700); return; }
-    // chưa có kết quả đầu vào: ra phố, cô Luna và ghim đỏ dẫn tới Trường Anh ngữ làm bài xếp lớp (engine.js testGoal)
-    G.introStory(function () { G.goCity('en'); if (G.S.dauVao) firstLesson(); });
+    // đã làm bài xếp lớp trước khi chọn nhân vật (anh Han 29/12/2026): ra phố luôn, cô Luna và ghim đỏ dẫn làm nhiệm vụ hôm nay
+    G.introStory(function () { G.goCity('en'); });
   }
   /* bài xếp lớp ở Trường Anh ngữ (anh Han 18/12/2026: chọn nhân vật → đi phố → tới lớp làm bài → xếp lớp):
      Ai đang học? (bé / mới bắt đầu / đã học) → bài đầy đủ 5 phần tự điều chỉnh theo khung CEFR → mở buổi học của lớp vừa xếp */
@@ -344,8 +340,8 @@ var G = window.G || (window.G = {});
   };
   function flow() {
     if (!G.S.nhanVat && !G.S.dauVao) {
-      // lần đầu (anh Han 18/12/2026): tạo nhân vật 3D → lời mở đầu → ra phố → cô Luna dẫn tới trường làm bài xếp lớp (G.openSchoolTest)
-      G.openCreator(afterCreate);
+      // lần đầu (anh Han 29/12/2026): bài xếp lớp (Ai đang học? → bài đầy đủ 5 phần) → tạo nhân vật 3D → lời mở đầu → ra phố làm nhiệm vụ hôm nay
+      G.openPlacement(function () { G.openCreator(afterCreate); }, { first: true });
     } else if (!G.S.nhanVat) {
       // đã làm bài kiểm tra nhưng thoát trước khi chọn nhân vật
       G.openCreator(afterCreate);

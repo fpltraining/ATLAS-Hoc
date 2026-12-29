@@ -320,7 +320,7 @@ var G = window.G || (window.G = {});
     base.rotation.x = -Math.PI / 2; base.position.set(0, -0.01, 10.24); base.receiveShadow = true; SC.add(base);
     for (var id in G.WORLD3D) if (G.WORLD3D.hasOwnProperty(id) && G.SCENES[id]) DIST.push({ id: id, ox: G.WORLD3D[id].ox, oy: G.WORLD3D[id].oy, s: G.SCENES[id] });
     W3.city = DIST.length && DIST[0].s.city === 'zh' ? 'zh' : 'en';   // bản 3D dựng cho một thành phố (main.js G.useWorld)
-    if (R3ON) G.R3.init({ SC: SC, U: U, R: R, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove, lamp: lamp3, trafficLight: tls3, night: function () { return night; } });
+    if (R3ON) G.R3.init({ SC: SC, U: U, R: R, CAM: CAM, PICK: PICK, NPCW: NPCW, plate: plate, blob: blob, freeSpot: freeSpot, tryMove: tryMove, lamp: lamp3, trafficLight: tls3, night: function () { return night; } });
     if (R3ON) G.R3.baseGround(base, DIST.map(function (d) { return d.id; }));   // thành phố 3D hẳn: cỏ ảnh thật
     DIST.forEach(function (d) {
       if (R3ON && G.R3.ground(d)) return;   // khu dựng 3D hẳn: không trải tờ giấy nền

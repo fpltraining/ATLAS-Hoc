@@ -27,8 +27,9 @@ var G = window.G || (window.G = {});
     var key = m.uuid + (skin ? 's' : '');
     if (!own && MAT[key]) return MAT[key];
     // tự sáng một phần như tấm giấy (world3d.js carCard): bóng đổ nhẹ, màu không xỉn xám; bảng màu đã chỉnh sang tông giấy kem (tools/art/grade3d.py)
-    var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, skinning: !!skin, side: THREE.FrontSide,
-      emissive: skin ? 0x000000 : 0x3e3a35, emissiveMap: skin ? null : m.map || null, vertexColors: !!m.vertexColors });
+    // alphaTest, side giữ theo mô hình: song cửa chạm trổ của nhà Trung Hoa (assets3d/zh) là ảnh cắt, mái đua có mặt một lớp
+    var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, skinning: !!skin, side: m.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide,
+      alphaTest: m.alphaTest || 0, emissive: skin ? 0x000000 : 0x3e3a35, emissiveMap: skin ? null : m.map || null, vertexColors: !!m.vertexColors });
     aoEmissive(n);
     if (!own) MAT[key] = n;
     return n;
@@ -111,8 +112,15 @@ var G = window.G || (window.G = {});
     airport: { m: 'w/low-detail-building-wide-b.glb', k: 1.15, tint: 0xdfe6ea, dt: 1 }
   };
   /* Trường Lạc trấn: nhà hiện đại (ngân hàng, cửa hàng tiện lợi, ga tàu điện ngầm, ga tàu cao tốc) là nhà phố Kenney tô màu;
-     nhà mái cong phố cổ (nhà mình, quán trà, chợ, phòng khám, Học viện, chùa tháp) và bến xe buýt giữ tấm giấy vẽ tay (chưa có mô hình 3D kiểu Trung Hoa) */
+     nhà mái cong phố cổ (anh Han 29/12/2026: nguồn miễn phí trước) là mô hình CC-BY trong kho Objaverse (assets3d/zh/, ghi nguồn ở vendor/CREDITS.md);
+     ry: xoay để cửa chính quay ra đường (+z). Bến xe buýt vẫn là tấm giấy vẽ tay */
   var BLD_ZH = {
+    home: { m: 'zh/home.glb', k: 0.95 },
+    teahouse: { m: 'zh/teahouse.glb', k: 0.95, ry: Math.PI / 2 },
+    market: { m: 'zh/market.glb', k: 1 },
+    clinic: { m: 'zh/clinic.glb', k: 0.95, ry: -Math.PI / 2 },
+    school: { m: 'zh/school.glb', k: 1.25 },
+    pagoda: { m: 'zh/pagoda.glb', k: 0.85 },
     bank: { m: 'm/building-g.glb', k: 0.95, tint: 0xf0d8a0 },
     store: { m: 'm/building-d.glb', k: 0.95, tint: 0xf4cf86 },
     metro: { m: 'm/building-f.glb', k: 0.95, tint: 0xf0c890 },
@@ -121,7 +129,7 @@ var G = window.G || (window.G = {});
   R3.building = function (d, b) {
     var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
     var w = B.w || (b.s || 260) * A.U * B.k;
-    house(d, b.x, b.y, B.m, w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint);
+    house(d, b.x, b.y, B.m, w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint, B.ry);
     A.plate(b.name, d.ox + b.x, d.oy + b.y + 26, { a: 1 });
     if (B.parasol) [-0.32, 0.32].forEach(function (f) {   // bàn ô trước quán
       var h = holder(d.ox + b.x + f * w / A.U, d.oy + b.y + 70, 0);
@@ -133,13 +141,15 @@ var G = window.G || (window.G = {});
     }
     return true;
   };
-  function house(d, x, y, m, w, pk, tint) {
+  function house(d, x, y, m, w, pk, tint, ry) {
     var h = holder(d.ox + x, d.oy + y, 0), e = { h: h, x: (d.ox + x) * A.U, z: (d.oy + y) * A.U, w: w, mats: [] };
     glb(m, function (o) {
+      if (ry) { var g = new THREE.Group(); o.rotation.y = ry; g.add(o); o = g; }   // mô hình cửa chính quay hướng khác: xoay trước khi đo cỡ
       prep(o, true, tint); fit(o, { wx: w, front: true }); h.add(o);
       // chân nhà thật của mô hình thành ô chặn đường (engine.js blockedIn đọc scene.r3box khi bật bản 3D thật)
       h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
       (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
+      e.bb = [bb.min.x, bb.min.z, bb.max.x, bb.max.z];   // chân nhà thật (nhà sâu, mái đua): dùng khi xét nhà che giữa camera và mình
       o.traverse(function (q) { if (q.isMesh) e.mats.push(q.material); });
       if (pk) pickable(o, pk);
     });
@@ -241,6 +251,7 @@ var G = window.G || (window.G = {});
       if (d) {   // nhà trong khu: chân nhà thành ô chặn đường như house()
         h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
         (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
+      e.bb = [bb.min.x, bb.min.z, bb.max.x, bb.max.z];   // chân nhà thật (nhà sâu, mái đua): dùng khi xét nhà che giữa camera và mình
         o.traverse(function (q) { if (q.isMesh) e.mats.push(q.material); });
       }
       if (pk) pickable(o, pk);
@@ -1262,10 +1273,15 @@ var G = window.G || (window.G = {});
       animate(c, dt, FX, FZ);
     }
     // nhà nằm giữa camera và mình thì mờ đi
-    var cy = Math.cos(YAW), sy = Math.sin(YAW);
+    var cy = Math.cos(YAW), sy = Math.sin(YAW), cam = A.CAM && A.CAM.position;
     HOUSES.forEach(function (h) {
       var rx = h.x - FX, rz = h.z - FZ, fz = rx * sy + rz * cy, fx = rx * cy - rz * sy;
-      var hide = fz > 0.1 && fz < 3.6 && Math.abs(fx) < h.w * 0.6, want = hide ? 0.15 : 1;
+      var hide = fz > 0.1 && fz < 3.6 && Math.abs(fx) < h.w * 0.6;
+      if (!hide && h.bb && cam) for (var k = 1; k <= 10 && !hide; k++) {   // đoạn thẳng mình → camera đi xuyên qua chân nhà
+        var px = FX + (cam.x - FX) * k / 10, pz = FZ + (cam.z - FZ) * k / 10;
+        hide = px > h.bb[0] - 0.2 && px < h.bb[2] + 0.2 && pz > h.bb[1] - 0.2 && pz < h.bb[3] + 0.2;
+      }
+      var want = hide ? 0.15 : 1;
       h.mats.forEach(function (m) {
         if (Math.abs(m.opacity - want) < 0.01) { if (want === 1 && m.transparent) { m.transparent = false; m.depthWrite = true; m.opacity = 1; } return; }
         m.transparent = true; m.depthWrite = want === 1; m.opacity += (want - m.opacity) * Math.min(1, dt * 6);

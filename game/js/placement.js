@@ -40,7 +40,7 @@ var G = window.G || (window.G = {});
     box.appendChild(G.el('div.pl-whos',
       opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
       opt('seedling', 'Mới bắt đầu, chưa biết tiếng Anh', 'Khỏi làm bài kiểm tra. Học từ Tầng 1 · Buổi 1: phát âm và những từ dùng nhiều nhất.', function () { begin('moi'); }),
-      opt('target', 'Đã học tiếng Anh rồi', opts.school ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
+      opt('target', 'Đã học tiếng Anh rồi', !opts.quick ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
         : 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
     if (G.cloudReady && G.cloudReady() && !G.cloudUser())
       box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
@@ -98,7 +98,7 @@ var G = window.G || (window.G = {});
   function intro() {
     screen();
     if (opts.quick) head(opts.first ? 'Bước 1/2 · khoảng 3 phút' : 'Khoảng 3 phút', 'Kiểm tra nhanh vốn từ', 'Chạm những từ bạn biết nghĩa, app xếp bạn vào đúng tầng để học ngay. Bài đầy đủ 4 kỹ năng (Nghe, Đọc, Giao tiếp, Nói) làm sau ở Sảnh để xếp chính xác hơn.');
-    else head(opts.school ? 'Trường Anh ngữ · Bài xếp lớp' : opts.mandatory ? 'Bắt buộc trước khi học tiếp' : 'Làm lại để đo tiến bộ',
+    else head(opts.school ? 'Trường Anh ngữ · Bài xếp lớp' : opts.first ? 'Bước 1/2 · Bài xếp lớp' : opts.mandatory ? 'Bắt buộc trước khi học tiếp' : 'Làm lại để đo tiến bộ',
       'Ngày đầu tới Brightford', 'Kiểm tra trình độ tiếng Anh theo khung CEFR quốc tế, từ A0 (mới bắt đầu) tới B2. Cô Luna dẫn bạn đi một vòng thành phố: sân bay, xe buýt, quán cà phê, chợ, bệnh viện, ngân hàng… Ở mỗi nơi, người ta nói với bạn, bạn nghe, đọc, đáp lời như thật.');
     var intro = P.places.airport;
     var sc = G.el('div.pl-scene.pl-scene-intro'); sc.style.backgroundImage = 'url("' + G.assetUrl(intro.bg) + '")';

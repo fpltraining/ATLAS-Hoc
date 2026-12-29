@@ -917,6 +917,8 @@ var G = window.G || (window.G = {});
     // người mới (đầu vào dưới A1) chưa qua phòng đầu: chỉ thẳng tới trường học trước, nói chuyện ngoài phố để sau
     var fd = G[G.floorInfo(G.enFloorNow()).doors][0], fr = G.ROOMS[fd.room];
     var newbie = !!(G.S.dauVao && G.S.dauVao.lv <= 1 && !G.roomPassed(fr && fr.group ? fr.group[0] : fd.room));
+    // vừa làm bài xếp lớp, chưa học buổi nào (anh Han 29/12/2026: ra phố làm nhiệm vụ hôm nay): buổi học ở trường trước, như thẻ Nhiệm vụ hôm nay
+    if (!Object.keys(G.S.phong || {}).length) newbie = true;
     var mn = id === 'home_en' && !newbie ? morningNext() : null;
     if (mn === 'en-home') { var hm0 = bld('home'); return { text: 'Buổi sáng: vào nhà ăn sáng và nói chuyện với mẹ', x: hm0.x, y: hm0.y + 18, h: 260, label: 'Vào nhà · đọc truyện, ôn từ' }; }
     if (mn) { var pm = personOf(mn), nm = G.NPCS[G.LIFE[mn].npc].name; if (pm) return { text: 'Buổi sáng: ' + G.LIFE[mn].title + ' · nói chuyện với ' + nm, x: pm.x, y: pm.y + 40, h: 150, label: 'Nói chuyện với ' + nm }; }
