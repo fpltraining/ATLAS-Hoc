@@ -851,34 +851,36 @@ var G = window.G || (window.G = {});
     cloudsM.material.opacity = 0.12 + cloud * 0.22;
     cloudTex.offset.x += dt * (0.0035 + w.gather * 0.01 + w.rain * 0.006); cloudTex.offset.y += dt * 0.0012;
     skyT -= dt; if (skyT > 0 || !skyEl) return; skyT = 0.2;   // dải trời: cập nhật 5 lần/giây là đủ mượt
-    if (!SKYIMG) skyGrad.style.background = 'linear-gradient(' + css(cZ) + ', ' + css(cH) + ')';
+    if (!SKYIMG) sty(skyGrad, 'background', 'linear-gradient(' + css(cZ) + ', ' + css(cH) + ')');
     var sx = 50 + Math.cos(ang) * 44, sy = 88 - Math.max(-0.2, up) * 92, hz = Math.max(0, 1 - up * 3);   // mặt trời gần chân trời thì to, cam
-    skySun.style.left = sx.toFixed(1) + '%'; skySun.style.top = sy.toFixed(1) + '%';
-    skySun.style.opacity = up > -0.08 ? ((1 - cloud * 0.85) * Math.min(1, (up + 0.08) * 6)).toFixed(2) : '0';
-    skySun.style.background = 'radial-gradient(circle, ' + (hz > 0.5 ? '#ffe2b0' : '#fffbe6') + ' 0 38%, ' + (hz > 0.5 ? 'rgba(255,150,80,.55)' : 'rgba(255,236,170,.5)') + ' 42%, rgba(255,200,120,0) 70%)';
+    sty(skySun, 'left', sx.toFixed(1) + '%'); sty(skySun, 'top', sy.toFixed(1) + '%');
+    sty(skySun, 'opacity', up > -0.08 ? ((1 - cloud * 0.85) * Math.min(1, (up + 0.08) * 6)).toFixed(2) : '0');
+    sty(skySun, 'background', 'radial-gradient(circle, ' + (hz > 0.5 ? '#ffe2b0' : '#fffbe6') + ' 0 38%, ' + (hz > 0.5 ? 'rgba(255,150,80,.55)' : 'rgba(255,236,170,.5)') + ' 42%, rgba(255,200,120,0) 70%)');
     var ma = ang + Math.PI, mu = Math.sin(ma);
-    skyMoon.style.left = (50 + Math.cos(ma) * 40).toFixed(1) + '%'; skyMoon.style.top = (88 - Math.max(-0.2, mu) * 90).toFixed(1) + '%';
-    skyMoon.style.opacity = (night * (1 - cloud * 0.8) * (mu > 0 ? 1 : 0)).toFixed(2);
-    skyStars.style.opacity = (night * (1 - cloud) * 0.95).toFixed(2);
-    skyDark.style.opacity = (dark * 0.85).toFixed(2);
+    sty(skyMoon, 'left', (50 + Math.cos(ma) * 40).toFixed(1) + '%'); sty(skyMoon, 'top', (88 - Math.max(-0.2, mu) * 90).toFixed(1) + '%');
+    sty(skyMoon, 'opacity', (night * (1 - cloud * 0.8) * (mu > 0 ? 1 : 0)).toFixed(2));
+    sty(skyStars, 'opacity', (night * (1 - cloud) * 0.95).toFixed(2));
+    sty(skyDark, 'opacity', (dark * 0.85).toFixed(2));
     var cb = (1 - night * 0.55) * (1 - dark * 0.5), cg = Math.min(1, cloud * 0.6 + dark * 0.4);
     var flt = 'brightness(' + cb.toFixed(2) + ') grayscale(' + cg.toFixed(2) + ')' + (hour > 17.2 && hour < 19 ? ' sepia(.35) saturate(1.4)' : '');
     for (var i = 0; i < CLOUDS.length; i++) {
       var c = CLOUDS[i];
-      if (c.dark) { c.el.style.opacity = Math.min(1, dark * 1.3).toFixed(2); c.el.style.filter = night > 0.5 ? 'brightness(.5)' : 'none'; continue; }
-      c.el.style.filter = flt; c.el.style.opacity = c.far ? (SKYIMG ? 0 : 0.55 + cloud * 0.35).toFixed(2) : (cloud > 0.4 ? Math.min(0.95, (cloud - 0.4) * 2.2) : 0).toFixed(2);
+      if (c.dark) { sty(c.el, 'opacity', Math.min(1, dark * 1.3).toFixed(2)); sty(c.el, 'filter', night > 0.5 ? 'brightness(.5)' : 'none'); continue; }
+      sty(c.el, 'filter', flt); sty(c.el, 'opacity', c.far ? (SKYIMG ? 0 : 0.55 + cloud * 0.35).toFixed(2) : (cloud > 0.4 ? Math.min(0.95, (cloud - 0.4) * 2.2) : 0).toFixed(2));
     }
     if (skyGlare) {
       var gi = up > 0 ? (0.16 + 0.32 * (1 - up)) * (1 - cloud) : 0;
-      skyGlare.style.background = gi > 0.01 ? 'radial-gradient(circle at ' + sx.toFixed(0) + '% -8%, rgba(255,' + (hz > 0.5 ? 180 : 214) + ',150,' + gi.toFixed(2) + '), rgba(255,214,150,0) 55%)' : 'none';
+      sty(skyGlare, 'background', gi > 0.01 ? 'radial-gradient(circle at ' + sx.toFixed(0) + '% -8%, rgba(255,' + (hz > 0.5 ? 180 : 214) + ',150,' + gi.toFixed(2) + '), rgba(255,214,150,0) 55%)' : 'none');
     }
   }
+  /* ghi kiểu CSS chỉ khi đổi: lớp trời bằng DOM được cập nhật mỗi khung, ghi lại cùng giá trị vẫn bắt Safari tính lại và vẽ lại (giật trên iPad) */
+  function sty(el, k, v) { var c = el._sty || (el._sty = {}); if (c[k] === v) return; c[k] = v; el.style[k] = v; }
   function updateClouds(dt) {
     var wind = 1 + wxNow.gather * 2.5 + wxNow.rain * 1.5;   // mây đen kéo tới nhanh hơn
     for (var i = 0; i < CLOUDS.length; i++) {
       var c = CLOUDS[i]; c.x += c.v * dt * wind;
       var x = ((c.x - FX * c.par + YAW * 60 * (c.par + 0.3)) % (100 + c.w) + (100 + c.w)) % (100 + c.w) - c.w;
-      c.el.style.transform = 'translate(' + (x * Wc / 100).toFixed(1) + 'px,' + (c.y * Hc / 100).toFixed(1) + 'px)';
+      sty(c.el, 'transform', 'translate(' + (x * Wc / 100).toFixed(1) + 'px,' + (c.y * Hc / 100).toFixed(1) + 'px)');
     }
   }
 
@@ -1339,7 +1341,7 @@ var G = window.G || (window.G = {});
     SC.fog.near = (16 + 10 * DTK) * FOGK; SC.fog.far = (40 + 32 * DTK) * FOGK;
     var cf = DTK > 0.5 ? SC.fog.far + 12 : 200;
     if (Math.abs(CAM.far - cf) > 0.5) { CAM.far = cf; CAM.updateProjectionMatrix(); if (DOME) DOME.scale.setScalar(Math.min(1, (cf - 4) / 150)); }
-    if (skyEl) skyEl.style.opacity = DTK > 0.99 ? '0' : (1 - DTK).toFixed(2);
+    if (skyEl) sty(skyEl, 'opacity', DTK > 0.99 ? '0' : (1 - DTK).toFixed(2));
     if (R3ON) bikeBtn();
     resize();
     ensurePlayer(st.who);
