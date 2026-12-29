@@ -94,6 +94,8 @@ async function newLearner(dev, maxLv, tag) {
   report.push(tag + ' các bước bài xếp lớp: ' + steps.join(' ') + ' · dauVao ' + JSON.stringify(await P.ev(() => G.S.dauVao)));
   if (placed === undefined || placed === null) problems.push(tag + ': bài xếp lớp chưa xong, dừng ở "' + steps.slice(-3).join(' / ') + '"');
   report.push(`Người mới ${tag}: bài xếp lớp trước, nhân vật ${cr.three ? '3D' + (cr.ready ? '' : ' (CHƯA DỰNG)') : '2D'} sau, ra phố ghim "${cr.goal}"`);
+  // ra phố lần đầu, người đã xếp tầng cao có huy hiệu tầng: bấm "Đội lên đầu" như người học rồi mới đi học
+  for (let i = 0; i < 4; i++) { const c = await P.ev(() => __qa.common()); if (!c) break; await wait(500); }
   const id = await P.ev(() => { const nl = G.nextLesson(); return nl && nl.id; });
   const auto = await P.ev(() => document.getElementById('panel').classList.contains('open'));
   if (!auto) await P.ev((x) => G.openLesson(x), id);
