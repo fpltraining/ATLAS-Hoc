@@ -190,13 +190,14 @@ var G = window.G || (window.G = {});
         : 'Chào ' + G.playerName() + '! Cô là cô Luna, cô hướng dẫn đứng trước nhà bạn. Cần gì cứ quay về hỏi cô nhé!',
       'Bạn vừa chuyển tới Brightford, một thị trấn nhỏ ở nước Mỹ tương lai. Ở đây ai cũng nói tiếng Anh.',
       'Hôm nay là ngày đầu đi học ở Trường Anh ngữ. Nhà bạn ở khu phố Maple, trường ở Khuôn viên phía dưới Trung tâm.',
-      G.S.dauVao ? 'Đi bộ sang Trung tâm tới trường, hoặc ra bến xe buýt nghe thông báo trạm bằng tiếng Anh và xuống đúng trạm nhé!'
+      G.S.dauVao ? 'Mỗi ngày có 5 nhiệm vụ ở thẻ góc phải: học bài ở trường, đọc truyện, nói chuyện với người dân, ôn câu, học 10 từ. Ghim đỏ trên bản đồ nhỏ dẫn bạn tới việc tiếp theo.'
         : 'Việc đầu tiên: tới trường làm bài xếp lớp. Bài tự điều chỉnh theo bạn (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), xong là cô xếp bạn vào lớp vừa sức.'
     ];
     if (!G.S.dauVao) lines.push('Đi theo ghim đỏ trên bản đồ nhỏ: qua cầu sang Trung tâm rồi xuống Khuôn viên. Muốn nhanh thì gọi xe đưa đón ở trước nhà.');
     if (G.S.dauVao && G.S.dauVao.lv <= 1) lines.push('Bạn mới bắt đầu nên mình sẽ dẫn bạn học Tầng 1 · Nền tảng trước: phát âm và những từ dùng nhiều nhất. Câu nào cũng có nghĩa tiếng Việt, bấm nút con rùa để nghe chậm.');
     else if (G.S.dauVao && G.S.dauVao.lv === 2) lines.push('Bạn học ở Tầng 2 · A1: 4 phòng, 16 buổi. Mỗi buổi khoảng 30–40 phút: Học, Luyện, rồi Kiểm tra.');
     else if (G.S.dauVao && G.S.dauVao.lv >= 3) lines.push('Trình độ của bạn từ A2: bạn học tiếp ở Tầng 3 · A2 – B1. Các tầng dưới vẫn mở nếu muốn ôn lại.');
+    if (G.S.dauVao) lines.push(lines.splice(3, 1)[0]);   // nói trình độ trước, nhiệm vụ hôm nay sau cùng (ngay trước khi ra phố)
     var i = 0, txt = G.el('p.st-text'), pic = G.el('div.st-kai');
     pic.appendChild(G.imgEl('luna_follow.png', 'st-kai-img'));
     var btn = G.el('button.btn.seal.big1', { onclick: next }, 'Tiếp ›');
