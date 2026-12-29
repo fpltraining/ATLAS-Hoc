@@ -328,7 +328,7 @@ var G = window.G || (window.G = {});
   function loop(ts) {
     if (!running) return;
     if (!W || cv.clientWidth !== W || cv.clientHeight !== H) resize();
-    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
+    var dt = last ? Math.min(0.066, (ts - last) / 1000) : 0;   // máy chậm (tới 15 hình/giây) vẫn đi đúng tốc độ, không chậm như quay chậm
     // đỡ lắc (anh Han 29/12/2026: iPhone, iPad lắc khi đi): khung hình trên máy cảm ứng đến không đều (16 ms rồi 40 ms rồi 16 ms),
     // người đi theo từng bước dt còn camera làm mượt nên nhân vật giật qua lại trên màn. Làm mượt dt vài khung để mỗi bước đều nhau.
     if (dt) { dtS = dtS ? dtS + (dt - dtS) * 0.3 : dt; if (Math.abs(dt - dtS) < dtS * 1.5) dt = dtS; }
