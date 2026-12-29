@@ -299,6 +299,10 @@ var G = window.G || (window.G = {});
     var shc = SUN.shadow.camera; shc.left = -13; shc.right = 13; shc.top = 13; shc.bottom = -13; shc.near = 1; shc.far = 70;
     SUN.shadow.bias = -0.0006; SUN.shadow.normalBias = 0.02;
     SC.add(SUN); SC.add(SUN.target);
+    // mức chất lượng ban đầu: mức máy này đã tự hạ / nâng lần trước; chưa có thì đoán theo máy (ít nhân CPU, ít RAM: bóng đổ nhỏ)
+    var q0 = null; try { q0 = localStorage.getItem('cl-q3d'); } catch (e) {}
+    var weak = isTouch && ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3);
+    setTier(q0 !== null && !isNaN(+q0) ? +q0 : weak ? 1 : 0);
     loader = new THREE.TextureLoader();
     PLANE = new THREE.PlaneGeometry(1, 1); PLANE.translate(0, 0.5, 0);
     FOLD_T = folded(0.16); FOLD_B = folded(0.06);
@@ -836,40 +840,47 @@ var G = window.G || (window.G = {});
     var dir = new THREE.Vector3(Math.cos(ang), Math.max(0.1, up) * 1.25 + 0.08, -0.45 - 0.15 * up);
     if (up < 0) dir.set(-0.35, 1.1, -0.4);   // đêm: ánh trăng nhạt
     var cy0 = Math.cos(YAW), sy0 = Math.sin(YAW); dir.set(dir.x * cy0 + dir.z * sy0, dir.y, -dir.x * sy0 + dir.z * cy0);   // xoay theo camera
-    SUN.position.set(FX, 0, FZ).add(dir.normalize().multiplyScalar(30)); SUN.target.position.set(FX, 0, FZ);
+    // khung bóng đổ đi theo người nhưng nhảy theo từng ô điểm ảnh của bản đồ bóng: đi bộ thì mép bóng không rung lăn tăn (một nguyên nhân màn nhìn như lắc)
+    dir.normalize(); SHX.set(dir.z, 0, -dir.x).normalize(); SHY.crossVectors(dir, SHX);
+    var tx = (SUN.shadow.camera.right - SUN.shadow.camera.left) / SUN.shadow.mapSize.x;
+    SHC.set(FX, 0, FZ); var sx = Math.round(SHC.dot(SHX) / tx) * tx, sy = Math.round(SHC.dot(SHY) / tx) * tx, sz = SHC.dot(dir);
+    SHC.copy(SHX).multiplyScalar(sx).addScaledVector(SHY, sy).addScaledVector(dir, sz);
+    SUN.target.position.copy(SHC); SUN.position.copy(SHC).addScaledVector(dir, 30);
     var lampOn = Math.max(night, dark * 0.6 * day);
     for (var l = 0; l < LAMPS.length; l++) { var lp = LAMPS[l].userData.pop; LAMPS[l].material.opacity = lampOn * (l % 2 ? 0.55 : 0.95) * (lp ? Math.max(0, Math.min(1, lp.a)) : 1); }
     cloudsM.material.opacity = 0.12 + cloud * 0.22;
     cloudTex.offset.x += dt * (0.0035 + w.gather * 0.01 + w.rain * 0.006); cloudTex.offset.y += dt * 0.0012;
     skyT -= dt; if (skyT > 0 || !skyEl) return; skyT = 0.2;   // dải trời: cập nhật 5 lần/giây là đủ mượt
-    if (!SKYIMG) skyGrad.style.background = 'linear-gradient(' + css(cZ) + ', ' + css(cH) + ')';
+    if (!SKYIMG) sty(skyGrad, 'background', 'linear-gradient(' + css(cZ) + ', ' + css(cH) + ')');
     var sx = 50 + Math.cos(ang) * 44, sy = 88 - Math.max(-0.2, up) * 92, hz = Math.max(0, 1 - up * 3);   // mặt trời gần chân trời thì to, cam
-    skySun.style.left = sx.toFixed(1) + '%'; skySun.style.top = sy.toFixed(1) + '%';
-    skySun.style.opacity = up > -0.08 ? ((1 - cloud * 0.85) * Math.min(1, (up + 0.08) * 6)).toFixed(2) : '0';
-    skySun.style.background = 'radial-gradient(circle, ' + (hz > 0.5 ? '#ffe2b0' : '#fffbe6') + ' 0 38%, ' + (hz > 0.5 ? 'rgba(255,150,80,.55)' : 'rgba(255,236,170,.5)') + ' 42%, rgba(255,200,120,0) 70%)';
+    sty(skySun, 'left', sx.toFixed(1) + '%'); sty(skySun, 'top', sy.toFixed(1) + '%');
+    sty(skySun, 'opacity', up > -0.08 ? ((1 - cloud * 0.85) * Math.min(1, (up + 0.08) * 6)).toFixed(2) : '0');
+    sty(skySun, 'background', 'radial-gradient(circle, ' + (hz > 0.5 ? '#ffe2b0' : '#fffbe6') + ' 0 38%, ' + (hz > 0.5 ? 'rgba(255,150,80,.55)' : 'rgba(255,236,170,.5)') + ' 42%, rgba(255,200,120,0) 70%)');
     var ma = ang + Math.PI, mu = Math.sin(ma);
-    skyMoon.style.left = (50 + Math.cos(ma) * 40).toFixed(1) + '%'; skyMoon.style.top = (88 - Math.max(-0.2, mu) * 90).toFixed(1) + '%';
-    skyMoon.style.opacity = (night * (1 - cloud * 0.8) * (mu > 0 ? 1 : 0)).toFixed(2);
-    skyStars.style.opacity = (night * (1 - cloud) * 0.95).toFixed(2);
-    skyDark.style.opacity = (dark * 0.85).toFixed(2);
+    sty(skyMoon, 'left', (50 + Math.cos(ma) * 40).toFixed(1) + '%'); sty(skyMoon, 'top', (88 - Math.max(-0.2, mu) * 90).toFixed(1) + '%');
+    sty(skyMoon, 'opacity', (night * (1 - cloud * 0.8) * (mu > 0 ? 1 : 0)).toFixed(2));
+    sty(skyStars, 'opacity', (night * (1 - cloud) * 0.95).toFixed(2));
+    sty(skyDark, 'opacity', (dark * 0.85).toFixed(2));
     var cb = (1 - night * 0.55) * (1 - dark * 0.5), cg = Math.min(1, cloud * 0.6 + dark * 0.4);
     var flt = 'brightness(' + cb.toFixed(2) + ') grayscale(' + cg.toFixed(2) + ')' + (hour > 17.2 && hour < 19 ? ' sepia(.35) saturate(1.4)' : '');
     for (var i = 0; i < CLOUDS.length; i++) {
       var c = CLOUDS[i];
-      if (c.dark) { c.el.style.opacity = Math.min(1, dark * 1.3).toFixed(2); c.el.style.filter = night > 0.5 ? 'brightness(.5)' : 'none'; continue; }
-      c.el.style.filter = flt; c.el.style.opacity = c.far ? (SKYIMG ? 0 : 0.55 + cloud * 0.35).toFixed(2) : (cloud > 0.4 ? Math.min(0.95, (cloud - 0.4) * 2.2) : 0).toFixed(2);
+      if (c.dark) { sty(c.el, 'opacity', Math.min(1, dark * 1.3).toFixed(2)); sty(c.el, 'filter', night > 0.5 ? 'brightness(.5)' : 'none'); continue; }
+      sty(c.el, 'filter', flt); sty(c.el, 'opacity', c.far ? (SKYIMG ? 0 : 0.55 + cloud * 0.35).toFixed(2) : (cloud > 0.4 ? Math.min(0.95, (cloud - 0.4) * 2.2) : 0).toFixed(2));
     }
     if (skyGlare) {
       var gi = up > 0 ? (0.16 + 0.32 * (1 - up)) * (1 - cloud) : 0;
-      skyGlare.style.background = gi > 0.01 ? 'radial-gradient(circle at ' + sx.toFixed(0) + '% -8%, rgba(255,' + (hz > 0.5 ? 180 : 214) + ',150,' + gi.toFixed(2) + '), rgba(255,214,150,0) 55%)' : 'none';
+      sty(skyGlare, 'background', gi > 0.01 ? 'radial-gradient(circle at ' + sx.toFixed(0) + '% -8%, rgba(255,' + (hz > 0.5 ? 180 : 214) + ',150,' + gi.toFixed(2) + '), rgba(255,214,150,0) 55%)' : 'none');
     }
   }
+  /* ghi kiểu CSS chỉ khi đổi: lớp trời bằng DOM được cập nhật mỗi khung, ghi lại cùng giá trị vẫn bắt Safari tính lại và vẽ lại (giật trên iPad) */
+  function sty(el, k, v) { var c = el._sty || (el._sty = {}); if (c[k] === v) return; c[k] = v; el.style[k] = v; }
   function updateClouds(dt) {
     var wind = 1 + wxNow.gather * 2.5 + wxNow.rain * 1.5;   // mây đen kéo tới nhanh hơn
     for (var i = 0; i < CLOUDS.length; i++) {
       var c = CLOUDS[i]; c.x += c.v * dt * wind;
       var x = ((c.x - FX * c.par + YAW * 60 * (c.par + 0.3)) % (100 + c.w) + (100 + c.w)) % (100 + c.w) - c.w;
-      c.el.style.transform = 'translate(' + (x * Wc / 100).toFixed(1) + 'px,' + (c.y * Hc / 100).toFixed(1) + 'px)';
+      sty(c.el, 'transform', 'translate(' + (x * Wc / 100).toFixed(1) + 'px,' + (c.y * Hc / 100).toFixed(1) + 'px)');
     }
   }
 
@@ -1207,19 +1218,48 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- camera, vẽ ---------- */
-  /* đỡ giật lag: đo thời gian mỗi khung, chậm (dưới ~40 hình/giây) thì hạ độ nét từng nấc, mượt lại thì nâng dần */
-  var PR = 1, PRMAX = 1, ftT = 0, ftN = 0, ftLast = 0;
+  /* đỡ giật lag: đo thời gian mỗi khung, chậm (dưới ~40 hình/giây) thì hạ độ nét từng nấc, mượt lại thì nâng dần.
+     Độ nét đã thấp nhất mà vẫn chậm thì hạ mức chất lượng (QT, 29/12/2026): 1 bóng đổ nhỏ, chỉ người rất gần đổ bóng;
+     2 tắt bóng đổ, nhìn gần hơn; 3 nhìn gần hơn nữa. Mượt lại đủ lâu thì nâng dần. Mức máy này đạt được nhớ trong máy (cl-q3d)
+     để lần sau vào thành phố bắt đầu luôn ở mức đó, khỏi giật mấy giây đầu. */
+  var SHX = new THREE.Vector3(), SHY = new THREE.Vector3(), SHC = new THREE.Vector3();
+  var PR = 1, PRMAX = 1, ftT = 0, ftN = 0, ftLast = 0, downAt = 0, QT = 0, QT_MAX = 3, goodN = 0, FOGK = 1;
+  var QT_FOG = [1, 1, 0.85, 0.7], QT_PEOPLE_SH = [9, 5, 0, 0];
+  function setTier(t, save) {
+    t = Math.max(0, Math.min(QT_MAX, t)); if (!R || !SUN) { QT = t; return; }
+    var was = QT; QT = t; FOGK = QT_FOG[t];
+    var ms = t >= 1 ? 512 : isTouch ? 1024 : 2048;
+    if (SUN.shadow.mapSize.x !== ms) { SUN.shadow.mapSize.set(ms, ms); if (SUN.shadow.map) { SUN.shadow.map.dispose(); SUN.shadow.map = null; } }
+    var sh = t < 2;
+    if (SUN.castShadow !== sh) SUN.castShadow = sh;   // đổi một lần: máy dựng lại chất liệu, giật nhẹ một khung
+    if (R3ON && G.R3.setShadowR) G.R3.setShadowR(QT_PEOPLE_SH[t]);
+    if (save && was !== t) { try { localStorage.setItem('cl-q3d', String(t)); } catch (e) {} }
+  }
   function fpsTune() {
     var now = performance.now(), d = ftLast ? (now - ftLast) / 1000 : 0; ftLast = now;
     if (!d || d > 0.25) return;   // vừa mở lại tab, đổi khu: bỏ qua
     ftT += d; ftN++;
     if (ftT < 1.5) return;
-    var fps = ftN / ftT, pr = PR; ftT = 0; ftN = 0;
-    if (fps < 40 && PR > 0.85) pr = Math.max(0.85, PR - 0.15);
-    else if (fps > 56 && PR < PRMAX) pr = Math.min(PRMAX, PR + 0.1);
+    var fps = ftN / ftT, pr = PR; ftT = 0; ftN = 0; FPS = fps;
+    if (fps < 40) {
+      goodN = 0; downAt = now;
+      if (PR > 0.85) pr = Math.max(0.85, PR - 0.15);
+      else if (QT < QT_MAX) setTier(QT + 1, true);
+    } else if (fps > 56 && now - downAt > 12000) {   // vừa hạ thì chờ 12 giây mới nâng lại: khỏi nhảy nét / mờ qua lại liên tục (màn nhìn như lắc)
+      if (PR < PRMAX) pr = Math.min(PRMAX, PR + 0.1);
+      else if (QT > 0 && ++goodN >= 4) { goodN = 0; setTier(QT - 1, true); }   // mượt 6 giây liền mới nâng một mức
+    }
     if (pr !== PR) { PR = pr; R.setPixelRatio(PR); }
   }
+  var FPS = 0;
+  W3.quality = function (t) { if (t !== undefined) setTier(t, true); return { tier: QT, pr: PR, fps: Math.round(FPS) }; };
   W3.pixelRatio = function () { return PR; };
+  /* số liệu vẽ của khung vừa rồi (tools/perf3d.mjs): số lần vẽ, tam giác, lưới, ảnh trong bộ nhớ GPU */
+  W3.perf = function () {
+    if (!R) return null;
+    var i = R.info;
+    return { calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs ? i.programs.length : 0, pr: PR, prMax: PRMAX, tier: QT };
+  };
   function resize() {
     if (!cv3) return;
     var w = cv3.clientWidth || innerWidth, h = cv3.clientHeight || innerHeight;
@@ -1298,10 +1338,10 @@ var G = window.G || (window.G = {});
     var dtw = R3ON && G.downtownOn && G.downtownOn(st.id) ? 1 : 0; DTK = snap ? dtw : DTK + (dtw - DTK) * Math.min(1, dt * 3);
     if (DOME) DOME.visible = DTK > 0.01;
     // phố 3D hẳn: sương xa hơn (thấy dãy nhà cao tầng), không vẽ gì sau sương cho nhẹ máy; vòm trời co vào trong tầm nhìn
-    SC.fog.near = 16 + 10 * DTK; SC.fog.far = 40 + 32 * DTK;
+    SC.fog.near = (16 + 10 * DTK) * FOGK; SC.fog.far = (40 + 32 * DTK) * FOGK;
     var cf = DTK > 0.5 ? SC.fog.far + 12 : 200;
     if (Math.abs(CAM.far - cf) > 0.5) { CAM.far = cf; CAM.updateProjectionMatrix(); if (DOME) DOME.scale.setScalar(Math.min(1, (cf - 4) / 150)); }
-    if (skyEl) skyEl.style.opacity = DTK > 0.99 ? '0' : (1 - DTK).toFixed(2);
+    if (skyEl) sty(skyEl, 'opacity', DTK > 0.99 ? '0' : (1 - DTK).toFixed(2));
     if (R3ON) bikeBtn();
     resize();
     ensurePlayer(st.who);

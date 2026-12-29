@@ -74,6 +74,45 @@ var G = window.G || (window.G = {});
     loader.load(url(name), function (g) { c.gltf = g; var q = c.q; c.q = []; q.forEach(function (f) { f(g.scene.clone(true)); }); },
       null, function (e) { if (window.console) console.warn('Mô hình 3D lỗi', name, e); });
   }
+  /* bản giảm lưới làm bằng Unreal Engine 5.9 (anh Han 29/12/2026; tools/art/lod-pack.mjs → assets3d/<thư mục>/lod/<tên>_1.glb, _2.glb, danh sách lod.json):
+     chỉ có lưới, dùng lại vật liệu của bản gốc. Nhà ở xa camera tự đổi sang bản nhẹ (THREE.LOD; khu phố gộp: lodCells) */
+  var LODL = null, LODQ = [];
+  function lodList(cb) {
+    if (LODL) { cb(LODL); return; }
+    LODQ.push(cb); if (LODQ.length > 1) return;
+    var fl = new THREE.FileLoader(); fl.setResponseType('json');
+    fl.load(url('lod.json'), function (j) { LODL = j || {}; var q = LODQ; LODQ = []; q.forEach(function (f) { f(LODL); }); },
+      null, function () { LODL = {}; var q = LODQ; LODQ = []; q.forEach(function (f) { f(LODL); }); });
+  }
+  function lodGeo(m, lv, cb) {   // các lưới của bản LOD theo đúng thứ tự phần lưới của bản gốc
+    glb(m.replace(/([^\/]+)\.glb$/, 'lod/$1_' + lv + '.glb'), function (o) {
+      var gs = []; o.traverse(function (q) { if (q.isMesh) gs.push(q.geometry); }); cb(gs);
+    });
+  }
+  var LOD_D = { 1: 17, 2: 30 };   // khoảng cách camera (đơn vị 3D) bắt đầu dùng LOD1, LOD2
+  function lodWrap(m, o) {
+    lodList(function (L) {
+      var lv = L[m]; if (!lv || !lv.length) return;
+      var base = []; o.traverse(function (q) { if (q.isMesh && !q.isSkinnedMesh) base.push(q); });
+      var got = {}, left = lv.length;
+      lv.forEach(function (n) { lodGeo(m, n, function (gs) { got[n] = gs; if (--left === 0) wrap(); }); });
+      function wrap() {
+        base.forEach(function (q, i) {
+          var P = q.parent; if (!P) return;
+          var lod = new THREE.LOD(); lod.position.copy(q.position); lod.quaternion.copy(q.quaternion); lod.scale.copy(q.scale);
+          q.position.set(0, 0, 0); q.quaternion.set(0, 0, 0, 1); q.scale.set(1, 1, 1);
+          P.remove(q); lod.addLevel(q, 0);
+          lv.forEach(function (n) {
+            var g = got[n] && got[n][i]; if (!g) return;
+            var k = new THREE.Mesh(g, q.material); k.castShadow = q.castShadow; k.receiveShadow = q.receiveShadow;
+            lod.addLevel(k, LOD_D[n] || 20 * n);
+          });
+          P.add(lod); lod.updateMatrixWorld(true);
+        });
+      }
+    });
+  }
+  R3._lod = function () { return LODL; };
   /* đặt mô hình vừa khung: cao h hoặc rộng w (đơn vị 3D), chân chạm đất, tâm ở (0, 0); front: mặt trước đặt ở z = 0 */
   function fit(o, opt) {
     var b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3());
@@ -152,6 +191,7 @@ var G = window.G || (window.G = {});
       e.bb = [bb.min.x, bb.min.z, bb.max.x, bb.max.z];   // chân nhà thật (nhà sâu, mái đua): dùng khi xét nhà che giữa camera và mình
       o.traverse(function (q) { if (q.isMesh) e.mats.push(q.material); });
       if (pk) pickable(o, pk);
+      lodWrap(m, o);
     });
     HOUSES.push(e);
     return e;
@@ -248,6 +288,7 @@ var G = window.G || (window.G = {});
     var h = holder(gx, gy, [0, Math.PI / 2, Math.PI, -Math.PI / 2][face || 0]), e = { h: h, x: gx * A.U, z: gy * A.U, w: w, mats: [] };
     glb(m, function (o) {
       cityPrep(o, m.charAt(0), tint, lit); fit(o, { wx: w, front: !!d }); h.add(o);
+      lodWrap(m, o);
       if (d) {   // nhà trong khu: chân nhà thành ô chặn đường như house()
         h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
         (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
@@ -382,25 +423,55 @@ var G = window.G || (window.G = {});
   R3.downtown = function (d) {
     var C = G.country && G.country(); if (!C || !G.downtownOn(d.id) || DT_DONE) return;
     DT_DONE = 1;
-    var left = C.blocks.length, BUCK = {}, CELL = 3000;
-    C.blocks.forEach(function (b) {
-      var far = /low-detail/.test(b.m), tint = b.sub ? 0 : CITY_TINT[Math.floor(b.tint * CITY_TINT.length)], lit = far || b.sub ? 0 : b.lit;
-      glb(b.m, function (o) {
-        cityPrep(o, b.m.charAt(0), 0, lit); fit(o, { wx: b.w * A.U });   // màu riêng của nhà nhân vào màu đỉnh lúc gộp: chung vật liệu
-        var h = new THREE.Group(); h.position.set(b.x * A.U, 0, b.y * A.U); h.rotation.y = [0, Math.PI / 2, Math.PI, -Math.PI / 2][b.face || 0]; h.add(o);
-        h.updateMatrixWorld(true);
-        o.traverse(function (q) {
-          if (!q.isMesh || Array.isArray(q.material)) return;
-          var k = Math.floor(b.x / CELL) + ',' + Math.floor(b.y / CELL) + '|' + q.material.uuid;
-          var gg = q.geometry.clone().applyMatrix4(q.matrixWorld); gg.userData.tint = tint ? new THREE.Color(tint) : null;
-          (BUCK[k] || (BUCK[k] = { m: q.material, g: [] })).g.push(gg);
+    lodList(function (LL) {
+      // mỗi ô phố gộp hai bản: bản gần (mô hình gốc) và bản xa (bản giảm lưới của Unreal; nhà chưa có LOD thì dùng lại bản gốc)
+      var left = C.blocks.length, BUCK = {}, CELL = 3000;
+      C.blocks.forEach(function (b) {
+        var far = /low-detail/.test(b.m), tint = b.sub ? 0 : CITY_TINT[Math.floor(b.tint * CITY_TINT.length)], lit = far || b.sub ? 0 : b.lit;
+        var hasL = !far && LL[b.m] && LL[b.m].indexOf(1) >= 0;
+        glb(b.m, function (o) {
+          cityPrep(o, b.m.charAt(0), 0, lit); fit(o, { wx: b.w * A.U });   // màu riêng của nhà nhân vào màu đỉnh lúc gộp: chung vật liệu
+          var h = new THREE.Group(); h.position.set(b.x * A.U, 0, b.y * A.U); h.rotation.y = [0, Math.PI / 2, Math.PI, -Math.PI / 2][b.face || 0]; h.add(o);
+          h.updateMatrixWorld(true);
+          var ms = [];
+          o.traverse(function (q) { if (q.isMesh && !Array.isArray(q.material)) ms.push(q); });
+          var cell = Math.floor(b.x / CELL) + ',' + Math.floor(b.y / CELL);
+          function put(list, which) {
+            ms.forEach(function (q, i) {
+              var src = list ? list[i] : q.geometry; if (!src) src = q.geometry;
+              var k = cell + '|' + q.material.uuid, gg = src.clone().applyMatrix4(q.matrixWorld); gg.userData.tint = tint ? new THREE.Color(tint) : null;
+              var B = BUCK[k] || (BUCK[k] = { m: q.material, g: [], f: [], cell: cell });
+              B[which].push(gg);
+            });
+          }
+          put(null, 'g');
+          if (!hasL) { put(null, 'f'); done(); return; }
+          lodGeo(b.m, 1, function (gs) { put(gs.length === ms.length ? gs : null, 'f'); done(); });
         });
-        if (--left === 0) for (var k in BUCK) if (BUCK.hasOwnProperty(k)) {
-          var mm = new THREE.Mesh(mergeGeo(BUCK[k].g), BUCK[k].m); mm.castShadow = mm.receiveShadow = true; A.SC.add(mm); DTB.push(mm);
-        }
       });
+      function done() {
+        if (--left !== 0) return;
+        for (var k in BUCK) if (BUCK.hasOwnProperty(k)) {
+          var B = BUCK[k], mm = new THREE.Mesh(mergeGeo(B.g), B.m); mm.castShadow = mm.receiveShadow = true; A.SC.add(mm); DTB.push(mm);
+          var fm = new THREE.Mesh(mergeGeo(B.f), B.m); fm.receiveShadow = true; fm.visible = false; A.SC.add(fm);
+          mm.geometry.computeBoundingBox();
+          DTC.push({ near: mm, far: fm, box: mm.geometry.boundingBox });
+        }
+      }
     });
   };
+  /* ô phố xa camera hơn DT_FAR (tính tới mép ô) thì vẽ bản giảm lưới, không đổ bóng (bóng chỉ phủ quanh người chơi) */
+  var DTC = [], DT_FAR = 24, dtT = 0;
+  function lodCells(dt) {
+    if (!DTC.length || !A.CAM || (dtT -= dt) > 0) return;
+    dtT = 0.3;
+    var p = A.CAM.position;
+    DTC.forEach(function (c) {
+      var b = c.box, dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z), far = dx * dx + dz * dz > DT_FAR * DT_FAR;
+      if (c.near.visible === far) { c.near.visible = !far; c.far.visible = far; }
+    });
+  }
+  R3.dtLod = function () { return DTC.map(function (c) { return c.far.visible ? 'far' : 'near'; }).join(','); };
   /* gộp nhiều BufferGeometry (cùng thuộc tính position, normal, uv, màu đỉnh) thành một; thiếu màu đỉnh thì để trắng */
   function mergeGeo(list) {
     var n = 0, ni = 0;
@@ -536,11 +607,62 @@ var G = window.G || (window.G = {});
         var V = window.THREE_VRM;
         V.VRM.from(g, { materialImporter: new V.VRMMaterialImporter({ encoding: THREE.sRGBEncoding }) }).then(function (v) {
           v.scene.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+          try { mergeSkin(v.scene); } catch (e) { if (window.console) console.warn('gộp lưới VRM lỗi', m, e); }
           VR.base[m] = v; var q = VR.q[m]; VR.q[m] = []; q.forEach(function (f) { f(v); });
         }, function (e) { VR.fail = 1; if (window.console) console.warn('VRM lỗi', m, e); });
       }, null, function (e) { VR.fail = 1; if (window.console) console.warn('VRM lỗi', m, e); });
     });
   }
+  /* gộp lưới người VRoid (đo 29/12/2026: tóc VRoid tách 74 mảnh, mỗi người ~100 lưới, 9 người trong tầm nhìn = 1.700 lần vẽ mỗi khung):
+     các mảnh cùng cha, cùng bộ xương, cùng chất liệu, cùng kiểu thuộc tính, không có hình miệng / chớp mắt thì gộp thành một lưới.
+     Giữ nguyên số liệu thô (màu đỉnh, trọng số xương dạng số nguyên chuẩn hoá) nên hình không đổi. */
+  function mergeSkin(root) {
+    var buck = {}, keys = [];
+    root.traverse(function (o) {
+      if (!o.isSkinnedMesh || !o.geometry || !o.geometry.index || !o.parent) return;
+      var g = o.geometry, ma = g.morphAttributes, k;
+      for (k in ma) if (ma.hasOwnProperty(k) && ma[k].length) return;
+      var ic = g.index.count, full = true;
+      for (k = 0; k < g.groups.length; k++) if (g.groups[k].start !== 0 || g.groups[k].count < ic) full = false;
+      if (!full) return;   // mỗi chất liệu phải phủ cả lưới (kiểu viền MToon); lưới chia đoạn thì để nguyên
+      var mats = Array.isArray(o.material) ? o.material : [o.material], names = Object.keys(g.attributes).sort();
+      var key = o.parent.uuid + '|' + o.skeleton.bones.map(function (b) { return b.id; }).join(',') + '|' + mats.map(function (m) { return m.type + ':' + m.name; }).join(',') + '|' + g.groups.length + '|' +
+        names.map(function (n) { var a = g.attributes[n]; return n + a.itemSize + (a.normalized ? 'n' : '') + (a.isInterleavedBufferAttribute ? a.data.array : a.array).constructor.name; }).join(',') + '|' +
+        o.matrix.elements.map(function (e) { return e.toFixed(4); }).join(',') + o.bindMatrix.elements.map(function (e) { return e.toFixed(4); }).join(',');
+      if (!buck[key]) { buck[key] = []; keys.push(key); }
+      buck[key].push(o);
+    });
+    var saved = 0;
+    keys.forEach(function (key) {
+      var L = buck[key]; if (L.length < 2) return;
+      var g0 = L[0].geometry, names = Object.keys(g0.attributes), nv = 0, ni = 0;
+      L.forEach(function (o) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; });
+      var m = new THREE.BufferGeometry(), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), oi = 0, ov = 0;
+      names.forEach(function (n) {
+        var a0 = g0.attributes[n], sz = a0.itemSize, Ctor = (a0.isInterleavedBufferAttribute ? a0.data.array : a0.array).constructor, arr = new Ctor(nv * sz), p = 0;
+        L.forEach(function (o) {
+          var a = o.geometry.attributes[n], c = a.count, i;
+          for (i = 0; i < c; i++) {
+            arr[p++] = a.getX(i); if (sz > 1) arr[p++] = a.getY(i); if (sz > 2) arr[p++] = a.getZ(i); if (sz > 3) arr[p++] = a.getW(i);
+          }
+        });
+        m.setAttribute(n, new THREE.BufferAttribute(arr, sz, a0.normalized));
+      });
+      L.forEach(function (o) {
+        var ix = o.geometry.index, c = ix.count, i;
+        for (i = 0; i < c; i++) I[oi + i] = ix.getX(i) + ov;
+        oi += c; ov += o.geometry.attributes.position.count;
+      });
+      m.setIndex(new THREE.BufferAttribute(I, 1));
+      for (var q = 0; q < g0.groups.length; q++) m.addGroup(0, ni, g0.groups[q].materialIndex);
+      m.computeBoundingSphere(); m.computeBoundingBox();
+      L[0].geometry = m;
+      for (var j = 1; j < L.length; j++) L[j].parent.remove(L[j]);
+      saved += L.length - 1;
+    });
+    return saved;
+  }
+  R3._mergeSkin = mergeSkin;
   /* chép nhân vật: dùng chung lưới và chất liệu, xương riêng */
   function pairs(a, b, f) { f(a, b); for (var i = 0; i < a.children.length; i++) pairs(a.children[i], b.children[i], f); }
   function skClone(src) {
@@ -777,7 +899,7 @@ var G = window.G || (window.G = {});
       o.scale.setScalar(H_PEOPLE);
       c.g.add(o); c.o = o;
       c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
-      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
+      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { try { mergeSkin(o); } catch (e) {} tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
       else tintMats(o, L.m, L);
       if (!c.sb) c.sb = springs(v, k.to);
       c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
@@ -803,10 +925,40 @@ var G = window.G || (window.G = {});
     c.yaw += d * Math.min(1, dt * 10); c.g.rotation.y = c.yaw;
   }
   /* mỗi khung: động tác, chớp mắt; tóc váy đung đưa chỉ cho người ở gần (đỡ nặng máy) */
+  var FRU = null, FRM = null, FRS = null, SHADOW2 = 9 * 9;
+  function viewUpdate() {
+    var cam = A && A.CAM; if (!cam) return;
+    if (!FRU) { FRU = new THREE.Frustum(); FRM = new THREE.Matrix4(); FRS = new THREE.Sphere(new THREE.Vector3(), 1.4); }
+    FRM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FRU.setFromProjectionMatrix(FRM);
+  }
+  function inView(x, z) { if (!FRU) return true; FRS.center.set(x, 0.7, z); return FRU.intersectsSphere(FRS); }
+  R3.inView = inView;
+  var OUTLINE2 = 7 * 7, NOLINE = null;
+  function isLine(m) { return m && (m.isOutline || / \(Outline\)$|outline/i.test(m.name || '')); }
+  function outline(o, on) {
+    if (!NOLINE) NOLINE = new THREE.MeshBasicMaterial({ visible: false });   // chất liệu ẩn: máy bỏ qua đoạn lưới đó
+    o.traverse(function (x) {
+      if (!x.isMesh || !Array.isArray(x.material)) return;
+      var u = x.userData;
+      if (!u.mFull || (x.material !== u.mFull && x.material !== u.mLite)) {   // lần đầu, hoặc chất liệu đã đổi (nhuộm màu, thay đồ)
+        u.mFull = x.material; u.mLite = x.material.map(function (m) { return isLine(m) ? NOLINE : m; });
+      }
+      x.material = on ? u.mFull : u.mLite;
+    });
+  }
+  /* mức bóng đổ của người (world3d.js hạ khi máy chậm): bán kính tính bằng đơn vị cảnh */
+  R3.setShadowR = function (r) { SHADOW2 = r * r; };
   function animate(c, dt, FX, FZ) {
     if (!c.mix) return;
     var dx = c.x - FX, dz = c.z - FZ, d2 = dx * dx + dz * dz, near = c.me || d2 < NEAR2;
-    c.o.visible = near || d2 < NEAR2 * 2.2;
+    // ngoài khung nhìn của camera thì không vẽ, không tính động tác (người VRoid tắt frustumCulled vì khung bao lưới da không đúng)
+    c.o.visible = c.me || ((near || d2 < NEAR2 * 2.2) && inView(c.x, c.z));
+    // bóng đổ chỉ cho người ở gần: mỗi người đổ bóng là vẽ thêm một lượt mọi lưới của người đó
+    var sh = c.me || d2 < SHADOW2;
+    if (c.o.visible && sh !== c.sh) { c.sh = sh; c.o.traverse(function (x) { if (x.isMesh) x.castShadow = sh; }); }
+    // viền nét vẽ MToon chỉ cho người ở gần: viền là một lượt vẽ lại cả người (gấp đôi tam giác), đứng xa không thấy rõ
+    var ol = c.me || d2 < OUTLINE2;
+    if (c.o.visible && ol !== c.ol) { c.ol = ol; outline(c.o, ol); }
     // đỡ giật: người khuất tầm không tính động tác; người ở tầm trung tính nửa nhịp (cộng dồn thời gian)
     c.acc = (c.acc || 0) + dt;
     if (!c.o.visible) return;
@@ -1256,6 +1408,7 @@ var G = window.G || (window.G = {});
       tr.h.rotation.z = (Math.sin(T * 1.1 + tr.ph) + 0.35 * Math.sin(T * 2.7 + tr.ph * 2)) * wind * tr.k;
       tr.h.rotation.x = Math.sin(T * 0.8 + tr.ph * 1.7) * wind * 0.5 * tr.k;
     }
+    viewUpdate(); lodCells(dt);
     var peds = WALK.concat(more || []); if (P3 && P3.g.visible) peds.push(P3);
     updateWalk(dt, FX, FZ);
     updateCars(dt, FX, FZ, peds);
@@ -1289,5 +1442,6 @@ var G = window.G || (window.G = {});
     });
   };
   R3._chars = CHARS;   // soát lỗi (tools)
+  R3._sc = function () { return A && A.SC; };   // đo độ nặng (tools/perf3d.mjs)
   R3.state = function () { return { nightM: NIGHTM.length, houses: HOUSES.length, chars: CHARS.length, ready: CHARS.filter(function (c) { return !!c.act; }).length, vrmFail: VR.fail, walkers: WALK.length, cars: CARS.length, models: Object.keys(CACHE).length }; };
 })();

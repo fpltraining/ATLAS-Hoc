@@ -1758,3 +1758,10 @@ html.act-on .bike-btn { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 66
   .cr3-tabs { margin-top: 8px; }
   .cr3-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 }
+
+/* đỡ lắc trên iPhone / iPad (anh Han 29/12/2026: "bấm vào là lắc, đứng yên cũng lắc"): ngoài phố, chạm, kéo, chụm ngón ở bất kỳ đâu
+   (thẻ nhiệm vụ, nút, khung lời) không được kéo trang, nảy trang hay phóng to trang; Safari bỏ qua user-scalable=no nên chặn bằng touch-action */
+html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
+#play { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* lớp làm mờ mép trời chồng lên bản 3D: trên máy cảm ứng bắt máy trộn lại cả màn mỗi khung (giật), bỏ làm mờ */
+@media (hover: none) { .tilt3d { -webkit-backdrop-filter: none; backdrop-filter: none; } .glare3d { mix-blend-mode: normal; opacity: .7; } }
