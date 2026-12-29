@@ -324,10 +324,14 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- vòng lặp ---------- */
+  var dtS = 0;
   function loop(ts) {
     if (!running) return;
     if (!W || cv.clientWidth !== W || cv.clientHeight !== H) resize();
-    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
+    var dt = last ? Math.min(0.066, (ts - last) / 1000) : 0;   // máy chậm (tới 15 hình/giây) vẫn đi đúng tốc độ, không chậm như quay chậm
+    // đỡ lắc (anh Han 29/12/2026: iPhone, iPad lắc khi đi): khung hình trên máy cảm ứng đến không đều (16 ms rồi 40 ms rồi 16 ms),
+    // người đi theo từng bước dt còn camera làm mượt nên nhân vật giật qua lại trên màn. Làm mượt dt vài khung để mỗi bước đều nhau.
+    if (dt) { dtS = dtS ? dtS + (dt - dtS) * 0.3 : dt; if (Math.abs(dt - dtS) < dtS * 1.5) dt = dtS; }
     last = ts; lastDt = dt;
     update(dt);
     draw();
@@ -1946,11 +1950,13 @@ var G = window.G || (window.G = {});
     var MAP = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', a: 'l', d: 'r', w: 'u', s: 'd' };
     window.addEventListener('keydown', function (e) {
       if (document.getElementById('panel').className.indexOf('open') >= 0 || !running) return;
-      if (MAP[e.key]) { keys[MAP[e.key]] = true; e.preventDefault(); }
-      if (mode3d && (e.key === 'q' || e.key === 'e')) G.W3D.orbit(e.key === 'q' ? 0.15 : -0.15, 0);   // xoay góc nhìn
+      var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key;   // bật Caps Lock / giữ Shift vẫn đi được
+      if (MAP[k]) { keys[MAP[k]] = true; e.preventDefault(); }
+      if (mode3d && (k === 'q' || k === 'e')) G.W3D.orbit(k === 'q' ? 0.15 : -0.15, 0);   // xoay góc nhìn
       if ((e.key === 'Enter' || e.key === ' ') && near) { e.preventDefault(); near.act(); }
     });
-    window.addEventListener('keyup', function (e) { if (MAP[e.key]) keys[MAP[e.key]] = false; });
+    window.addEventListener('keyup', function (e) { var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key; if (MAP[k]) keys[MAP[k]] = false; });
+    window.addEventListener('blur', function () { for (var q in keys) if (keys.hasOwnProperty(q)) keys[q] = false; });   // đổi cửa sổ khi đang giữ phím: thôi đi
   }
 
   G.doNear = function () { if (near) near.act(); };
