@@ -257,7 +257,7 @@ var G = window.G || (window.G = {});
     var S = o.bimg && SHOP[o.bimg];
     if (S && G.downtownOn(d.id) && SHOP_DT[o.bimg]) {   // khu dựng 3D hẳn: nhà phố màu thành phố, cửa sổ sáng đèn ban đêm
       var SD = SHOP_DT[o.bimg];
-      cityBlock(d.ox + o.x, d.oy + o.y + 14, 'w/' + SD.m + '.glb', (o.bs || 260) * A.U * SD.k, 0, SD.tint, 0.9, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }, d);
+      cityBlock(d.ox + o.x, d.oy + o.y + 14, HQ && SHOP_HQ[o.bimg] || 'w/' + SD.m + '.glb', (o.bs || 260) * A.U * SD.k, 0, SD.tint, 0.9, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }, d);
       A.plate(o.stall, d.ox + o.x, d.oy + o.y + 40, { a: 1 });
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
@@ -286,6 +286,16 @@ var G = window.G || (window.G = {});
     'pc_pharmacy.png': { m: 'building-d', k: 0.92, tint: 0xb9d6b0 }, 'pc_barber.png': { m: 'building-a', k: 0.92, tint: 0xe9b98c },
     'pc_super.png': { m: 'building-k', k: 1.05, tint: 0xf0dca0 }
   };
+  /* Hình đẹp (HQ): nhà phố ảnh thật (gạch, kính, biển hiệu chụp thật; CC BY 4.0 qua kho Objaverse, ghi nguồn ở vendor/CREDITS.md,
+     thu nhẹ: bỏ ảnh pháp tuyến / độ nhám vì vật liệu Lambert không dùng, ảnh màu JPEG 512–1024; 600–4.000 tam giác mỗi nhà).
+     ry: xoay cho mặt tiền có cửa hàng quay ra đường (mặt trước mô hình Kenney là +z) */
+  var REAL = {
+    'h/corner-cork.glb': -Math.PI / 2, 'h/corner-york.glb': -Math.PI / 2, 'h/corner-mons.glb': -Math.PI / 2, 'h/timber-bourges.glb': -Math.PI / 2,
+    'h/brick-long.glb': 0, 'h/house-troyes.glb': 0, 'h/townhouse-nyc.glb': 0, 'h/general-store.glb': 0, 'h/brick-dark.glb': 0
+  };
+  var REAL_FILL = ['h/townhouse-nyc.glb', 'h/corner-cork.glb', 'h/corner-york.glb', 'h/house-troyes.glb', 'h/timber-bourges.glb', 'h/brick-dark.glb', 'h/corner-mons.glb', 'h/brick-long.glb'];
+  var SHOP_HQ = { 'pc_post.png': 'h/corner-york.glb', 'pc_bank.png': 'h/corner-mons.glb', 'pc_pharmacy.png': 'h/corner-cork.glb',
+    'pc_barber.png': 'h/house-troyes.glb', 'pc_super.png': 'h/general-store.glb' };
   var CITY_TINT = [0xeee4d2, 0xcf9a82, 0xdcc9a8, 0xc3c8cc, 0xf2eee6, 0xb9c2ad, 0xdcae8e, 0xa9b4c0];
   var DTB = [];
   R3.dtInfo = function () { return { meshes: DTB.length, verts: DTB.reduce(function (a, m) { return a + m.geometry.attributes.position.count; }, 0) }; };
@@ -296,6 +306,7 @@ var G = window.G || (window.G = {});
   }
   /* vật liệu bảng màu thành phố: không tự sáng ban ngày; ban đêm chỗ kính sáng theo glow.png (lit: mức sáng của nhà) */
   function cityMat(m, dir, tint, lit) {
+    if (dir === 'h') { var r = lambert(m); r.emissive.setHex(0x2c2a27); return r; }   // nhà ảnh thật: giữ màu ảnh, tự sáng ít hơn tấm giấy
     var key = (m.map ? dir : m.uuid) + '|' + tint + '|' + (lit ? Math.round(lit * 4) : 0) + '|' + !!m.vertexColors;   // cùng thư mục là cùng ảnh bảng màu: dùng chung vật liệu
     if (CMAT[key]) return CMAT[key];
     var gl = lit && dir === 'w' ? glowTex(dir) : null;
@@ -318,7 +329,8 @@ var G = window.G || (window.G = {});
   function cityBlock(gx, gy, m, w, face, tint, lit, pk, d) {
     var h = holder(gx, gy, [0, Math.PI / 2, Math.PI, -Math.PI / 2][face || 0]), e = { h: h, x: gx * A.U, z: gy * A.U, w: w, mats: [] };
     glb(m, function (o) {
-      cityPrep(o, m.charAt(0), tint, lit); fit(o, { wx: w, front: !!d }); h.add(o);
+      var re = REAL[m] !== undefined; if (re) o.rotation.y = REAL[m];   // nhà ảnh thật thường sâu hơn nhà Kenney: vừa khung theo cạnh dài nhất
+      cityPrep(o, m.charAt(0), tint, lit); fit(o, re ? { w: w, front: !!d } : { wx: w, front: !!d }); h.add(o);
       lodWrap(m, o);
       if (d) {   // nhà trong khu: chân nhà thành ô chặn đường như house()
         h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
@@ -459,9 +471,12 @@ var G = window.G || (window.G = {});
       var left = C.blocks.length, BUCK = {}, CELL = 3000;
       C.blocks.forEach(function (b) {
         var far = /low-detail/.test(b.m), tint = b.sub ? 0 : CITY_TINT[Math.floor(b.tint * CITY_TINT.length)], lit = far || b.sub ? 0 : b.lit;
-        var hasL = !far && LL[b.m] && LL[b.m].indexOf(1) >= 0;
-        glb(b.m, function (o) {
-          cityPrep(o, b.m.charAt(0), 0, lit); fit(o, { wx: b.w * A.U });   // màu riêng của nhà nhân vào màu đỉnh lúc gộp: chung vật liệu
+        var bm = HQ && !far && !b.sub && /^w\//.test(b.m) ? REAL_FILL[Math.floor(b.tint * 997) % REAL_FILL.length] : b.m;
+        if (bm !== b.m) { tint = 0; lit = 0; }
+        var hasL = !far && LL[bm] && LL[bm].indexOf(1) >= 0;
+        glb(bm, function (o) {
+          var re = REAL[bm] !== undefined; if (re) o.rotation.y = REAL[bm];
+          cityPrep(o, bm.charAt(0), 0, lit); fit(o, re ? { w: b.w * A.U } : { wx: b.w * A.U });   // màu riêng của nhà nhân vào màu đỉnh lúc gộp: chung vật liệu
           var h = new THREE.Group(); h.position.set(b.x * A.U, 0, b.y * A.U); h.rotation.y = [0, Math.PI / 2, Math.PI, -Math.PI / 2][b.face || 0]; h.add(o);
           h.updateMatrixWorld(true);
           var ms = [];
@@ -477,7 +492,7 @@ var G = window.G || (window.G = {});
           }
           put(null, 'g');
           if (!hasL) { put(null, 'f'); done(); return; }
-          lodGeo(b.m, 1, function (gs) { put(gs.length === ms.length ? gs : null, 'f'); done(); });
+          lodGeo(bm, 1, function (gs) { put(gs.length === ms.length ? gs : null, 'f'); done(); });
         });
       });
       function done() {
