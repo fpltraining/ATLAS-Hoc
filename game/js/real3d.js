@@ -271,11 +271,7 @@ var G = window.G || (window.G = {});
         h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
         (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
       e.bb = [bb.min.x, bb.min.z, bb.max.x, bb.max.z];   // chân nhà thật (nhà sâu, mái đua): dùng khi xét nhà che giữa camera và mình
-        o.traverse(function (q) {
-        if (!q.isMesh) return;
-        if (glass && (q.material.alphaTest || q.material.userData.blend)) { q.material.transparent = true; q.material.opacity = glass; q.material.alphaTest = 0.02; q.material.depthWrite = false; return; }   // không mờ theo camera (giữ trong suốt)
-        e.mats.push(q.material);
-      });
+        o.traverse(function (q) { if (q.isMesh) e.mats.push(q.material); });
       }
       if (pk) pickable(o, pk);
     });
