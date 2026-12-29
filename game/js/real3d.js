@@ -15,6 +15,12 @@ var G = window.G || (window.G = {});
   var HOUSES = [], CHARS = [], WALK = [], CARS = [], TREES = [], T = 0;
   /* người 3D: nhân vật VRoid (người Kenney anh Han chê 17/12/2026 đã bỏ). Kai, Tiểu Long vẫn là tấm giấy vẽ tay đi theo */
   var PEOPLE3D = true;
+  /* Hình đẹp (bản thử, anh Han 29/12/2026: "nhìn thật hơn"): ánh sáng kiểu phim (ACES) và kính cửa sổ phản trời thật.
+     Bật bằng ?dep=1 (tắt ?dep=0), nhớ theo máy (localStorage cl-dep). Không thêm lưới, không thêm đèn: chỉ thêm vài phép tính trong shader. */
+  var HQ = (function () {
+    try { var q = /[?&]dep=([01])/.exec(location.search); if (q) localStorage.setItem('cl-dep', q[1]); return localStorage.getItem('cl-dep') === '1'; } catch (e) { return false; }
+  })();
+  R3.hq = function () { return HQ; };
   R3.people = function () { return PEOPLE3D && !VR.fail; };
   // các khu dựng 3D: 5 khu Brightford và 3 khu Trường Lạc trấn (anh Han 18/12/2026: tiếng Trung cơ chế, hình ảnh như tiếng Anh)
   var KHU = { home_en: 1, river_en: 1, city_en: 1, street_en: 1, campus_en: 1, oldtown_zh: 1, center_zh: 1, newtown_zh: 1 };
@@ -42,10 +48,34 @@ var G = window.G || (window.G = {});
     if (!WALLT) { WALLT = new THREE.TextureLoader().load(url('g/wall.jpg')); WALLT.wrapS = WALLT.wrapT = THREE.RepeatWrapping; WALLT.anisotropy = 4; }
     return WALLT;
   }
+  var SKYR = null;
+  function skyTex() {   // ảnh trời trưa (Poly Haven, cắt nửa trên như trời vòm world3d.js) để kính phản chiếu
+    if (!SKYR) { SKYR = new THREE.TextureLoader().load(url('sky/day.jpg')); SKYR.encoding = THREE.sRGBEncoding; }
+    return SKYR;
+  }
+  /* kính: điểm ảnh bảng màu xanh ngọc / xanh trời (cửa sổ, cửa kính) phản chiếu trời theo góc nhìn, nhìn xiên càng bóng (Fresnel);
+     độ sáng phản chiếu theo ánh trời lúc đó (vIndirectFront) nên chiều tối, ban đêm tự tối đi */
+  var GLASS_FRAG = 'vec3 gC = diffuseColor.rgb;\nfloat gMx = max(gC.r, max(gC.g, gC.b)), gMn = min(gC.r, min(gC.g, gC.b));\n' +
+    'float gSat = (gMx - gMn) / max(gMx, 0.001);\n' +
+    'float gGl = smoothstep(0.02, 0.09, gC.b - gC.r) * smoothstep(0.12, 0.3, gSat) * step(gC.r, 0.75);\n' +
+    'if (gGl > 0.0) {\n' +
+    '  vec3 gV = normalize(vWP - cameraPosition), gN = normalize(vWN), gR = reflect(gV, gN);\n' +
+    '  float gF = 0.3 + 0.6 * pow(1.0 - clamp(dot(-gV, gN), 0.0, 1.0), 3.0);\n' +
+    '  float gTh = acos(clamp(gR.y, -1.0, 1.0));\n' +
+    '  vec2 gUv = vec2(atan(gR.z, -gR.x) / 6.2832 + 0.5, clamp(1.0 - gTh / 1.759, 0.02, 0.98));\n' +
+    '  float gDay = clamp(dot(vIndirectFront, vec3(0.333)) * 1.6, 0.05, 1.2);\n' +
+    '  vec3 gSky = texture2D(skyTex, gUv).rgb * gDay * 0.8;\n' +
+    '  vec3 gIn = vec3(0.07, 0.10, 0.12) * gDay + diffuseColor.rgb * 0.12;\n' +   // kính thật: trong nhà tối, phản trời theo góc
+    '  outgoingLight = mix(outgoingLight, gIn + gSky * gF, gGl);\n' +
+    '}\n';
   function aoEmissive(n) {
     if (!n.vertexColors) return;
     n.onBeforeCompile = function (sh) {
       sh.uniforms.wallTex = { value: wallTex() };
+      if (HQ) {
+        sh.uniforms.skyTex = { value: skyTex() };
+        sh.fragmentShader = 'uniform sampler2D skyTex;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', GLASS_FRAG + '#include <envmap_fragment>');
+      }
       sh.vertexShader = 'varying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
         '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = 'uniform sampler2D wallTex;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.fragmentShader
@@ -54,7 +84,7 @@ var G = window.G || (window.G = {});
           'wd = mix(1.0, wd * 2.0, 0.42);\ndiffuseColor.rgb *= wd;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\ntotalEmissiveRadiance *= vColor.rgb * wd;\n#endif');
     };
-    n.customProgramCacheKey = function () { return 'cl-ao-wall'; };
+    n.customProgramCacheKey = function () { return HQ ? 'cl-ao-wall-hq' : 'cl-ao-wall'; };
   }
   function prep(o, own, tint) {
     o.traverse(function (m) {
@@ -132,7 +162,8 @@ var G = window.G || (window.G = {});
   R3.init = function (api) {
     A = api;
     loader = new THREE.GLTFLoader();
-    A.R.toneMapping = THREE.NoToneMapping;
+    A.R.toneMapping = HQ ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    if (HQ) A.R.toneMappingExposure = 1.25;
     if (PEOPLE3D) ['c', 'a', 'b'].forEach(function (m) { vrmBase(m, function () {}); });   // tải sẵn 3 mẫu người
     ((G.PEOPLE && G.PEOPLE.home_en) || []).forEach(function (o) {
       var f = OFF[o.npc]; if (!f || o.r3moved) return;
