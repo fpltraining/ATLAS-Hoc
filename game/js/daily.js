@@ -183,19 +183,20 @@ var G = window.G || (window.G = {});
         var ok = !!d.viec[t.id];
         // o.tap (Sảnh, anh Han 18/12/2026: bớt nút trùng): chạm cả dòng là làm việc đó, không có nút Làm ngay riêng
         if (o.tap && !ok) return G.el('button.qs-row.qs-tap' + (t.id === first ? '.next' : ''), { onclick: function () { G.questAct(t.id); } },
-          G.el('span.qs-ic', G.ic3(t.ic3)),
+          o.noIc ? null : G.el('span.qs-ic', G.ic3(t.ic3)),
           G.el('div.qs-txt', G.el('b', t.name), G.el('span', hintOf(t) + ' · khoảng ' + t.min + ' phút')),
           G.el('span.qs-go', { 'aria-hidden': 'true' }, '›'));
         return G.el('div.qs-row' + (ok ? '.ok' : ''),
-          G.el('span.qs-ic', G.ic3(t.ic3), ok ? G.el('i.qs-tick', G.ic3('check')) : null),
+          o.noIc ? null : G.el('span.qs-ic', G.ic3(t.ic3), ok ? G.el('i.qs-tick', G.ic3('check')) : null),
           G.el('div.qs-txt', G.el('b', t.name), G.el('span', ok ? 'Xong lúc ' + d.viec[t.id] : hintOf(t) + ' · khoảng ' + t.min + ' phút')),
           ok ? G.el('span.qs-done', 'Xong') : G.el('button.btn.sm' + (!o.noSeal && t.id === first ? '.seal' : ''), { onclick: function () { G.questAct(t.id); } }, 'Làm ngay'));
       })));
       // rương: xong cả 5 nhiệm vụ thì mở được
-      if (d.ruong) wrap.appendChild(G.el('div.qs-chest.got', G.lottieIc ? G.lottieIc('trophy', 'ic3') : G.ic3('trophy'), G.el('div', G.el('b', 'Đã mở rương hôm nay · +' + CHEST_XP + ' XP'), G.el('span', 'Mai có ' + p.all + ' nhiệm vụ mới.'))));
+      if (o.noIc) wrap.className = 'qs qs-noic';   // Sảnh (anh Han 29/12/2026): các dòng không có icon
+      if (d.ruong) wrap.appendChild(G.el('div.qs-chest.got', o.noIc ? null : G.lottieIc ? G.lottieIc('trophy', 'ic3') : G.ic3('trophy'), G.el('div', G.el('b', 'Đã mở rương hôm nay · +' + CHEST_XP + ' XP'), G.el('span', 'Mai có ' + p.all + ' nhiệm vụ mới.'))));
       else if (p.done >= p.all) wrap.appendChild(G.el('button.big.bic.qs-chest.ready' + (o.noSeal ? '' : '.seal'), { onclick: function () { if (G.claimChest()) { draw(); if (o.onChange) o.onChange(); } } },
-        G.lottieIc ? G.lottieIc('gift', 'ic3', { loop: true }) : G.ic3('gift'), G.el('b', 'Mở rương hôm nay'), G.el('span', '+' + CHEST_XP + ' XP thưởng vì xong cả ' + p.all + ' nhiệm vụ')));
-      else wrap.appendChild(G.el('div.qs-chest', G.ic3('gift'), G.el('div', G.el('b', 'Rương hôm nay +' + CHEST_XP + ' XP'), G.el('span', 'Còn ' + (p.all - p.done) + ' nhiệm vụ nữa là mở được.'))));
+        o.noIc ? null : G.lottieIc ? G.lottieIc('gift', 'ic3', { loop: true }) : G.ic3('gift'), G.el('b', 'Mở rương hôm nay'), G.el('span', '+' + CHEST_XP + ' XP thưởng vì xong cả ' + p.all + ' nhiệm vụ')));
+      else wrap.appendChild(G.el('div.qs-chest', o.noIc ? null : G.ic3('gift'), G.el('div', G.el('b', 'Rương hôm nay +' + CHEST_XP + ' XP'), G.el('span', 'Còn ' + (p.all - p.done) + ' nhiệm vụ nữa là mở được.'))));
       G.enter(wrap.querySelectorAll('.qs-row'), { gap: 55, y: 8, dur: 320 });
     }
     draw();

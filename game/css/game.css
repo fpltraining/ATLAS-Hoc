@@ -1759,9 +1759,148 @@ html.act-on .bike-btn { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 66
   .cr3-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 }
 
+/* ===== Sảnh vừa một màn hình (anh Han 29/12/2026): bỏ tranh cạnh logo, bỏ icon các dòng, không cuộn cả trang =====
+   #lobby cao đúng một màn; đầu trang một hàng (chữ ConnectLife · Kết nối cuộc sống, chọn thành phố, nút vào thành phố);
+   tab Hôm nay vừa khít; tab dài (Lộ trình, Hồ sơ…) chỉ cuộn bên trong khung tab. */
+#lobby { display: flex; flex-direction: column; height: 100vh; height: 100dvh; box-sizing: border-box; overflow: hidden; max-width: 1040px;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+#lobby .lhero.lhero1 { flex: none; display: grid; grid-template-columns: minmax(150px, 260px) 1fr auto; align-items: center; gap: 16px; padding: 10px 16px; }
+.lhero1 .lobby-title { width: 100%; max-width: 260px; margin: 0; }
+.lhero1 .city-sw { margin: 0; justify-content: center; flex-wrap: nowrap; }
+.lhero1 .hero-go { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lhero1 .clay-btn { min-height: 48px; padding: 8px 24px; font-size: 17px; white-space: nowrap; width: auto; }
+.lhero1 .hero-prog { margin: 0; font-size: 12.5px; white-space: nowrap; }
+#lobby .lb-tabs { flex: none; position: relative; top: auto; margin: 10px 0; }
+#lobby .lb-tabs button { min-height: 44px; padding: 4px 2px; }
+#lobby .lb-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 2px 6px; }
+#lobby .lb-pane[hidden] { display: none; }
+/* tab Hôm nay: thẻ việc tiếp theo và 5 nhiệm vụ không icon, gọn */
+#lobby .sh-card, #lobby .nv3d-card { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 10px 14px; margin: 0 0 8px; border-radius: 16px; }
+#lobby .sh-txt b { font-size: 18px; }
+#lobby .sh-txt > span:last-child { font-size: 13px; }
+#lobby .sh-go { min-height: 46px; grid-column: auto; width: auto; }
+#lobby .qs { gap: 6px; padding: 10px 12px; margin: 0; border-radius: 16px; }
+#lobby .qs-ht b { font-size: 17px; }
+#lobby .qs-ht span { font-size: 12.5px; }
+#lobby .qs-h .btn.sm { min-height: 44px; }
+#lobby .qs-bar { height: 6px; }
+.qs-noic .qs-row { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; padding: 4px 8px 4px 14px; gap: 8px; }
+.qs-noic .qs-txt { flex-direction: row; align-items: baseline; gap: 10px; }
+.qs-noic .qs-txt b { font-size: 15px; white-space: nowrap; }
+.qs-noic .qs-txt span { -webkit-line-clamp: 1; font-size: 12.5px; }
+.qs-noic .qs-row .btn.sm { min-height: 44px; }
+.qs-noic .qs-chest { grid-template-columns: 1fr; padding: 6px 14px; min-height: 44px; }
+.qs-noic .qs-chest > div { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.qs-noic .qs-chest b { font-size: 14px; }
+.qs-noic .qs-chest span { font-size: 12.5px; }
+/* màn vừa (iPad dọc, điện thoại dọc): logo trên, thành phố và nút dưới */
+@media (max-width: 760px) {
+  #lobby .lhero.lhero1 { grid-template-columns: 1fr auto; gap: 8px 12px; padding: 8px 12px; }
+  .lhero1 .lobby-title { grid-column: 1 / -1; justify-self: center; max-width: 220px; }
+  .lhero1 .city-sw { justify-content: flex-start; }
+  .lhero1 .clay-btn { width: auto; }
+}
+@media (max-width: 520px) {
+  #lobby .lhero.lhero1 { grid-template-columns: 1fr; }
+  .lhero1 .lobby-title { max-width: 190px; }
+  .lhero1 .city-sw { justify-content: center; }
+  .lhero1 .hero-go { flex-direction: row; justify-content: center; gap: 10px; }
+  .lhero1 .clay-btn { padding: 6px 16px; font-size: 16px; }
+  .lhero1 .hero-prog { white-space: normal; text-align: left; max-width: 14ch; }
+  .qs-noic .qs-txt span { display: none; }
+  #lobby .sh-txt > span:last-child { display: none; }
+}
+/* màn thấp (điện thoại nằm ngang): bớt chữ phụ, nhiệm vụ chia 2 cột */
+@media (max-height: 560px) {
+  #lobby .lhero.lhero1 { padding: 6px 12px; gap: 10px; }
+  .lhero1 .lobby-title { max-width: 170px; }
+  .lhero1 .hero-prog { display: none; }
+  .lhero1 .city-chip { min-height: 44px; padding: 3px 10px; }
+  .lhero1 .city-chip span { font-size: 11.5px; }
+  #lobby .lb-tabs { margin: 6px 0; }
+  #lobby .sh-card { padding: 6px 10px; margin-bottom: 6px; }
+  #lobby .sh-k, #lobby .sh-txt > span:last-child { display: none; }
+  #lobby .sh-txt b { font-size: 16px; }
+  #lobby .qs { padding: 6px 10px; gap: 5px; }
+  #lobby .qs-ht span { display: none; }
+  .qs-noic .qs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .qs-noic .qs-txt span { display: none; }
+  .qs-noic .qs-chest { display: none; }
+}
+@media (max-width: 520px) {
+  .lhero1 .city-chip span, .lhero1 .hero-prog { display: none; }
+  .lhero1 .city-chip { min-height: 44px; justify-content: center; }
+  .lhero1 .hero-go { width: 100%; }
+  .lhero1 .clay-btn { width: 100%; min-height: 46px; }
+  #lobby .sh-k { font-size: 11px; }
+  .qs-noic .qs-chest { display: none; }
+}
+@media (max-height: 560px) {
+  #lobby .lhero.lhero1 { grid-template-columns: auto 1fr auto; }
+  .lhero1 .lobby-title { grid-column: auto; max-width: none; width: auto; height: 50px; }
+  .lhero1 .city-sw { justify-content: center; }
+  #lobby .sh-card { display: none; }   /* nhiệm vụ đầu tiên chưa xong đã tô cam trong danh sách */
+  #lobby .qs-h .btn.sm { min-height: 44px; padding: 0 12px; }
+}
+.lhero1 .city-chip b { white-space: nowrap; }
+@media (max-width: 520px) { #lobby .sh-card { display: none; } }
+@media (max-height: 560px) {
+  .lhero1 .city-chip span { display: none; }
+  .lhero1 .city-chip { justify-content: center; }
+  .lhero1 .lobby-title { height: 44px; }
+  #lobby .lhero.lhero1 { padding: 4px 12px; }
+  #lobby .qs-h { min-height: 0; }
+  #lobby .qs-ht b { font-size: 15px; }
+}
+@media (max-height: 560px) {
+  #lobby .lb-tabs { margin: 4px 0 6px; }
+  #lobby .qs { gap: 4px; padding: 4px 10px 6px; }
+  .qs-noic .qs-list { gap: 4px; }
+  #lobby .lb-pane { padding-bottom: 0; }
+}
+@media (max-height: 560px) { #lobby .lb-tabs { margin: 4px 0 4px; } }
 /* đỡ lắc trên iPhone / iPad (anh Han 29/12/2026: "bấm vào là lắc, đứng yên cũng lắc"): ngoài phố, chạm, kéo, chụm ngón ở bất kỳ đâu
    (thẻ nhiệm vụ, nút, khung lời) không được kéo trang, nảy trang hay phóng to trang; Safari bỏ qua user-scalable=no nên chặn bằng touch-action */
 html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 #play { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* lớp làm mờ mép trời chồng lên bản 3D: trên máy cảm ứng bắt máy trộn lại cả màn mỗi khung (giật), bỏ làm mờ */
 @media (hover: none) { .tilt3d { -webkit-backdrop-filter: none; backdrop-filter: none; } .glare3d { mix-blend-mode: normal; opacity: .7; } }
+
+/* ===== Sảnh một thành phố, Hồ sơ và Cài đặt để riêng (anh Han 30/12/2026) =====
+   đầu trang: logo · nút vào thành phố đang học · hai nút Hồ sơ, Cài đặt; đổi thứ tiếng ở Cài đặt (.lang-card) */
+#lobby .lhero.lhero1 { grid-template-columns: minmax(150px, 260px) 1fr auto; }
+.lhero1 .hero-go { order: 2; }
+.lhero1 .lb-side { order: 3; display: flex; gap: 8px; }
+.lb-sbtn { min-height: 44px; padding: 0 14px; white-space: nowrap; }
+.lb-sbtn.on { border-color: var(--coral); color: var(--coral); box-shadow: inset 0 0 0 1px var(--coral); }
+.lang-card .city-sw { margin: 6px 0 0; }
+.pl-who.pl-lang b, .pl-who b { font-size: 19px; line-height: 1.25; }
+.pl-who > span { font-size: 14.5px; line-height: 1.45; }
+.pl-back { align-self: flex-start; margin-bottom: 4px; min-height: 44px; }
+@media (max-width: 760px) {
+  #lobby .lhero.lhero1 { grid-template-columns: 1fr auto; }
+  .lhero1 .lobby-title { grid-column: auto; justify-self: start; max-width: 200px; order: 1; }
+  .lhero1 .lb-side { order: 2; }
+  .lhero1 .hero-go { order: 3; grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  #lobby .lhero.lhero1 { grid-template-columns: 1fr auto; }
+  .lhero1 .lobby-title { max-width: 150px; }
+  .lhero1 .lb-side { flex-direction: row; gap: 6px; align-items: center; }
+  .lb-sbtn { padding: 0 10px; font-size: 13.5px; }
+}
+@media (max-height: 560px) {
+  #lobby .lhero.lhero1 { grid-template-columns: auto 1fr auto; }
+  .lhero1 .lobby-title { order: 1; }
+  .lhero1 .hero-go { order: 2; grid-column: auto; }
+  .lhero1 .lb-side { order: 3; flex-direction: row; }
+}
+#lobby .sh-card.start-card { display: grid; }
+#lobby .start-card .sh-k, #lobby .start-card .sh-txt > span:last-child { display: block; }
+@media (max-width: 520px) { #lobby .start-card { grid-template-columns: 1fr; } #lobby .start-card .sh-go { width: 100%; } }
+#lobby .lb-sbtn.on { border-color: var(--coral) !important; color: var(--coral) !important; }
+
+/* Logo H (anh Han 30/12/2026: thay logo ConnectLife bằng khiên chữ H, bỏ chữ ConnectLife) */
+#lobby .lhero1 .lobby-title { width: auto !important; max-width: none !important; height: 60px; justify-self: start; border-radius: 14px; }
+@media (max-width: 760px), (max-height: 560px) { #lobby .lhero1 .lobby-title { height: 46px; border-radius: 11px; } }
+.sp-title { width: min(30vw, 200px) !important; border-radius: 22%; }

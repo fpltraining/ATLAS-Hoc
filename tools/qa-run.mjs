@@ -162,6 +162,7 @@ async function kidFlow() {
   const kidLoop = async (P, max) => { let r = ''; for (let i = 0; i < max; i++) { const c = await P.ev(() => __qa.common()); if (c) { await wait(400); continue; } r = await P.ev(() => __qa.kid()); if (r === 'done' || r === 'closed') break; await wait(r === 'tap' ? 1400 : r === 'said' ? 1800 : 500); } return r; };
   const P = await page('iPhone 15');
   await creator(P, 'Bin', null, async (P) => {
+    await P.ev(() => __qa.byText('#placement .pl-lang', /Tiếng Anh/).click()); await wait(400);
     await P.ev(() => __qa.byText('#placement .pl-who', /Bé 4/).click()); await wait(600);
     await P.ev(() => document.querySelector('#placement .pl-go').click()); await wait(1500);
   });
@@ -210,6 +211,7 @@ async function kidFlow() {
   // người mới chọn "Mới bắt đầu": khỏi kiểm tra, vào thẳng Tầng 1 Buổi 1
   const Q = await page('iPad Pro 11 landscape');
   const cq = await creator(Q, 'Lan', null, async (Q) => {
+    await Q.ev(() => __qa.byText('#placement .pl-lang', /Tiếng Anh/).click()); await wait(400);
     await Q.ev(() => __qa.byText('#placement .pl-who', /Mới bắt đầu/).click()); await wait(600);
     const t = await Q.ev(() => document.querySelector('#placement h1').textContent);
     await Q.ev(() => document.querySelector('#placement .pl-go').click()); await wait(1500);
@@ -291,8 +293,8 @@ async function crawl() {
   for (const f of ['openToday', 'openHome', 'openReview', 'openReviewHard', 'openWeekly', 'openCanDo', 'openFix', 'openFinalExam', 'openCloudLogin']) {
     await P.ev((x) => { G.closeLesson(); document.querySelectorAll('.cgate').forEach((m) => m.remove()); if (G[x]) G[x](function () {}); }, f); await wait(600);
   }
-  for (let t = 0; t < 4; t++) { await P.ev((k) => { document.querySelectorAll('.cgate, .modal').forEach((m) => m.remove()); G.closeLesson(); G.goLobby(); document.querySelectorAll('.lb-tabs button')[k].click(); }, t); await wait(500); }
-  report.push(`Quét: ${ids.length} phòng, ${life.length} nơi nói chuyện, ${tops.length} chủ đề, ${ns} truyện, 9 bảng, 4 tab Sảnh${empty.length ? ', MÀN TRỐNG: ' + empty.join(' ') : ''}`);
+  for (let t = 0; t < 5; t++) { await P.ev((k) => { document.querySelectorAll('.cgate, .modal').forEach((m) => m.remove()); G.closeLesson(); G.goLobby(); const bs = [...document.querySelectorAll('.lb-tabs button, .lb-sbtn')]; if (bs[k]) bs[k].click(); }, t); await wait(500); }
+  report.push(`Quét: ${ids.length} phòng, ${life.length} nơi nói chuyện, ${tops.length} chủ đề, ${ns} truyện, 9 bảng, 3 tab Sảnh + Hồ sơ, Cài đặt${empty.length ? ', MÀN TRỐNG: ' + empty.join(' ') : ''}`);
   empty.forEach((e) => problems.push('màn trống: ' + e));
   P.errs.forEach((e) => problems.push('quét lỗi JS: ' + e)); [...new Set(P.fails)].forEach((f) => problems.push('quét tệp hỏng: ' + f));
   await P.ctx.close();
@@ -305,9 +307,12 @@ async function zhFlow() {
   await P.ev(() => document.querySelectorAll('.modal, .cgate').forEach((m) => m.remove()));
   const en0 = await P.ev(() => ({ xp: G.S.xp, viec: Object.keys(G.today().viec).length }));
   await P.ev(() => { const b = [].filter.call(document.querySelectorAll('.city-chip'), (x) => /Trường Lạc/.test(x.textContent))[0]; b.click(); });
-  await wait(1500); await P.shot('zh-1-lobby');
-  const a = await P.ev(() => ({ lang: G.lang(), xp: G.S.xp, hero: document.querySelector('.hero-sub').textContent, sh: (document.querySelector('.sh-card b') || {}).textContent || '' }));
-  const switched = a.lang === 'zh' && a.xp === 0 && /Trường Lạc/.test(a.hero) && /pinyin/.test(a.sh);
+  await wait(1200);
+  // thứ tiếng mới chưa đo trình độ: hỏi đã biết tiếng Trung chưa → Mới bắt đầu (vào phòng Phát âm)
+  await P.ev(() => { const b = __qa.byText('#placement .pl-who', /Mới bắt đầu/); if (b) b.click(); });
+  await wait(1200); await P.shot('zh-1-lobby');
+  const a = await P.ev(() => ({ lang: G.lang(), xp: G.S.xp, hero: document.querySelector('.lhero .clay-btn').textContent, sh: (document.querySelector('.sh-card b') || {}).textContent || '' }));
+  const switched = a.lang === 'zh' && a.xp === 0 && /Trường Lạc/.test(a.hero) && /pinyin|Học viện/.test(a.sh);
   // việc nên làm đầu tiên: phòng Phát âm (pinyin, 4 thanh) với cô Vương
   await P.ev(() => document.querySelector('.sh-card .sh-go').click()); await wait(1500);
   await loop(P, (x) => __qa.lesson(x), 'zh-py', 300, 450, /^(finish|closed)$/);

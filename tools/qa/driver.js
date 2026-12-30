@@ -11,6 +11,7 @@ window.__qa = (function () {
   function hookSay() { if (G.say && !G.say.__qa) { var o = G.say; G.say = function (t) { said.push(t); return o.apply(this, arguments); }; G.say.__qa = 1; } }
   function vocab(maxLv) {
     var pl = document.getElementById('placement'); if (!pl || pl.style.display === 'none') return 'gone';
+    var lg = byText('#placement .pl-lang', /Tiếng Anh/); if (lg) { click(lg); return 'lang'; }   // màn Bạn muốn học tiếng gì? (lần đầu mở app)
     var who = byText('#placement .pl-who', /Đã học tiếng Anh/); if (who) { click(who); return 'who'; }   // màn Ai đang học? (lần đầu mở app)
     var go = byText('#placement button', /^Bắt đầu/); if (go) { click(go); return 'start'; }
     var grid = pl.querySelector('.pl-yn');
