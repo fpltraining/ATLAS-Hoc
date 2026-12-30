@@ -2156,3 +2156,17 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 @media(max-width:540px){.hall-nav{bottom:10px;flex-direction:column}.hall-nav button{font-size:11px;padding:8px 10px}}
 .floors .fl-list{min-height:0;overflow-y:auto}
 .floors .fl-row{min-height:54px}
+
+.in-transit .hall-nav,.in-transit #act,.in-transit #quest,.in-transit #joy,.in-transit #kai,.in-transit .h-tools,.in-transit #h-jump,.in-transit #hud-xp{display:none!important}
+.lift-screen{position:absolute;z-index:9;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;background:#0a1e2eee;border:1px solid #e7bb79;border-radius:10px;color:#ffe3a8;font:700 15px "Be Vietnam Pro",sans-serif;white-space:nowrap;pointer-events:none}
+.modal.cabin-panel{justify-content:flex-end;align-items:center;background:linear-gradient(90deg,transparent 45%,#07162280);backdrop-filter:none;padding:12px}
+.cabin-panel .choose.floors{margin:0;width:min(34vw,320px);padding:15px;background:#122739f5;color:#fff;border:1px solid #85939c;border-radius:18px;max-height:94vh}
+.cabin-panel h2{font-size:17px;margin:0;color:#ffe5b9}
+.cabin-panel .fl-row{padding:7px;gap:10px;color:#f4f9ff;background:#203c50;border-color:#426176;font-size:13px;min-height:50px}
+.cabin-panel .fl-n{border:2px solid #a3b3b7;border-radius:50%;width:35px;height:35px;min-width:35px;display:grid;place-items:center;color:#fff;background:#102232;font-size:16px}
+.cabin-panel .cur .fl-n,.cabin-panel .fl-row:hover .fl-n{border-color:#ffd086;color:#ffdb9d;box-shadow:0 0 8px #ffb64a80}
+.cabin-panel .fl-row:focus-visible{outline:2px solid #ffe2a4;outline-offset:1px}
+.cabin-panel .fl-tag{color:#bed5de;font-size:11px}
+.cabin-panel .btn{width:100%;font-size:13px;padding:9px}
+@media(max-height:540px){.cabin-panel .choose.floors{padding:8px}.cabin-panel .fl-list{gap:3px;margin:5px 0}.cabin-panel .fl-row{min-height:39px;padding:3px}.cabin-panel .fl-tag{display:none}}
+@media(max-aspect-ratio:1/1){.modal.cabin-panel{align-items:flex-end;justify-content:center;background:linear-gradient(transparent 44%,#08162799)}.cabin-panel .choose.floors{width:min(96vw,480px);padding:10px}.cabin-panel .fl-list{grid-template-columns:repeat(5,1fr);gap:3px;margin:7px 0}.cabin-panel .fl-row{flex-direction:column;justify-content:center;padding:4px}.cabin-panel .fl-t{display:none}.cabin-panel .fl-list{direction:rtl}}

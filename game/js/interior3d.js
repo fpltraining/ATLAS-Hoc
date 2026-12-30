@@ -126,7 +126,7 @@ var G = window.G || (window.G = {});
       for(j=0;j<6;j++) box(x+.16+.045*Math.cos(j*3),2.32,zz-1.1+j*.068,.08,2.86,.077,j%2?0xe9c897:0xd9ae77);
     }
   }
-  var liftLeaves=[];
+  var liftLeaves=[],callLight;
   function entrance(x,z,label,hint,i,floor) {
     var open=!hint;
     var leaf=group(); leaf.position.set(x-.645,0,z); doors.push({ g:leaf, x:x, z:z, i:i, open:open });
@@ -166,10 +166,15 @@ var G = window.G || (window.G = {});
     liftLeaves=[];
     var floor=state.floor||1;
     var trim=(zh?[0,0x833c34,0x245957,0x79512e,0x383e61,0x79435f]:[0,green,0x27517a,0x824330,0x493d73,0x285355])[floor];
-    box(7.68,2.3,z-.14,17,4.6,.26,zh?0xede0c7:0xeadcc3);
-    box(7.68,.55,z,16,1.1,.08,trim);
-    for (i=0;i<32;i++) box(.25+i*.5,.55,z+.04,.041,1.08,.05,trim);
-    [ .09,1.11,3.62,3.78 ].forEach(function(y){box(7.68,y,z+.046,16,.095,.16,y===3.62?gold:wood);});
+    var edge=hall?13.39:16;
+    box((edge-.8)/2,2.3,z-.14,edge+.8,4.6,.26,zh?0xede0c7:0xeadcc3);
+    box(edge/2,.55,z,edge,1.1,.08,trim);
+    for(i=0;i<edge*2-1;i++)box(.25+i*.5,.55,z+.04,.041,1.08,.05,trim);
+    [.09,1.11,3.62,3.78].forEach(function(y){box(edge/2,y,z+.046,edge,.095,.16,y===3.62?gold:wood);});
+    if(hall){
+      box(15.35,2.3,z-.14,.92,4.6,.26,white);
+      box(14.14,3.57,z-.14,1.54,2.08,.26,white);
+    }
     windows(.06,z);
     box(15.48,2,z+5,.19,4,10,white);
     box(15.34,.61,z+5,.17,1.22,10,trim);
@@ -219,12 +224,31 @@ var G = window.G || (window.G = {});
         entrance(dx,Math.max(z+.12,dz+.02),d.label,state.hint(i),i,floor);
       });
       var xe=14.14;
-      box(xe,1.34,z+.03,1.78,2.68,.2,steel);
-      box(xe,1.23,z+.144,1.49,2.46,.036,0x17212c);
+      // Recessed lift car with a flush sill, illuminated ceiling and brass handrails.
+      box(xe,1.3,z-1.84,2.09,2.65,.12,steel);
+      box(xe,-.042,z-.79,2.08,.084,2.19,0x5b5753);
+      box(xe,2.58,z-.79,2.08,.12,2.19,steel);
+      box(xe,2.508,z-.83,1.66,.034,1.27,0xfff5cd);
+      box(xe,2.55,z+.14,1.76,.14,.14,steel);
+      box(xe,.012,z+.22,1.61,.022,.18,0xbbbbb5);
+      for(i=-2;i<=2;i++)box(xe+i*.4,1.29,z-1.76,.387,2.47,.055,i%2?0x8d999f:0xa6b1b3);
+      box(xe,.86,z-1.64,1.94,.052,.052,gold);
+      box(xe+.83,1.11,2.29,.39,.61,.11,0x475562);
+      box(xe+.691,1.11,2.352,.143,.54,.033,steel);
+      for(i=1;i<=5;i++)box(xe+.691,.85+i*.087,2.377,.075,.061,.023,0xe2d8af);
+      callLight=new T.Mesh(new T.BoxGeometry(.08,.065,.03),new T.MeshBasicMaterial({color:0xffbe42}));
+      callLight.visible=false;staticRoot.add(callLight);
+      box(xe,1.87,z-1.69,.76,.38,.048,steel);
+      inscription('H   /   '+floor,xe,1.87,z-1.65,.71,.33,'#10253a','#ffd589');
       [-1,1].forEach(function(s){
+        box(xe+s*1.035,1.26,z-.81,.076,2.54,2.02,0x79898f);
+        box(xe+s*.94,.86,z-.79,.052,.052,1.78,gold);
+        box(xe+s*.802,1.25,z+.15,.115,2.54,.16,steel);
+        box(xe+s*.815,1.25,z+.249,.043,2.51,.037,gold);
         var side=group();side.position.x=xe+s*.365;liftLeaves.push({node:side,sign:s});
-        box(0,1.23,z+.19,.72,2.44,.056,0x98a6ac,0,0,0,side);
-        box(0,1.85,z+.23,.52,.63,.025,0x33485a,0,0,0,side);
+        box(0,1.25,z+.19,.744,2.5,.056,0x98a6ac,0,0,0,side);
+        box(-s*.351,1.25,z+.23,.025,2.5,.02,0x374447,0,0,0,side);
+        box(s*.269,1.25,z+.23,.045,2.44,.017,0xbec8c9,0,0,0,side);
         box(0,.14,z+.23,.7,.15,.024,steel,0,0,0,side);
       });
       box(xe+.93,1.2,z+.14,.18,.46,.11,steel);
@@ -362,11 +386,14 @@ var G = window.G || (window.G = {});
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
       if(slide)slide.position.z=s.offset/100;
       actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat,0,0,dt);
+      var ride=s.transit && s.transit.lift?s.transit:null,steps=s.transit && s.transit.stairs?s.transit:null;
       if(hall){
-        if(s.stairs)cast.me.g.position.y=Math.min(1.8,Math.max(0,(6.82-z)*.66));
+        if(steps)G.R3.stairPose(cast.me,steps);
+        if(ride && ride.phase==='press')G.R3.pressLift(cast.me,ride);
+        callLight.visible=!!(ride && ride.lit && ride.phase!=='exit' && ride.phase!=='shut');
+        if(callLight.visible)callLight.position.set(14.831,.85+.087*ride.level,2.396);
         liftLeaves.forEach(function(o){
-          var spread=Math.hypot(x-14.14,z-3.87)<1.2?.875:.365;
-          o.node.position.x+=(14.14+o.sign*spread-o.node.position.x)*(1-Math.exp(-7*dt));
+          o.node.position.x=14.14+o.sign*(.369+.731*(ride?ride.door:0));
         });
       }
       s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
@@ -384,8 +411,17 @@ var G = window.G || (window.G = {});
       var cx=Math.max(2.1,Math.min(13.3,x))*.8+7.68*.2;
       if(camera.aspect<1)cx=x;
       var cz=hall?Math.max(5.6,z):Math.max(4.48,z);
-      camera.position.lerp(new T.Vector3(cx,(hall?4.22:s.sat?3.15:5.12)*wide,cz+(s.sat?3.2:5.25)*wide),k);
-      target.lerp(new T.Vector3(s.sat?7.24:cx,hall?1.42:s.sat?1.05:1.16,cz-(hall?2.32:s.sat?3.75:2.57)),k);
+      var eye=new T.Vector3(cx,(hall?4.22:s.sat?3.15:5.12)*wide,cz+(s.sat?3.2:5.25)*wide);
+      var focus=new T.Vector3(s.sat?7.24:cx,hall?1.42:s.sat?1.05:1.16,cz-(hall?2.32:s.sat?3.75:2.57));
+      if(ride){
+        var choosing=ride.phase==='choose',shift=choosing&&camera.aspect>1?.62:0;
+        eye.set(14.14+shift,1.83,3.08+4.95*wide);
+        focus.set(14.14+shift,1.39,2.56);
+      }else if(steps){
+        var sy=Math.max(0,cast.me.g.position.y);
+        eye.set(3.47,sy+2.44,z+4.18*wide);focus.set(1.26,sy+.82,z-.21);
+      }
+      camera.position.lerp(eye,k);target.lerp(focus,k);
       camera.lookAt(target); renderer.render(scene,camera);
     }
   };

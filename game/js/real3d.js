@@ -1612,6 +1612,53 @@ var G = window.G || (window.G = {});
     c.g.updateMatrixWorld(true);
     if(c.sb) for(var i=0;i<c.sb.length;i++) c.sb[i].update(dt);
   };
+  // Each swing crosses two treads, while the other foot stays planted.
+  R3.pressLift=function(c,a){
+    if(!c.mix)return;
+    var L=c.legs,t=Math.min(1,a.t/a.duration),blend=Math.min(1,Math.sin(Math.PI*t)*1.22);
+    blend=blend*blend*(3-2*blend);
+    L[15].rotateY(.41*blend);
+    L[14].rotateY(.24*blend);
+    c.g.updateMatrixWorld(true);
+    var arm=L[8].getWorldPosition(new THREE.Vector3()).x>14.14?8:11;
+    var wrist=L[arm+2].getWorldPosition(new THREE.Vector3());
+    wrist.lerp(new THREE.Vector3(14.69,.85+.087*a.level,2.36),blend);
+    ik(c,L[arm],L[arm+1],L[arm+2],wrist,.35,-1,-.5);
+    c.g.updateMatrixWorld(true);
+  };
+  R3.stairPose=function(c,a){
+    if(!c.mix || a.t<.48)return;
+    var u=a.progress,beat=Math.min(11,Math.floor(u)),t=u-beat,s=t*t*(3-2*t);
+    var dir=a.down?-1:1,base=a.down?11:0,L=c.legs,arc=Math.sin(Math.PI*t);
+    var support=base+dir*beat,reach=base+dir*Math.min(11,beat+1);
+    var rear=base+dir*Math.max(0,beat-1),side=beat%2?1:-1;
+    var height=support+.5*((rear-support)*(1-s)+(reach-support)*s);
+    c.yaw=c.g.rotation.y=a.down?0:Math.PI;
+    c.g.position.x=1.16+side*.036*Math.cos(t*Math.PI)*dir;
+    c.g.position.y=.161*height-.091+.021*arc;
+    L[6].rotateX(.095);L[14].rotateY(.065*side*Math.cos(t*Math.PI));
+    c.g.updateMatrixWorld(true);
+    var feet=[],maxDrop=0;
+    for(var i=0;i<2;i++){
+      var sign=i?-1:1,swing=i===beat%2;
+      var forward=swing?rear+(reach-rear)*s:support;
+      var up=a.down?t*t:1-(1-t)*(1-t);
+      var y=swing?rear+(reach-rear)*up:support;
+      var foot=new THREE.Vector3(1.16-dir*sign*.103,.096+.161*y+(swing?.119*arc:0),6.895-.245*forward);
+      var hip=L[i*2].getWorldPosition(new THREE.Vector3()),knee=L[i*2+1].getWorldPosition(new THREE.Vector3());
+      var ankle=L[4+i].getWorldPosition(new THREE.Vector3()),len=hip.distanceTo(knee)+knee.distanceTo(ankle)-.006;
+      var dz=hip.z-foot.z,dx=hip.x-foot.x;
+      maxDrop=Math.max(maxDrop,hip.y-foot.y-Math.sqrt(Math.max(.001,len*len-dz*dz-dx*dx)));
+      feet.push(foot);
+    }
+    c.g.position.y-=maxDrop;c.g.updateMatrixWorld(true);
+    for(i=0;i<2;i++){
+      ik(c,L[i*2],L[i*2+1],L[4+i],feet[i],i?-.05:.05,0,1);
+      var rot=L[4+i].parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      L[4+i].quaternion.copy(rot.multiply(c.g.quaternion)).multiply(c.rest[4+i]);
+    }
+    c.g.updateMatrixWorld(true);
+  };
   R3.preview = function (cv, onReady) {
     var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
     r.outputEncoding = THREE.sRGBEncoding; r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
