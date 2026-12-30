@@ -2220,3 +2220,9 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
  .h-tools{grid-template-columns:auto}
  .h-tools button:not(:last-child){display:none}
 }
+
+.h-shot{position:absolute;top:calc(82px + env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));font-size:13px;color:white;background:#102335f2;border-radius:14px;padding:10px 16px;text-align:center;min-width:min(265px,60vw);pointer-events:none}
+.h-shot>div{background:linear-gradient(to right,#9c6853 40%,#40d7a3 40% 60%,#9c6853 60%);height:12px;border-radius:6px;position:relative;margin:8px 0 4px}
+.h-shot i{position:absolute;top:-4px;height:20px;width:5px;transform:translateX(-50%);background:white;border-radius:3px;box-shadow:0 1px 4px #111}
+@media(max-height:570px){.h-shot{top:calc(64px + env(safe-area-inset-top));font-size:11px;padding:7px 10px;min-width:0;width:min(32vw,225px)}}
+@media(max-width:660px){.hall-nav button:last-child:nth-child(5){grid-column:span 2}}

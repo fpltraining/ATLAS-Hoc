@@ -87,6 +87,55 @@ var G = window.G || (window.G = {});
     else G.zhLoadRoom(id,function(err){if(err){G.kaiSay('Chưa tải được bài, hãy thử lại nhé.');return;} enter();});
     return true;
   };
+  var drill=null,meter=null;
+  function courtGate(){
+    if(scene.kind!=='hall'||scene.floor!==1||passage||Math.hypot(P.x-242,P.y-901)>125)return;
+    doorSfx();G.enterScene('court_'+scene.city);
+  }
+  function endDrill(){
+    if(meter)meter.remove();
+    meter=null;drill=null;
+  }
+  function shoot(){
+    if(scene.venue!=='court'||jumpTime)return;
+    if(!drill){
+      goTo(768,635,function(){
+        if(scene.venue!=='court'||drill||Math.hypot(P.x-768,P.y-635)>32)return;
+        P.dir='up';P.moving=false;
+        drill={age:0,aim:0,flight:0,made:0,count:0,result:''};
+        meter=G.el('div.h-shot',G.el('b','Ném khi vạch vào vùng xanh'),G.el('div',G.el('i')));
+        document.getElementById('play').appendChild(meter);
+      });
+      return;
+    }
+    if(drill.flight||drill.age<.32)return;
+    if(drill.count===5){drill.count=0;drill.made=0;drill.age=0;drill.result='';return;}
+    drill.error=(drill.aim-.5)*1.8;
+    drill.flight=.001;drill.count++;drill.result='';
+  }
+  function courtGoal(){
+    return {x:768,y:635,r:96,label:!drill?'Tập ném rổ':drill.flight?'Đang ném':drill.count===5?'Chơi lại':'Ném bóng',act:shoot};
+  }
+  function tickCourt(dt){
+    if(P.moving||jumpTime||Math.hypot(P.x-768,P.y-635)>32){endDrill();return;}
+    P.dir='up';
+    var d=drill;
+    if(d.flight){
+      d.flight+=dt;
+      if(d.flight>=1.3&&!d.result){
+        if(Math.abs(d.error)<=.18){d.made++;d.result='Vào rổ!';}
+        else d.result=d.error<0?'Lệch trái':'Lệch phải';
+      }
+      if(d.flight>=2.35){d.flight=0;d.age=0;}
+    }else{
+      d.age+=dt;d.aim=.5-.5*Math.cos(d.age*(2.6+d.count*.18));
+      meter.lastChild.firstChild.style.left=(100*d.aim)+'%';
+    }
+    var done=d.count===5&&!d.flight;
+    meter.lastChild.hidden=done;
+    var msg=done?'Kết quả '+d.made+'/5 · Di chuyển để dừng tập':(d.result||'Ném khi vạch vào vùng xanh')+' · '+d.made+'/'+d.count;
+    if(meter.firstChild.textContent!==msg)meter.firstChild.textContent=msg;
+  }
   var reading=false;
   function libraryGate(){
     if(scene.kind!=='hall'||scene.floor!==1||passage||Math.hypot(P.x-486,P.y-901)>125)return;
@@ -121,7 +170,7 @@ var G = window.G || (window.G = {});
   }
   var onSofa=false;
   G.enterScene = function (id, at) {
-    onSofa=false;lunchTime=0;reading=false;
+    onSofa=false;lunchTime=0;reading=false;endDrill();
     clearTransit();passage=null;
     var dest=G.SCENES[id];
     if(dest && dest.kind==='classroom' && !G.allowClass(G.currentRoom)){
@@ -183,7 +232,9 @@ var G = window.G || (window.G = {});
     var list = [];
     if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:1050,y:901,r:104,label:'Vào căng tin',act:canteenGate});
     if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:486,y:901,r:104,label:'Vào thư viện',act:libraryGate});
-    if(scene.venue==='library'){
+    if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:242,y:901,r:96,label:'Sân bóng rổ',act:courtGate});
+    if(scene.venue==='court')list.push(courtGoal());
+    else if(scene.venue==='library'){
       list.push(readingGoal());
       list.push({x:768,y:414,r:110,label:'Tra cứu tại quầy',act:G.openReader});
     }else if(scene.venue==='canteen')list.push(lunchGoal());
@@ -540,6 +591,9 @@ var G = window.G || (window.G = {});
     if(scene.floor===1&&indoor3)bar.appendChild(G.el('button',{onclick:function(){
       if(!passage)goTo(486,901,libraryGate,'Vào thư viện');
     }},'Thư viện'));
+    if(scene.floor===1&&indoor3)bar.appendChild(G.el('button',{onclick:function(){
+      if(!passage)goTo(242,901,courtGate,'Sân bóng rổ');
+    }},'Bóng rổ'));
     document.getElementById('play').appendChild(bar);
   }
   function topRoom(i){
@@ -560,6 +614,7 @@ var G = window.G || (window.G = {});
   function useExit() {
     var to = scene.exit.to;
     doorSfx();
+    if(to.court){G.enterScene(hallId(1,scene.city==='zh'),{x:242,y:778,dir:'up',floor:1});return;}
     if(to.library){G.enterScene(hallId(1,scene.city==='zh'),{x:486,y:778,dir:'up',floor:1});return;}
     if(to.cafeteria){G.enterScene(hallId(1,scene.city==='zh'),{x:1050,y:778,dir:'up',floor:1});return;}
     if (to.back) { var o = G._outside || { scene: 'city_en' }; G.enterScene(o.scene, o.x ? { x: o.x, y: o.y, dir: 'down' } : null); return; }
@@ -737,6 +792,7 @@ var G = window.G || (window.G = {});
     countryTick(dt);
     ambience(dt);
     // chỗ tương tác gần nhất → nút hành động
+    if(drill)tickCourt(dt);
     if(reading&&(P.moving||jumpTime))reading=false;
     if(lunchTime){
       if(P.moving||jumpTime)lunchTime=0;
@@ -1267,6 +1323,10 @@ var G = window.G || (window.G = {});
     return null;
   }
   function goal() {
+    if(scene.venue==='court'){
+      if(drill)return null;
+      var spot=courtGoal();return {x:spot.x,y:spot.y,h:120,text:'Đến vạch ném · 5 lượt',label:spot.label};
+    }
     if(scene.venue==='library'){
       var book=readingGoal();return {x:book.x,y:book.y,h:112,text:book.label,label:book.label};
     }
@@ -1429,7 +1489,7 @@ var G = window.G || (window.G = {});
   G.schoolTrip = function () {
     G.closeLesson();
     if (!running) { G.schoolPending = true; G.goCity(G.lang()); return; }
-    if(scene.venue==='flat'||scene.venue==='canteen'||scene.venue==='library'){
+    if(scene.venue==='flat'||scene.venue==='canteen'||scene.venue==='library'||scene.venue==='court'){
       goTo(scene.exit.x,scene.exit.y,function(){useExit();G.schoolTrip();},scene.exit.label);return;
     }
     if (G.atSchool() && scene.city === 'zh' && scene.kind==='city') { G.openZhHall(); return; }
@@ -1917,7 +1977,7 @@ var G = window.G || (window.G = {});
     if (indoor3 && W && H) {
       updateQuest(); hudWeather();
       var room = G.currentRoom || '', info = G.ROOMS[room] || {};
-      G.schoolView.draw({reading:reading,lunch:lunchTime,sofa:onSofa,id:sceneId,sc:scene,p:P,room:room,floor:scene.floor||originFloor||G.studyLevel(),transit:passage,hint:doorHint,title:fifthExam?'Thi tốt nghiệp ConnectLife':info.title || info.label,teacher:G.ROOM_TEACHER[room],
+      G.schoolView.draw({drill:drill,reading:reading,lunch:lunchTime,sofa:onSofa,id:sceneId,sc:scene,p:P,room:room,floor:scene.floor||originFloor||G.studyLevel(),transit:passage,hint:doorHint,title:fifthExam?'Thi tốt nghiệp ConnectLife':info.title || info.label,teacher:G.ROOM_TEACHER[room],
         town:town,people:people(),doors:doorsHere(),seats:seatsHere(),sat:seatedNow,offset:chairOff,hand:handWho,left:handLeft},W,H);
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 

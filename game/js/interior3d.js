@@ -158,6 +158,76 @@ var G = window.G || (window.G = {});
     skyLight.color.setHex(darkness>.55?0xb5c4f0:0xfff5eb);
     homeLights.forEach(function(l){l.intensity=.12+darkness*1.54;});
   }
+  var ball;
+  function gym(){
+    var x=7.68,blue=zh?0x973d2c:0x1d596d,orange=0xf25b19;
+    function mesh(geo,color,parent){
+      var o=new T.Mesh(geo,new T.MeshStandardMaterial({color:color,roughness:.65}));
+      (parent||staticRoot).add(o);return o;
+    }
+    function ring(y,z,r,t,col){
+      var o=mesh(new T.TorusGeometry(r,t,7,48),col);o.rotation.x=Math.PI/2;o.position.set(x,y,z);
+    }
+    box(x,.006,3.46,4.84,.011,5.62,blue);
+    ring(.021,6.26,1.78,.024,white);
+    box(x,.019,6.26,4.87,.014,.055,white);
+    [-1,1].forEach(function(a){
+      box(x+2.42*a,.02,3.46,.05,.013,5.62,white);
+      for(var k=0;k<4;k++)box(x+2.52*a,.019,2.42+k*.88,.2,.014,.058,white);
+      box(x+5.82*a,.014,5.9,.056,.018,10.32,white);
+      for(var j=0;j<3;j++){
+        var dx=x+a*(5.91+.43*j);
+        box(dx,.17+.23*j,5.17,.46,.34+.46*j,4.18,wood);
+        box(dx,.36+.46*j,5.17,.46,.062,4.18,blue);
+      }
+      inscription(zh?'篮球社':'BASKETBALL',x+a*3.55,2.83,.72,3.35,.68,zh?'#872c26':'#135264','#fff1c2');
+    });
+    box(x,.016,.84,11.66,.02,.06,white);
+    box(x,1.68,.92,.25,3.36,.32,steel);
+    box(x,1.05,1.04,.56,2.1,.52,blue);
+    box(x,3.48,1.42,1.94,1.18,.12,white);
+    [-1,1].forEach(function(a){
+      box(x+a*.32,3.33,1.49,.044,.53,.02,orange);
+      box(x,3.33+a*.25,1.49,.68,.044,.02,orange);
+    });
+    box(x,3.05,1.66,.18,.045,.34,orange);
+    ring(3.05,2.1,.326,.035,0xdb4418);
+    for(var n=0;n<12;n++){
+      var angle=n*Math.PI/6;
+      box(x+.255*Math.sin(angle),2.844,2.1+.255*Math.cos(angle),.011,.42,.011,white,.31,angle,0);
+    }
+    ring(2.65,2.1,.19,.009,white);
+    ball=group();
+    mesh(new T.SphereGeometry(.134,24,16),0xe26920,ball);
+    for(var i=0;i<3;i++){
+      var seam=mesh(new T.TorusGeometry(.133,.004,5,28),0x39221c,ball);
+      if(i===1)seam.rotation.y=Math.PI/2;
+      if(i===2)seam.rotation.x=Math.PI/2;
+    }
+  }
+  function playCourt(hero,d){
+    if(!d){ball.position.set(7.98,.14,6.36);return;}
+    var f=d.flight,t=Math.max(0,(f-.25)/1.05),lift=Math.min(1,f/.25,Math.max(0,1-(f-.52)*2.5));
+    G.R3.freeThrow(hero,lift);
+    var start=hero.g.position;
+    if(!t){ball.position.set(start.x,1.19+.71*lift,start.z-.37+.1*lift);return;}
+    var dx=d.error,travel=Math.min(1,t);
+    var bx=start.x+(7.68+dx-start.x)*travel,bz=start.z-.27+(2.1-start.z+.27)*travel;
+    var by=1.9+1.15*t+5.4*t*(1-t);
+    if(t>1){
+      var seconds=(t-1)*1.05;
+      bx+=dx*seconds*1.55;
+      bz+=seconds*(Math.abs(dx)>.18?2.45:1.35);
+
+    }
+    if(f>1.755){
+      var back=Math.min(1,(f-1.755)/.595);
+      bx+=(start.x-bx)*back;
+      bz+=(start.z-.37-bz)*back;
+      by=.134+1.056*back+1.736*back*(1-back);
+    }
+    ball.position.set(bx,Math.max(.134,by),bz);ball.rotation.x=-t*7;
+  }
   function library(){
     var colors=[0x305a56,0x944231,0x344667,0x956831,0x607b74,0xc2a278,0x713b42];
     var panel=zh?'#742d25':'#1b4c46';
@@ -409,7 +479,8 @@ var G = window.G || (window.G = {});
       box(15.18,2.28,z+1.5+i*1.95,.08,.98,1.1,0x477579);
     }
     trays=[];
-    if(state.sc.venue==='library')library();
+    if(state.sc.venue==='court')gym();
+    else if(state.sc.venue==='library')library();
     else if(state.sc.venue==='canteen')diningRoom();
     else if(state.sc.venue==='flat')apartment(state);
     else if(state.sc.venue){
@@ -453,6 +524,8 @@ var G = window.G || (window.G = {});
         entrance(dx,Math.max(z+.12,dz+.02),d.label,state.hint(i),i,floor);
       });
       if(floor===1){
+        box(2.42,.012,9.32,1.8,.025,.9,0xbd582e);
+        [-1,1].forEach(function(v){box(2.42+.14*v,.038,9.3,.32,.019,.05,gold,0,v*.5);});
         box(4.86,.012,9.32,2.16,.025,.9,0x345b77);
         [-1,1].forEach(function(v){box(4.86+.14*v,.038,9.3,.32,.019,.05,gold,0,v*.5);});
         box(10.5,.012,9.32,2.16,.025,.9,green);
@@ -753,6 +826,11 @@ var G = window.G || (window.G = {});
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
       if(slide)slide.position.z=s.offset/100;
       var hero=actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat||s.sofa||s.reading||!!s.lunch,0,0,dt);
+      if(s.sc.venue==='court'){
+        playCourt(hero,s.drill);
+        actor('coach',12.93,4.56,'left',false,false,0,1,dt,'tom');
+        actor('fan',1.76,4.93,'right',false,true,0,2,dt,'mai');
+      }
       if(s.sc.venue==='library'){
         actor('librarian',7.68,2.25,'down',false,false,0,0,dt,'mai');
         actor('reader1',3.43,6.85,'up',false,true,0,1,dt,'tom');
@@ -788,7 +866,7 @@ var G = window.G || (window.G = {});
       }
       if(!hall||G.schoolClock(now).t<120)s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
       s.people.forEach(function(p,i){actor(p.npc,p.x/100,p.y/100,p.pdir||p.dir,p.pmov,false,0,i,dt);});
-      if(s.sc.venue&&s.sc.venue!=='library'&&s.sc.venue!=='flat'&&s.sc.venue!=='canteen'){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
+      if(s.sc.venue&&s.sc.venue!=='court'&&s.sc.venue!=='library'&&s.sc.venue!=='flat'&&s.sc.venue!=='canteen'){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
       if(!hall)lecture+=dt;
       doors.forEach(function(d){var a=d.traffic || d.open && Math.hypot(d.x-x,d.z-z)<1.14?1.19:0;d.g.rotation.y+=(a-d.g.rotation.y)*(1-Math.exp(-dt*7));});
       var k=fresh?1:1-Math.exp(-dt*7.5), wide=Math.min(1.38,Math.max(1,1.16/camera.aspect));
@@ -797,6 +875,9 @@ var G = window.G || (window.G = {});
       var cz=hall?Math.max(5.6,z):Math.max(4.48,z);
       var eye=new T.Vector3(cx,(hall?4.22:s.sat?3.15:5.12)*wide,cz+(s.sat?3.2:5.25)*wide);
       var focus=new T.Vector3(s.sat?7.24:cx,hall?1.42:s.sat?1.05:1.16,cz-(hall?2.32:s.sat?3.75:2.57));
+      if(s.sc.venue==='court'&&s.drill){
+        eye.set(9.64,4.45,12.7*wide);focus.set(7.68,1.88,4.4);
+      }
       if(s.sc.venue==='flat'){
         eye.set(cx,6.1*wide,cz+5.35*wide);
         focus.set(cx,1.05,cz-2.55);

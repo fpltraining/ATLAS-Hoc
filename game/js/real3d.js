@@ -1618,6 +1618,16 @@ var G = window.G || (window.G = {});
     if(c.sb) for(var i=0;i<c.sb.length;i++) c.sb[i].update(dt);
   };
   // Each swing crosses two treads, while the other foot stays planted.
+  R3.freeThrow=function(c,lift){
+    if(!c.mix)return;
+    c.g.updateMatrixWorld(true);
+    for(var j=0;j<2;j++){
+      var sign=j?-1:1,arm=8+j*3,L=c.legs;
+      var hand=new THREE.Vector3(sign*.137,1.17+.69*lift,.37-.1*lift).applyQuaternion(c.g.quaternion);
+      hand.x+=c.g.position.x;hand.z+=c.g.position.z;
+      ik(c,L[arm],L[arm+1],L[arm+2],hand,sign*.43,-1,-.4);
+    }
+  };
   R3.carryTray=function(c,tray,x){
     tray.quaternion.copy(c.g.quaternion);
     tray.position.set(-x,.12,.39-6.75).applyQuaternion(c.g.quaternion);
