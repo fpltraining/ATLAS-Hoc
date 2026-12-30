@@ -30,6 +30,7 @@ var G = window.G || (window.G = {});
     // alphaTest, side giữ theo mô hình: song cửa chạm trổ của nhà Trung Hoa (assets3d/zh) là ảnh cắt, mái đua có mặt một lớp
     var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, skinning: !!skin, side: m.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide,
       alphaTest: m.alphaTest || 0, emissive: skin ? 0x000000 : 0x3e3a35, emissiveMap: skin ? null : m.map || null, vertexColors: !!m.vertexColors });
+    n.userData.blend = !!m.transparent;   // mô hình đánh dấu trong suốt (glTF BLEND): house() dùng cho vách kính
     aoEmissive(n);
     if (!own) MAT[key] = n;
     return n;
@@ -152,7 +153,7 @@ var G = window.G || (window.G = {});
   };
   /* Trường Lạc trấn: nhà hiện đại (ngân hàng, cửa hàng tiện lợi, ga tàu điện ngầm, ga tàu cao tốc) là nhà phố Kenney tô màu;
      nhà mái cong phố cổ (anh Han 29/12/2026: nguồn miễn phí trước) là mô hình CC-BY trong kho Objaverse (assets3d/zh/, ghi nguồn ở vendor/CREDITS.md);
-     ry: xoay để cửa chính quay ra đường (+z). Bến xe buýt vẫn là tấm giấy vẽ tay */
+     ry: xoay để cửa chính quay ra đường (+z). Bến xe buýt Khu mới cũng là mô hình Objaverse */
   var BLD_ZH = {
     home: { m: 'zh/home.glb', k: 0.95 },
     teahouse: { m: 'zh/teahouse.glb', k: 0.95, ry: Math.PI / 2 },
@@ -160,6 +161,7 @@ var G = window.G || (window.G = {});
     clinic: { m: 'zh/clinic.glb', k: 0.95, ry: -Math.PI / 2 },
     school: { m: 'zh/school.glb', k: 1.25 },
     pagoda: { m: 'zh/pagoda.glb', k: 0.85 },
+    busstop: { m: 'zh/busstop.glb', k: 0.8, glass: 0.6 },   // vách lưới đen đục lỗ: nhìn xuyên được như kính
     bank: { m: 'm/building-g.glb', k: 0.95, tint: 0xf0d8a0 },
     store: { m: 'm/building-d.glb', k: 0.95, tint: 0xf4cf86 },
     metro: { m: 'm/building-f.glb', k: 0.95, tint: 0xf0c890 },
@@ -168,7 +170,7 @@ var G = window.G || (window.G = {});
   R3.building = function (d, b) {
     var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
     var w = B.w || (b.s || 260) * A.U * B.k;
-    house(d, b.x, b.y, B.m, w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint, B.ry);
+    house(d, b.x, b.y, B.m, w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint, B.ry, B.glass);
     A.plate(b.name, d.ox + b.x, d.oy + b.y + 26, { a: 1 });
     if (B.parasol) [-0.32, 0.32].forEach(function (f) {   // bàn ô trước quán
       var h = holder(d.ox + b.x + f * w / A.U, d.oy + b.y + 70, 0);
@@ -180,7 +182,7 @@ var G = window.G || (window.G = {});
     }
     return true;
   };
-  function house(d, x, y, m, w, pk, tint, ry) {
+  function house(d, x, y, m, w, pk, tint, ry, glass) {
     var h = holder(d.ox + x, d.oy + y, 0), e = { h: h, x: (d.ox + x) * A.U, z: (d.oy + y) * A.U, w: w, mats: [] };
     glb(m, function (o) {
       if (ry) { var g = new THREE.Group(); o.rotation.y = ry; g.add(o); o = g; }   // mô hình cửa chính quay hướng khác: xoay trước khi đo cỡ
@@ -189,7 +191,11 @@ var G = window.G || (window.G = {});
       h.updateMatrixWorld(true); var bb = new THREE.Box3().setFromObject(o), s = d.s;
       (s.r3box || (s.r3box = [])).push([bb.min.x / A.U - d.ox + 6, bb.min.z / A.U - d.oy + 6, bb.max.x / A.U - d.ox - 6, bb.max.z / A.U - d.oy - 4]);
       e.bb = [bb.min.x, bb.min.z, bb.max.x, bb.max.z];   // chân nhà thật (nhà sâu, mái đua): dùng khi xét nhà che giữa camera và mình
-      o.traverse(function (q) { if (q.isMesh) e.mats.push(q.material); });
+      o.traverse(function (q) {
+        if (!q.isMesh) return;
+        if (glass && (q.material.alphaTest || q.material.userData.blend)) { q.material.transparent = true; q.material.opacity = glass; q.material.alphaTest = 0.02; q.material.depthWrite = false; return; }   // không mờ theo camera (giữ trong suốt)
+        e.mats.push(q.material);
+      });
       if (pk) pickable(o, pk);
       lodWrap(m, o);
     });
@@ -200,9 +206,22 @@ var G = window.G || (window.G = {});
     (d.s.deco || []).forEach(function (q) { house(d, q.x, q.y, q.m, q.w * A.U, null); });
   };
   /* cây, hàng rào: có mô hình thì thay tấm giấy. Đèn đường, biển gỗ, bụi hoa giữ tấm giấy vẽ tay (anh Han 17/12/2026: hợp màu tranh hơn) */
+  /* cây Trường Lạc trấn (anh Han 29/12/2026): liễu, trúc, mai là mô hình CC BY 4.0 trong kho Objaverse (assets3d/zh/, ghi nguồn ở vendor/CREDITS.md);
+     h: cao theo cỡ tấm giấy, tint: nhuộm (hoa mai hồng), sway: độ đung đưa; mỗi cây xoay một hướng cho đỡ giống nhau */
+  var TREE_ZH = {
+    pc_zh_willow: { m: 'zh/willow.glb', h: 1.05, sway: 0.6 },
+    pc_zh_bamboo: { m: 'zh/bamboo.glb', h: 1.15, sway: 0.9 },
+    pc_zh_plum: { m: 'zh/plum.glb', h: 0.95, sway: 0.5, tint: 0xf4b0c0 }
+  };
   R3.prop = function (d, p) {
     if (G.downtownOn(d.id)) return cityProp(d, p);
-    var m = null, o = {};
+    var m = null, o = {}, Z = TREE_ZH[(/(pc_zh_[a-z]+)/.exec(p.img) || [])[1]];
+    if (Z) {
+      var hz = holder(d.ox + p.x, d.oy + p.y, (p.x * 7 + p.y * 3) % 6.28);   // xoay mỗi cây một hướng
+      glb(Z.m, function (q) { prep(q, Z.tint, Z.tint); fit(q, { h: p.s * A.U * Z.h }); hz.add(q); });
+      TREES.push({ h: hz, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: Z.sway });
+      return true;
+    }
     if (/tree/.test(p.img)) { m = p.s >= 240 ? 's/tree-large.glb' : 's/tree-small.glb'; o.h = p.s * A.U * 0.95; }
     else if (/fence/.test(p.img)) { m = 's/fence-1x3.glb'; o.w = p.s * A.U; }
     if (!m) return false;
