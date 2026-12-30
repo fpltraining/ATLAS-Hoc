@@ -516,11 +516,25 @@ var G = window.G || (window.G = {});
 
   /* ---------- người đi đường: mỗi khu vài người, đi tới điểm ngẫu nhiên rồi dừng nghỉ, gặp người chơi thì chào ---------- */
   function blockedW(wx, wz) { return G.blockedWorld ? G.blockedWorld(wx / U, wz / U) : false; }
+  // All vehicle footprints are in scene metres. Allow an overlapping actor to step out.
+  function clearTraffic(x,z,nx,nz,r){
+    if(!R3ON)return true;
+    for(var i=0;i<CARS.length;i++){
+      var c=CARS[i];
+      if(!c.r3||!c.g.visible||!c.g.children.length)continue;
+      if(!G.R3.clearBody(c.x*U,c.L.y*U,1,0,x,z,nx,nz,r))return false;
+    }
+    return G.R3.clearLocalTraffic(x,z,nx,nz,r);
+  }
+  W3.trafficClear=function(gx,gy,nx,ny){
+    return !R3ON||clearTraffic(gx*U,gy*U,nx*U,ny*U,G.R3.roadRadius());
+  };
   function tryMove(o, vx, vz, step) {
     var nx = o.x + vx * step, nz = o.z + vz * step;
+    if(!clearTraffic(o.x,o.z,nx,nz,.29))return false;
     if (!blockedW(nx, nz)) { o.x = nx; o.z = nz; return true; }
-    if (Math.abs(vx) > 0.2 && !blockedW(o.x + (vx > 0 ? 1 : -1) * step * Math.abs(vx), o.z)) { o.x += (vx > 0 ? 1 : -1) * step * Math.abs(vx); return true; }
-    if (Math.abs(vz) > 0.2 && !blockedW(o.x, o.z + (vz > 0 ? 1 : -1) * step * Math.abs(vz))) { o.z += (vz > 0 ? 1 : -1) * step * Math.abs(vz); return true; }
+    if (Math.abs(vx) > 0.2 && clearTraffic(o.x,o.z,nx,o.z,.29) && !blockedW(o.x + (vx > 0 ? 1 : -1) * step * Math.abs(vx), o.z)) { o.x += (vx > 0 ? 1 : -1) * step * Math.abs(vx); return true; }
+    if (Math.abs(vz) > 0.2 && clearTraffic(o.x,o.z,o.x,nz,.29) && !blockedW(o.x, o.z + (vz > 0 ? 1 : -1) * step * Math.abs(vz))) { o.z += (vz > 0 ? 1 : -1) * step * Math.abs(vz); return true; }
     return false;
   }
   function freeSpot(d) {
@@ -606,7 +620,7 @@ var G = window.G || (window.G = {});
       c = { g: new THREE.Group(), w: 165, r3: 1 }; SC.add(c.g); G.R3.carModel(c.g); c.g.rotation.y = L.dir * Math.PI / 2;
       c.b = blob(0.5); c.b.material = BLOBM.clone(); c.b.scale.set(1.75, 1, 0.42);
     } else c = carCard(t.n + '_side.png', t.h, t.k);
-    c.t = t; c.L = L; c.x = x !== undefined ? x : (L.dir > 0 ? X0 : X1); c.v = t.v * (0.85 + Math.random() * 0.3) * UO / U; c.max = c.v;   // bản đồ phóng to: tốc độ px giảm theo để xe chạy nhanh như cũ c.ph = Math.random() * 6;
+    c.t = t; c.L = L; c.x = x !== undefined ? x : (L.dir > 0 ? X0 : X1); c.v = t.v * (0.85 + Math.random() * 0.3) * UO / U; c.max = c.v; c.ph = Math.random() * 6;
     if (!c.r3) c.g.scale.x = (L.dir > 0 ? -1 : 1) * c.w * UO;   // hình xe hướng sang trái: chạy sang phải thì lật
     CARS.push(c); return c;
   }
@@ -630,16 +644,32 @@ var G = window.G || (window.G = {});
         if (!last || Math.abs(last.x - (L.dir > 0 ? X0 : X1)) > 360) { spawnCar(L); L.next = LONG ? 5 + Math.random() * 7 : 3 + Math.random() * 6; } else L.next = 1;
       }
     });
-    var peds = TOWN.slice(); if (P3 && P3.g.visible) peds.push(P3); if (K3 && K3.g.visible) peds.push(K3);
+    var peds = TOWN.slice(); if(CAR3)G.R3.addRoadUsers(peds); if (P3 && P3.g.visible) peds.push(P3); if (K3 && K3.g.visible) peds.push(K3);
     for (i = CARS.length - 1; i >= 0; i--) {
       var c = CARS[i], L = c.L, front = c.x + L.dir * c.w / 2, want = c.max;
-      for (j = 0; j < CARS.length; j++) { var o = CARS[j]; if (o === c || o.L !== L) continue; var gap = (o.x - c.x) * L.dir - (o.w + c.w) / 2; if (gap > 0 && gap < 220) want = Math.min(want, o.v * (gap > 90 ? 1 : 0)); }
-      for (j = 0; j < peds.length; j++) { var q = peds[j], px = q.x / U, pz = q.z / U, ahead = (px - front) * L.dir; if (Math.abs(pz - L.y) < 80 && ahead > -20 && ahead < 200) want = 0; }   // người trên đường trước mũi xe: phanh
+      var limit=Infinity;
+      for(j=0;j<CARS.length;j++){
+        var o=CARS[j];
+        if(o===c||o.L!==L)continue;
+        var gap=(o.x-c.x)*L.dir-(o.w+c.w)/2;
+        if(gap<=-(o.w+c.w)/2)continue;
+        limit=Math.min(limit,Math.max(0,gap-12));
+        if(gap<150)want=Math.min(want,Math.max(0,o.v+(gap-45)*1.25));
+      }
+      for(j=0;j<peds.length;j++){
+        var q=peds[j],ahead=(q.x/U-front)*L.dir;
+        var radius=c.r3?(q===P3?G.R3.roadRadius():q.roadRadius||(q.bike ? .77:.3))/U:22;
+        if(Math.abs(q.z/U-L.y)>(c.r3?.76/U:49)+radius+6||ahead< -c.w/2)continue;
+        var room=Math.max(0,ahead-radius-9);
+        limit=Math.min(limit,room);
+        want=Math.min(want,room*2.1);
+      }
       if (TLS.length && LIGHT !== 'green') {   // đèn đỏ / vàng: dừng trước vạch qua đường (đã qua vạch thì đi tiếp)
         var line = L.dir > 0 ? CROSS0 - 18 : CROSS1 + 18, toLine = (line - front) * L.dir;
         if (toLine > (LIGHT === 'yellow' ? 30 : -4) && toLine < 190) want = Math.min(want, toLine < 12 ? 0 : c.max * Math.min(1, toLine / 190));
       }
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 4 : 1.2));
+      if(dt>0)c.v=Math.min(c.v,limit/dt);
       c.x += L.dir * c.v * dt;
       var edge = Math.min(c.x - X0, X1 - c.x), op = Math.max(0, Math.min(1, edge / 140));
       var bump = c.v > 5 ? Math.abs(Math.sin(T * 14 + c.ph)) * 0.008 : 0;

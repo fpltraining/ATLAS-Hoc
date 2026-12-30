@@ -1948,6 +1948,35 @@ var G = window.G || (window.G = {});
     var hand=c.g.localToWorld(new THREE.Vector3(.52-BIKE.gx,BIKE.gy,BIKE.gz-.13));
     ik(c,L[right],L[right+1],L[right+2],hand,.44,-1,-.32);
   }
+  R3.roadRadius=function(){return ME&&ME.bike?(ME.bike.car?1.44:.77):.29;};
+  R3.addRoadUsers=function(users){
+    for(var i=0;i<WALK.length;i++)if(WALK[i].g.visible)users.push(WALK[i]);
+    for(var j=0;j<CHARS.length;j++){
+      var rider=CHARS[j];
+      if(rider.commuter&&rider.g.visible)users.push(rider);
+    }
+    var park=garage[vehicleKey()];
+    if(park&&park.bk.car)users.push({x:park.x,z:park.z,roadRadius:1.44});
+  };
+  R3.clearBody=function(cx,cz,fx,fz,x,z,nx,nz,r){
+    var dx=nx-cx,dz=nz-cz;
+    if(Math.abs(dx)>1.8+r||Math.abs(dz)>1.8+r)return true;
+    var next=Math.max(Math.abs(dx*fx+dz*fz)-1.45,Math.abs(dx*fz-dz*fx)-.73);
+    if(next>=r)return true;
+    dx=x-cx;dz=z-cz;
+    return next>=Math.max(Math.abs(dx*fx+dz*fz)-1.45,Math.abs(dx*fz-dz*fx)-.73);
+  };
+  R3.clearLocalTraffic=function(x,z,nx,nz,r){
+    for(var i=0;i<CARS.length;i++){
+      var c=CARS[i];
+      if(!c.g.visible||!c.g.children.length||c.yaw===null)continue;
+      if(!R3.clearBody(c.g.position.x,c.g.position.z,Math.sin(c.yaw),Math.cos(c.yaw),x,z,nx,nz,r))return false;
+    }
+    var park=garage[selectedKey];
+    if(!park||!park.bk.car)return true;
+    var yaw=park.bk.h.rotation.y;
+    return R3.clearBody(park.x,park.z,Math.sin(yaw),Math.cos(yaw),x,z,nx,nz,r);
+  };
   // Brake before entering a pedestrian's space, but always allow backing out.
   R3.driveClear=function(gx,gy,dx,dy){
     if(!ME||!ME.bike||!ME.bike.car)return true;
@@ -2521,13 +2550,23 @@ var G = window.G || (window.G = {});
     });
     for (var i = CARS.length - 1; i >= 0; i--) {
       var c = CARS[i], want = c.max, p = at(c.L, c.s);
-      CARS.forEach(function (o) { if (o !== c && o.L === c.L) { var gap = o.s - c.s; if (gap > 0 && gap < 3.2) want = Math.min(want, gap < 2.2 ? 0 : o.v); } });
+      var limit=Infinity;
+      CARS.forEach(function(o){
+        if(o===c||o.L!==c.L||o.s<=c.s)return;
+        var space=Math.max(0,o.s-c.s-3.2);
+        limit=Math.min(limit,space);want=Math.min(want,o.v+space);
+      });
       var fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       peds.forEach(function (q) {   // người trước mũi xe: phanh
         var rx = q.x - p.x, rz = q.z - p.z, ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
-        if (ahead > 0 && ahead < 2.8 && side < 0.75) want = 0;
+        var radius=q===ME?R3.roadRadius():q.roadRadius||.3;
+        if(ahead>0&&side<.82+radius){
+          var space=Math.max(0,ahead-1.65-radius);
+          limit=Math.min(limit,space);want=Math.min(want,space*2.2);
+        }
       });
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : 1.2));
+      if(dt>0)c.v=Math.min(c.v,limit/dt);
       c.s += c.v * dt;
       if (c.s >= c.L.total) { A.SC.remove(c.g); CARS.splice(i, 1); continue; }
       p = at(c.L, c.s);
@@ -2576,6 +2615,8 @@ var G = window.G || (window.G = {});
     var peds = WALK.concat(more || []); if (P3 && P3.g.visible) peds.push(P3);
     commute(dt,FX,FZ,peds);
     updateWalk(dt, FX, FZ);
+    var parked=garage[current];
+    if(parked&&parked.bk.car)peds.push({x:parked.x,z:parked.z,roadRadius:1.44});
     updateCars(dt, FX, FZ, peds);
     for (var i = 0; i < CHARS.length; i++) {
       var c = CHARS[i];

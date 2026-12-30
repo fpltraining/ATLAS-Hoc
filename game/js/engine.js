@@ -1052,8 +1052,11 @@ var G = window.G || (window.G = {});
   var detour = 0, stuckFree = 0, stuckT = 0, path = [], replans = 0;
   function tryMove(dx, dy, step) {
     var nx = P.x + dx * step, ny = P.y + dy * step;
-    if(mode3d&&bikeK>1&&G.R3&&G.R3.driveClear){
+    if(mode3d&&G.W3D.trafficClear){
       var district=G.WORLD3D[sceneId];
+      if(district&&!G.W3D.trafficClear(district.ox+P.x,district.oy+P.y,district.ox+nx,district.oy+ny))return false;
+    }
+    if(mode3d&&bikeK>1&&G.R3&&G.R3.driveClear){
       if(district&&!G.R3.driveClear(district.ox+nx,district.oy+ny,nx-P.x,ny-P.y))return false;
     }
     if (!blocked(nx, ny)) { P.x = nx; P.y = ny; return true; }
