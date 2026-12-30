@@ -134,6 +134,7 @@ var G = window.G || (window.G = {});
     var card=el('div.hp-class',el('small',zh?'课程表 · LỊCH HỌC':'TIMETABLE · LỊCH HỌC'),
       el('strong',lesson?'Tầng '+lesson.floor+' · '+lesson.label:'Đã học hết các phòng hiện có'));
     if(lesson&&lesson.teacher)card.appendChild(el('span',lesson.teacher));
+    if(G.rankOf().label==='Tốt nghiệp')card.appendChild(el('span',zh?'Lễ vinh danh HSK 5 · Tầng 5':'Lễ tốt nghiệp · Tầng 5'));
     var actions=el('div.hp-actions');
     if(lesson&&(here.city||here.hall||['flat','library','canteen','court','dorm'].indexOf(here.venue)>=0)){
       actions.appendChild(link('Đến lớp',G.schoolTrip,true));
@@ -222,6 +223,12 @@ var G = window.G || (window.G = {});
     ['Cơm cá','Fish and rice','鱼肉饭',10,0xe69570]
   ];
   ['en','zh'].forEach(function(lang){
+    G.SCENES['gala_'+lang]={
+      kind:'venue',venue:'gala',city:lang,title:lang==='zh'?'Lễ vinh danh · HSK 5':'Lễ tốt nghiệp · ConnectLife',
+      w:1536,h:1024,bg:'h_hall.webp',walk:{x0:95,x1:1430,y0:185,y1:950},
+      spawn:{x:768,y:788,dir:'up'},exit:{x:768,y:932,label:'Về sảnh tầng 5',to:{gala:true}},
+      blocks:[[125,120,637,403],[887,120,1412,403],[212,510,604,799],[931,510,1323,799]]
+    };
     G.SCENES['dorm_'+lang]={
       kind:'venue',venue:'dorm',city:lang,title:lang==='zh'?'Ký túc xá · 宿舍 101':'Ký túc xá · Room 101',
       w:1536,h:1024,bg:'h_hall.webp',walk:{x0:95,x1:1430,y0:175,y1:950},

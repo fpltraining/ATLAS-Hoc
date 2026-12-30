@@ -343,6 +343,52 @@ var G = window.G || (window.G = {});
     if(s.lunch){mine.position.set(0,0,0);mine.quaternion.identity();}
     else if(mine.visible)G.R3.carryTray(cast.me,mine,5.15);
   }
+  var award,cap;
+  function auditorium(){
+    var navy=zh?0x7b2934:0x113d50,back=zh?'#7b2934':'#113d50';
+    box(7.68,2.19,.81,12.21,4.37,.26,navy);
+    box(7.68,.009,5.86,2.46,.02,10.48,0x982f3e);
+    [-1,1].forEach(function(side){
+      box(7.68+1.165*side,.023,5.86,.035,.009,10.48,gold);
+      box(7.68+side*3.62,2.22,1.05,.052,3.65,.065,gold);
+      for(var j=0;j<12;j++)box(7.68+side*(3.94+j*.203),2.18,1.12+.075*(j%2),.225,4.35,.19,j%2?0x77273b:0x9e3b43,0,.21*side);
+      for(var k=0;k<2;k++)for(var n=0;n<3;n++)chair({x:768+side*(212+112*n),y:617+144*k,c:'g'},false);
+      plant(7.68+side*3.31,3.23,1.28);
+      box(7.68+side*2.27,.98,1.68,.064,1.96,.064,gold);
+      piece('pot',7.68+side*2.27,1.97,1.68,.56,.38,.56,0xffe4a9,Math.PI);
+    });
+    inscription(zh?'汉语学院   /   HSK 5':'CONNECTLIFE   /   GRADUATION',7.68,3.23,1.02,6.82,.67,back,'#ffda90');
+    inscription(G.playerName(),7.68,2.51,1.02,5.96,.74,back,'#fff6da');
+    box(7.68,2.03,1.03,5.24,.026,.04,gold);
+    award=group();cap=group();
+    box(0,0,0,.445,.321,.027,gold,0,0,0,award);
+    box(0,0,.016,.418,.297,.01,0xfff0ca,0,0,0,award);
+    for(var i=0;i<4;i++)box(0,.077-i*.035,.024,i===0?.18:.31,.009,.005,navy,0,0,0,award);
+    piece('leaf',.128,-.093,.03,.058,.061,.014,0xb73331,0,0,0,award);
+    piece('pot',0,0,0,.335,.118,.335,0x151a2c,0,0,0,cap);
+    box(0,.067,0,.44,.023,.44,0x141c31,0,.785,0,cap);
+    box(.14,.084,.045,.277,.012,.012,gold,0,-.25,0,cap);
+    box(.268,-.016,.08,.015,.193,.016,gold,0,0,0,cap);
+    piece('pot',.268,-.119,.08,.038,.093,.038,gold,0,0,0,cap);
+  }
+  function celebration(hero,s,dt){
+    actor('dean',6.47,3.05,'down',false,false,0,0,dt,zh?'wang':'nora');
+    actor('tutor',8.89,3.05,'down',false,false,0,1,dt,'tom');
+    G.SEATS.classroom_en.mates.slice(0,6).forEach(function(m,i){
+      actor('guestG'+i,7.68+(i<3?-1:1)*(2.12+1.12*(i%3)),5.85,'up',false,true,0,i+1,dt,m.n);
+    });
+    award.visible=cap.visible=!!s.posing;
+    if(!s.posing)return;
+    G.R3.holdAward(hero);
+    award.quaternion.copy(hero.g.quaternion);
+    award.position.set(0,1.11,.292).applyQuaternion(award.quaternion);
+    award.position.x+=hero.g.position.x;award.position.z+=hero.g.position.z;
+    if(hero.mix&&hero.legs[15]){
+      hero.legs[15].getWorldPosition(cap.position);
+      cap.position.y+=.287;
+    }else cap.visible=false;
+    cap.quaternion.copy(hero.g.quaternion);
+  }
   function dormitory(){
     var linen=0xfff3df,blue=zh?0x944940:0x235773;
     box(7.68,.016,5.78,4.68,.024,5.63,blue);
@@ -517,7 +563,8 @@ var G = window.G || (window.G = {});
       box(15.18,2.28,z+1.5+i*1.95,.08,.98,1.1,0x477579);
     }
     trays=[];
-    if(state.sc.venue==='dorm')dormitory();
+    if(state.sc.venue==='gala')auditorium();
+    else if(state.sc.venue==='dorm')dormitory();
     else if(state.sc.venue==='court')gym();
     else if(state.sc.venue==='library')library();
     else if(state.sc.venue==='canteen')diningRoom();
@@ -570,6 +617,10 @@ var G = window.G || (window.G = {});
         box(12.85,.012,9.32,1.89,.025,.9,0x77537e);
         [-1,1].forEach(function(v){box(12.85+.14*v,.038,9.3,.32,.019,.05,gold,0,v*.5);});
         box(10.5,.012,9.32,2.16,.025,.9,green);
+        [-1,1].forEach(function(v){box(10.5+.14*v,.038,9.3,.32,.019,.05,gold,0,v*.5);});
+      }
+      if(floor===5){
+        box(10.5,.014,9.32,2.16,.025,.9,0x982f3e);
         [-1,1].forEach(function(v){box(10.5+.14*v,.038,9.3,.32,.019,.05,gold,0,v*.5);});
       }
       var xe=14.14;
@@ -829,6 +880,16 @@ var G = window.G || (window.G = {});
     return lift;
   }
   G.schoolView={
+    savePhoto:function(){
+      if(!award||!award.visible||!award.parent||award.parent!==staticRoot)return;
+      try{
+        renderer.render(scene,camera);
+        var link=document.createElement('a');
+        link.download=zh?'ConnectLife-HSK5.png':'ConnectLife-Graduation.png';
+        link.href=canvas.toDataURL('image/png');
+        document.body.appendChild(link);link.click();link.remove();
+      }catch(e){G.toast('Không thể lưu ảnh. Bạn có thể chụp màn hình.');}
+    },
     hide:function(){ if(periodLabel)periodLabel.hidden=true; if(canvas)canvas.style.display='none'; key=null; },
     point:function(x,y,w,h){
       var ray=new T.Raycaster(), hit=new T.Vector3();
@@ -867,6 +928,7 @@ var G = window.G || (window.G = {});
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
       if(slide)slide.position.z=s.offset/100;
       var hero=actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat||s.sofa||s.bedside||s.reading||!!s.lunch,0,0,dt);
+      if(s.sc.venue==='gala')celebration(hero,s,dt);
       if(s.sc.venue==='dorm'){
         var time=G.schoolClock(now).t;
         if(time>=90&&time<156)actor('roommate',12.85,2.55,'up',false,true,0,1,dt,'mai');
@@ -916,7 +978,7 @@ var G = window.G || (window.G = {});
       }
       if(!hall||G.schoolClock(now).t<120)s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
       s.people.forEach(function(p,i){actor(p.npc,p.x/100,p.y/100,p.pdir||p.dir,p.pmov,false,0,i,dt);});
-      if(s.sc.venue&&s.sc.venue!=='dorm'&&s.sc.venue!=='court'&&s.sc.venue!=='library'&&s.sc.venue!=='flat'&&s.sc.venue!=='canteen'){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
+      if(s.sc.venue&&s.sc.venue!=='gala'&&s.sc.venue!=='dorm'&&s.sc.venue!=='court'&&s.sc.venue!=='library'&&s.sc.venue!=='flat'&&s.sc.venue!=='canteen'){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
       if(!hall)lecture+=dt;
       doors.forEach(function(d){var a=d.traffic || d.open && Math.hypot(d.x-x,d.z-z)<1.14?1.19:0;d.g.rotation.y+=(a-d.g.rotation.y)*(1-Math.exp(-dt*7));});
       var k=fresh?1:1-Math.exp(-dt*7.5), wide=Math.min(1.38,Math.max(1,1.16/camera.aspect));
@@ -925,6 +987,9 @@ var G = window.G || (window.G = {});
       var cz=hall?Math.max(5.6,z):Math.max(4.48,z);
       var eye=new T.Vector3(cx,(hall?4.22:s.sat?3.15:5.12)*wide,cz+(s.sat?3.2:5.25)*wide);
       var focus=new T.Vector3(s.sat?7.24:cx,hall?1.42:s.sat?1.05:1.16,cz-(hall?2.32:s.sat?3.75:2.57));
+      if(s.sc.venue==='gala'&&s.posing){
+        eye.set(7.68,1.65,3.3+4.48*wide);focus.set(7.68,1.33,2.66);
+      }
       if(s.sc.venue==='court'&&s.drill){
         eye.set(9.64,4.45,12.7*wide);focus.set(7.68,1.88,4.4);
       }
