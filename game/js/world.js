@@ -122,7 +122,7 @@ G.sessionOpen = function (groupId, k) {
   if (k === 0 || (G.S.dauVao && G.S.dauVao.lv >= skip)) return true;
   return G.roomPassed(g.group[k - 1]);
 };
-/* buổi luyện thêm của phòng nhóm (g.extra, data/en_a2_more.js, en_b1_more.js): không chặn cửa nào, mở khi đã qua cả phòng
+/* buổi luyện thêm của phòng nhóm (g.extra, data/en_a1_extra.js, en_a2_more.js, en_b1_more.js): không chặn cửa nào, mở khi đã qua cả phòng
    hoặc đầu vào đủ cao để học vượt (luật như G.sessionOpen) */
 G.extraOpen = function (groupId) {
   var g = G.ROOMS[groupId]; if (!g) return false;
