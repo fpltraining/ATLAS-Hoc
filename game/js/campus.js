@@ -2,12 +2,31 @@
 var G = window.G || (window.G = {});
 (function () {
   var el = G.el, pane, box, hud, sound, tab, leap, serial = 0;
+  // Hai địa điểm riêng theo từng thành phố. Chỉ bản đồ có thể dẫn vào quầy.
+  [['campus_en',480,921,1075,886],['center_zh',535,850,1270,831]].forEach(function(loc){
+    var outside=G.SCENES[loc[0]], lang=outside.city;
+    ['work','shop'].forEach(function(type,i){
+      var id='h_'+type+'_'+lang, name=i?'Cửa hàng H · Thời trang và công nghệ':'Trung tâm việc làm H';
+      outside.buildings.push({id:id,venue:type,name:name,x:loc[1+i*2],y:loc[2+i*2],s:164,img:'pc_cafe.png'});
+      G.SCENES[id]={city:lang,kind:'venue',venue:type,title:name,w:1536,h:1024,bg:'h_hall.webp',
+        walk:{x0:156,y0:420,x1:1370,y1:924}, spawn:{x:768,y:829,dir:'up'},
+        exit:{x:768,y:913,label:'Ra phố',to:{scene:loc[0],building:id}},
+        desk:i?'Gặp Mai · Xem hàng':'Gặp Minh · Nhận ca'};
+    });
+  });
+  G.campusIcon=function(index){
+    var icon=el('span.h-photo',{'aria-hidden':'true'});
+    icon.style.backgroundPosition=(index%4*100/3)+'% '+(Math.floor(index/4)*100/3)+'%';
+    return icon;
+  };
   function button(title, action, primary) {
     return el('button.h-action' + (primary ? '.primary' : ''), { type: 'button', onclick: action }, title);
   }
   function wallet() {
     var root = G.root();
-    return root.campus || (root.campus = { coins: 0, owned: {}, shifts: 0 });
+    var w=root.campus || (root.campus = {coins:0,owned:{},shifts:0});
+    w.owned=w.owned||{}; w.installed=w.installed||{};
+    return w;
   }
   function refreshMusic() {
     sound.textContent = G.musicOn() ? '♫ Nhạc bật' : '♫ Bật nhạc';
@@ -20,7 +39,7 @@ var G = window.G || (window.G = {});
         G.setMusic(!G.musicOn()); refreshMusic();
       });
       sound.setAttribute('aria-label', 'Nhạc khi đi phố');
-      hud = el('div.h-tools', button('Đời sống', function () { G.openCampus('work'); }),
+      hud = el('div.h-tools', button('Túi đồ', function () { open('bag'); }),
         sound);
       leap = button('Nhảy', G.jump);
       leap.id = 'h-jump'; leap.title = 'Nhảy (phím cách)';
@@ -28,11 +47,15 @@ var G = window.G || (window.G = {});
       document.getElementById('play').appendChild(leap);
       document.getElementById('play').appendChild(hud);
     }
-    hud.hidden = kind !== 'city' && kind !== 'hall';
+    hud.hidden = kind !== 'city' && kind !== 'hall' && kind !== 'venue';
     leap.hidden = hud.hidden && kind !== 'classroom';
     refreshMusic();
   };
   function open(which) {
+    if ((which==='work'||which==='shop') && !G.atCounter(which)) {
+      if(box && box.open)box.close();
+      G.visitVenue(which); return;
+    }
     tab = which; serial++;
     if (!box) {
       box = el('dialog.h-dialog', { 'aria-label': 'Đại học H' });
@@ -41,8 +64,9 @@ var G = window.G || (window.G = {});
     }
     box.innerHTML = '';
     var tabs = el('div.h-tabs');
-    [['work','Việc làm'],['shop','Cửa hàng'],['rank','Xếp hạng']].forEach(function (row) {
+    [['bag','Túi đồ'],['work','Việc làm'],['shop','Cửa hàng'],['rank','Bậc học']].forEach(function (row) {
       var b = button(row[1], function () { open(row[0]); }, row[0] === which);
+      b.insertBefore(G.campusIcon({bag:14,work:2,shop:3,rank:15}[row[0]]),b.firstChild);
       b.setAttribute('aria-pressed', String(which === row[0])); tabs.appendChild(b);
     });
     box.appendChild(el('div.h-banner', el('img', { src: G.assetUrl('h_badge.webp'), alt: '' }),
@@ -50,7 +74,7 @@ var G = window.G || (window.G = {});
       el('b.h-balance', wallet().coins + ' xu'), button('Đóng', function () { box.close(); })));
     box.appendChild(tabs); pane = el('div.h-content'); box.appendChild(pane);
     if (!box.open) box.showModal();
-    if (which === 'work') jobs(); else if (which === 'rank') league(); else shop();
+    if (which === 'work') jobs(); else if (which === 'rank') league(); else shop(which==='bag');
   }
   G.openCampus = open;
   function say(msg) { pane.appendChild(el('p.h-note', msg)); }
@@ -59,18 +83,29 @@ var G = window.G || (window.G = {});
       ['Iced tea','冰茶','Trà đá'],['Hot coffee','热咖啡','Cà phê nóng'],['Milk tea','奶茶','Trà sữa'],['Orange juice','橙汁','Nước cam'],['Warm water','温水','Nước ấm']]],
     ['Thủ thư', 'books', 'Tìm đúng sách trên kệ', 35, [
       ['History','历史','Lịch sử'],['Geography','地理','Địa lý'],['Literature','文学','Văn học'],['Science','科学','Khoa học'],['Art','艺术','Nghệ thuật']]],
-    ['Trợ lý cửa hàng', 'star', 'Lấy đúng món trong đơn', 40, [
+    ['Soạn hàng', 'star', 'Lấy đúng món trong đơn', 40, [
       ['A navy jacket','深蓝色外套','Áo khoác xanh đậm'],['White shoes','白鞋','Giày trắng'],['A red skirt','红裙子','Váy đỏ'],['Black trousers','黑裤子','Quần đen'],['A yellow hat','黄帽子','Mũ vàng']]]
   ];
   function jobs() {
-    var npc = G.nearCampusNPC();
-    say(npc ? 'Đang nhận đơn từ ' + npc + '. Hoàn thành cả ba yêu cầu để nhận lương và 10 xu tiền thưởng.' :
-      'Làm đúng ba yêu cầu để nhận lương. Đến gần người dân hoặc sinh viên trước khi nhận ca để có thêm 10 xu.');
+    var npc='Minh';
+    if(wallet().due){payout();return;}
+    say('Minh · Chọn một ca. Giao đủ ba đơn đúng rồi gặp tôi nhận lương.');
     shifts.forEach(function (job) {
-      pane.appendChild(el('div.h-line', G.ic3(job[1]), el('div', el('b', job[0]), el('small', job[2])),
+      pane.appendChild(el('div.h-line', G.campusIcon(shifts.indexOf(job)), el('div', el('b', job[0]), el('small', job[2])),
         button('+' + job[3] + ' xu', function () { start(job, npc); }, true)));
     });
     say('Đã hoàn thành ' + wallet().shifts + ' ca · Xu chỉ dùng để mua đồ trong game.');
+  }
+  function payout(){
+    var w=wallet(),job=shifts[w.due-1],pay=job[3];
+    pane.innerHTML='';
+    pane.appendChild(el('div.h-line',G.campusIcon(w.due-1),el('b','Đã giao 3/3 đơn · '+job[0])));
+    say('Minh · Cảm ơn bạn. Đây là tiền công của ca vừa rồi.');
+    pane.appendChild(button('Nhận lương · '+pay+' xu',function(){
+      if(!w.due||!G.atCounter('work')||!box.open||tab!=='work')return;
+      w.due=0;w.coins+=pay;w.shifts++;G.save();G.sfx('quest');
+      open('work');pane.insertBefore(el('div.h-paid','Đã nhận '+pay+' xu · Ví còn '+w.coins+' xu'),pane.firstChild);
+    },true));
   }
   function start(job, npc) {
     var deck = G.shuffle(job[4].slice()), i = 0, end = false;
@@ -82,14 +117,12 @@ var G = window.G || (window.G = {});
       var status = el('p.h-note', { role: 'status' }, job[2]);
       G.shuffle(job[4].slice()).forEach(function (row) {
         pane.appendChild(button(row[2], function () {
-          if (locked || end) return;
+          if (locked || end || !G.atCounter('work') || !box.open || tab!=='work') return;
           if (row !== current) { status.textContent = 'Chưa đúng món khách cần. Chọn lại nhé!'; this.disabled = true; return; }
           locked = true; i++;
           if (i < 3) { order(); return; }
           end = true;
-          var w = wallet(), pay = job[3] + (npc ? 10 : 0);
-          w.coins += pay; w.shifts++; G.save(); G.sfx('quest');
-          open('work'); pane.insertBefore(el('div.h-paid', 'Xong ca ' + job[0] + ' · Nhận ' + pay + ' xu'), pane.firstChild);
+          wallet().due=shifts.indexOf(job)+1;G.save();payout();
         }));
       });
       pane.appendChild(status);
@@ -103,20 +136,42 @@ var G = window.G || (window.G = {});
     ['Quần xanh đêm','quan','a','c',0x314366,35,2,2],
     ['Giày mật ong','giay','b','c',0xb27439,25,1,2],
     ['Mũ nồi đỏ','mu','beret','beret',0x95344d,50,0,0],
-    ['Tai nghe tím','mu','phones','phones',0x7567b4,60,0,0]
+    ['Tai nghe tím','mu','phones','phones',0x7567b4,60,0,0],
+    ['Máy ảnh','gear','','',0,70],['Máy tính xách tay','gear','','',0,95],
+    ['Card đồ họa','part','','',0,55],['Thanh RAM','part','','',0,35]
   ];
-  function shop() {
+  function shop(bag) {
     var w = wallet(), n = G.S.ngoai, male = n && n.g === 'm';
-    say('Mua một lần, mặc lại bất cứ lúc nào. Ảnh minh họa kiểu dáng, chấm màu là màu của món đồ.');
+    say(bag?'Đồ đã mua · '+Object.keys(w.owned).length+' món. Để mua thêm, ra phố và chọn cửa hàng trên bản đồ.':'Mai · Mua xong, bạn có thể mặc hoặc dùng món đồ trong túi.');
+    if(bag && !Object.keys(w.owned).length) {
+      pane.appendChild(el('div.h-line',G.campusIcon(14),el('b','Túi còn trống')));
+      say('Chọn Việc làm để đến trung tâm nhận ca, sau đó ghé cửa hàng.');
+      return;
+    }
     var grid = el('div.h-goods'); pane.appendChild(grid);
     goods.forEach(function (item, index) {
       var key = 'h' + index, owned = w.owned[key], part = item[1], style = item[male ? 3 : 2];
+      if(bag && !owned)return;
+      var tech=part==='gear'||part==='part';
       var color = 'mau' + part.charAt(0).toUpperCase() + part.slice(1);
       var wearing = owned && n && n[part] === style && n[color] === item[4];
-      var b = button(wearing ? 'Đang mặc' : owned ? 'Mặc ngay' : 'Mua · ' + item[5] + ' xu', function () {
+      var active=tech ? part==='part'? w.installed[key] : w.device===key : wearing;
+      var action=part==='part'?(active?'Tháo ra':'Lắp vào máy'):part==='gear'?(active?'Cất máy':'Mang theo'):wearing?'Đang mặc':'Mặc ngay';
+      var b = button(bag?action:owned?'Đã mua':'Mua · '+item[5]+' xu', function () {
+        if (!box.open || tab!==(bag?'bag':'shop'))return;
         if (!w.owned[key]) {
+          if(bag || !G.atCounter('shop'))return;
           if (w.coins < item[5]) { feedback.textContent = 'Cần thêm ' + (item[5] - w.coins) + ' xu. Vào Việc làm để nhận ca.'; return; }
-          w.coins -= item[5]; w.owned[key] = true; G.save(); open('shop'); return;
+          w.coins -= item[5]; w.owned[key]=true;G.save();open('shop');
+          pane.insertBefore(el('div.h-paid','Đã cất '+item[0].toLowerCase()+' vào túi.'),pane.firstChild);return;
+        }
+        if(!bag)return;
+        if(tech){
+          if(part==='part'){
+            if(!w.owned.h7){feedback.textContent='Cần có máy tính xách tay trong túi để lắp linh kiện.';return;}
+            w.installed[key]=!active;
+          }else w.device=active?'':key;
+          G.save();open('bag');return;
         }
         if (!n) { feedback.textContent = 'Về sảnh, chọn Tủ đồ để tạo nhân vật 3D trước.'; return; }
         if (part === 'quan' && /^(e|f|g|hf)$/.test(n.ao)) { feedback.textContent = 'Hãy thay váy liền bằng áo rời trước khi mặc quần.'; return; }
@@ -124,24 +179,21 @@ var G = window.G || (window.G = {});
         if (!n.quan && part === 'ao') n.quan = male ? 'bm' : 'd';
         G.outfitChanged = true; G.save(); box.close(); G.toast('Đã mặc ' + item[0].toLowerCase() + '.');
       }, !owned);
-      b.disabled = !!wearing;
-      grid.appendChild(el('div.h-item', el('img', { src: G.assetUrl('h_set_' + (male ? 'm' : 'f') + item[male ? 7 : 6] + '.webp'), alt: '' }),
-        el('b', el('i', { style: { backgroundColor: '#' + item[4].toString(16) } }), item[0]), b));
+      b.disabled=bag?!!wearing:!!owned;
+      var title=item[0];
+      if(bag && active && tech)title+=part==='gear'?' · Đang mang':' · Đã lắp';
+      grid.appendChild(el('div.h-item',G.campusIcon(index+4),el('b',title),b));
     });
     var feedback = el('div.h-note', { role: 'status' }); pane.insertBefore(feedback, grid);
   }
   function league() {
-    var lang = G.lang(), dv = G.S.dauVao, floor = lang === 'zh' ? G.zhFloorNow() : G.enFloorNow();
-    var rank = G.rankOf(G.rankPoints()), path = lang === 'zh' ? G.ROADMAP_ZH : G.ROADMAP_EN;
-    var level = dv && path[dv.lv - 1], now = path[floor - 1];
-    pane.appendChild(el('div.h-line', el('img', { src: G.assetUrl(rank.img), alt: '' }),
-      el('div', el('b', rank.label + ' · ' + G.rankPoints() + ' điểm hạng'),
-        el('small', 'Đầu vào · ' + (dv ? level ? level.name : 'Mức ' + dv.lv : 'Chưa xếp lớp')),
-        el('small', 'Đang học · ' + (now ? now.name : 'Tầng ' + floor)))));
+    var lang=G.lang(),dv=G.S.dauVao;
+    pane.appendChild(G.rankCard());
+    say('Bậc học xác định theo kết quả xếp lớp và chứng chỉ. Hoàn thành lần lượt các phòng trong bậc hiện tại.');
     if (!dv) pane.appendChild(button('Xếp lớp', function () {
       box.close(); if (lang === 'zh') G.openZhPlacement(G.goLobby); else G.openPlacement(G.goLobby);
     }));
-    say('Thi đua ' + (lang === 'zh' ? 'tiếng Trung' : 'tiếng Anh') + ' theo XP đã đồng bộ. Mỗi lớp đầu vào được xếp theo XP trung bình. Khi tham gia, người học khác thấy mã sinh viên, lớp và XP của bạn.');
+    say('Thi đua ' + (lang==='zh'?'tiếng Trung':'tiếng Anh')+' · Khi tham gia, bạn chia sẻ mã sinh viên và bậc học đã đồng bộ.');
     var result = el('div.h-board', { 'aria-live': 'polite' });
     pane.appendChild(result);
     function load(choice) {
@@ -163,16 +215,15 @@ var G = window.G || (window.G = {});
           result.innerHTML = '';
           if (dv || data.joined) result.appendChild(button(data.joined ? 'Rời bảng hạng' : 'Tham gia', function () { load(!data.joined); }, !data.joined));
           result.appendChild(button('Cập nhật', function () { load(null); }));
-          result.appendChild(el('h3','Thi đua giữa các lớp'));
-          if (!data.classes.length) result.appendChild(el('p','Chưa có lớp tham gia.'));
-          data.classes.forEach(function (c) {
-            result.appendChild(el('div.h-line', el('b','#' + c.pos), el('div','Lớp ' + c.level, el('small',c.members + ' sinh viên')), c.points + ' XP'));
+          result.appendChild(el('h3','Sinh viên theo bậc học'));
+          data.classes.sort(function(a,b){return b.level-a.level;}).forEach(function(c){
+            var name=c.level>=5?'Tốt nghiệp':'H'+Math.max(1,c.level);
+            result.appendChild(el('div.h-line',el('b',name),el('div',c.members+' sinh viên')));
+            data.students.forEach(function(s){
+              if(s.level===c.level)result.appendChild(el('div.h-note'+(s.mine?'.h-paid':''),s.mine?'Bạn':'SV '+s.alias));
+            });
           });
-          result.appendChild(el('h3','Sinh viên'));
-          data.students.forEach(function (s) {
-            result.appendChild(el('div.h-line' + (s.mine ? '.h-paid' : ''), el('b','#' + s.pos),
-              el('div',s.mine ? 'Bạn' : 'SV ' + s.alias, el('small','Hạng ' + s.within_class + ' · Lớp ' + s.level)), s.xp + ' XP'));
-          });
+          if(!data.classes.length)result.appendChild(el('p','Chưa có lớp tham gia.'));
         };
         x.send(JSON.stringify({ subject: lang, participation: choice }));
       });
@@ -183,6 +234,9 @@ var G = window.G || (window.G = {});
   // Nhiệm vụ đi học đi qua trường. Các mục ôn lại sau khi đã làm nhiệm vụ vẫn dùng được.
   var lesson = G.openLesson;
   G.openLesson = function (id) {
+    if(!G.allowClass(id)){
+      G.toast('Bạn thuộc H'+G.studyLevel()+'. Hãy hoàn thành phòng hiện tại trước.');return;
+    }
     if (G.enterChineseRoom && G.enterChineseRoom(id)) return;
     if (!G.atSchool() && !G.today().viec.bai && !(G.isKid && G.isKid())) {
       G.schoolTrip(); return;

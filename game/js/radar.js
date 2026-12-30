@@ -150,7 +150,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- Bản đồ thành phố: các khu ghép theo vị trí 3D, chạm một nơi (trên bản đồ hoặc trong danh sách) rồi "Đi tới",
      nhân vật tự đi (engine.js G.navTo); kéo cần điều khiển là dừng. Hướng N E S W tiếng Anh như bản đồ nhỏ. ---------- */
-  G.openCityMap = function () {
+  G.openCityMap = function (preferred) {
     var places = G.navPlaces(), here = G.navScene(), W3 = G.WORLD3D || {}, ids = [], sel = null, wrap, cv, g, fit, list, goBtn, info;
     places.forEach(function (p) { if (ids.indexOf(p.scene) < 0) ids.push(p.scene); });
     function off(id) { return W3[id] && W3[here] ? W3[id] : { ox: 0, oy: 0 }; }
@@ -210,14 +210,19 @@ var G = window.G || (window.G = {});
     function go() {
       if (!sel) return;
       var p = sel; close();
-      G.navTo(p);
+      G.navTo(p,true);
     }
     cv = G.el('canvas.cm-map', { 'aria-label': 'Bản đồ thành phố, chạm một nơi để chọn' }); g = cv.getContext('2d'); cv.onclick = tapMap;
     var rows = [];
+    places.forEach(function(p){
+      if(!p.venue)return;
+      var row=G.el('button.cm-row.h-mapspot',{onclick:function(){pick(p);}},G.campusIcon(p.venue==='work'?2:3),G.el('span',p.name));
+      row._p=p;rows.push(row);
+    });
     ids.forEach(function (id) {
       rows.push(G.el('div.cm-dist', (G.SCENES[id].title || id) + (id === here ? ' · bạn đang ở đây' : '')));
       places.forEach(function (p) {
-        if (p.scene !== id) return;
+        if (p.scene !== id || p.venue) return;
         var b = G.el('button.cm-row', { onclick: function () { pick(p); } }, G.ic3(p.kind === 'home' ? 'house' : p.kind === 'guide' ? 'wave' : p.kind === 'talk' ? 'talk' : ICON[p.kind] || 'office', 'ic3-s'), G.el('span', p.name));
         b._p = p; rows.push(b);
       });
@@ -231,6 +236,7 @@ var G = window.G || (window.G = {});
       G.el('div.cm-foot', info, goBtn)));
     document.body.appendChild(wrap); document.addEventListener('keydown', esc);
     var cur = G.navNow && G.navNow(); if (cur) places.forEach(function (p) { if (p.scene === cur.scene && p.x === cur.x && p.y === cur.y) pick(p); });
+    if(typeof preferred==='string')places.forEach(function(p){if(p.venue===preferred)pick(p);});
     requestAnimationFrame(draw); setTimeout(draw, 300);   // hình khu tải xong thì vẽ lại
     var cd = G.S.caiDat || (G.S.caiDat = {});
     if (!cd.radarHint) { cd.radarHint = 1; G.save(); }

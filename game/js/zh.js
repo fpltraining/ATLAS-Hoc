@@ -54,9 +54,14 @@ var G = window.G || (window.G = {});
   };
   /* phòng mở lần lượt: phòng đầu luôn mở, phòng sau cần qua phòng trước; bài đầu vào cho học vượt tới phòng bắt đầu (G.S.zhStart) */
   function startIdx(a) { var s = G.S.zhStart; return s ? a.indexOf(s) : -1; }
-  G.zhRoomOpen = function (id) {
+  G.zhRoomOpen = function(id){
+    var a=allRooms(),i=a.indexOf(id);
+    return i>=0 && (i===0 || i<=startIdx(a) || G.roomPassed(a[i-1]));
+  };
+  G.zhClassAllowed = function (id) {
     var a = allRooms(), i = a.indexOf(id);
-    return i <= 0 || i <= startIdx(a) || G.roomPassed(a[i - 1]);
+    var from=Math.max(0,startIdx(a));
+    return i>=from && G.zhFloorOf(id)===G.zhFloorNow() && a.slice(from,i).every(G.roomPassed);
   };
   G.zhNextLesson = function () {
     var a = allRooms(), from = Math.max(0, startIdx(a));
@@ -188,7 +193,7 @@ var G = window.G || (window.G = {});
     if (nl) body.appendChild(G.el('button.big.bic.seal.zh-next', { onclick: function () { G.openLesson(nl.id); } }, G.bigIc('school', 'Học tiếp: ' + nl.label), G.el('span', nl.title.split(' · ').slice(nl.label.split(' · ').length).join(' · ') || 'Học, Luyện rồi Kiểm tra')));
     if (!G.S.dauVao && G.openZhPlacement) body.appendChild(G.el('button.link.zh-pl', { onclick: function () { G.openZhPlacement(function () { G.openZhHall(); }); } }, 'Đã biết tiếng Trung? Làm bài đo trình độ (8–12 phút) để vào đúng bài ›'));
     G.ROADMAP_ZH.forEach(function (st) {
-      if (st.final) return;
+      if (st.final || st.floor!==G.studyLevel()) return;
       var ids = floorIds(st.floor), c = G.zhFloorCount(st.floor), list = G.el('div.zh-rooms');
       var head = G.el('button.zh-floor' + (st.floor === cur ? '.open' : ''), { 'aria-expanded': st.floor === cur ? 'true' : 'false', onclick: function () {
         var open = head.className.indexOf('open') < 0;
@@ -202,7 +207,7 @@ var G = window.G || (window.G = {});
         ids.forEach(function (id) {
           var m = meta()[id];
           if (m && m.lv && m.lv !== lastLv && st.floor > 1) { lastLv = m.lv; list.appendChild(G.el('h3.zh-lv', 'HSK ' + m.lv)); }
-          var p = G.S.phong[id], ok = G.roomPassed(id), open = G.zhRoomOpen(id), exam = !!(G.ZH_CERTS && G.ZH_CERTS[id]);
+          var p = G.S.phong[id], ok = G.roomPassed(id), open = G.zhClassAllowed(id), exam = !!(G.ZH_CERTS && G.ZH_CERTS[id]);
           var sub = ok ? 'Đã qua' + (p && !exam ? ' · ' + p.diem + '/10' : '') : open ? (p ? 'Chưa đạt, học lại nhé · ' + p.diem + '/10' : exam ? 'Thi hiểu và nói · đạt là nhận chứng chỉ' : 'Đã mở · bấm để vào học') : exam ? 'Qua hết phòng của tầng để thi' : 'Qua phòng trước để mở';
           list.appendChild(G.el('button.big.bic.zh-room' + (ok ? '.ok' : '') + (open ? '' : '.lock') + (nl && nl.id === id ? '.cur' : ''), { onclick: function () {
             if (!open) { G.toast(exam ? 'Qua hết các phòng của tầng rồi thi chứng chỉ nhé.' : 'Qua phòng trước để mở phòng này nhé.'); return; }

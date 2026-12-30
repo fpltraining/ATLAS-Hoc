@@ -84,30 +84,15 @@ G.doorsOf = function (roomId) { return roomId.indexOf('zh') === 0 ? G.ZH_HALL_DO
 /* tầng của một phòng (buổi của phòng nhóm cũng thuộc tầng của phòng nhóm) */
 G.floorOfRoom = function (roomId) { return roomId && roomId.indexOf('en-n') === 0 ? 1 : roomId && roomId.indexOf('en-a2') === 0 ? 3 : roomId && roomId.indexOf('en-b1') === 0 ? 4 : 2; };
 G.floorInfo = function (n) { return G.EN_FLOORS[n - 1]; };
-/* tầng đã mở cho người học chưa: tầng 1 luôn mở; tầng 2 mở khi tốt nghiệp Nền tảng, đầu vào từ A1, hoặc đã học phòng A1 */
-G.floorUnlocked = function (n) {
-  var f = G.EN_FLOORS[n - 1]; if (!f || f.soon) return false;
-  if (n === 1) return true;
-  var t = G.S.totNghiep && G.S.totNghiep.en, lv = G.S.dauVao ? G.S.dauVao.lv : 2, i;
-  function studied(doors) {   // đã học dở / đã qua buổi nào của tầng này
-    for (var j = 0; j < doors.length; j++) { var r3 = G.ROOMS[doors[j].room]; if (r3 && (r3.group || [r3.id]).some(function (sid) { return G.S.phong[sid] || (G.S.dangHoc && G.S.dangHoc[sid]); })) return true; }
-    return false;
-  }
-  if (n === 3) return !!((t && t.A1) || lv >= 3 || studied(G.EN_F3_DOORS));          // chứng chỉ A1, đầu vào từ A2, hoặc đã học phòng A2
-  if (n === 4) return !!((t && t['A2 – B1']) || lv >= 4 || studied(G.EN_F4_DOORS));  // chứng chỉ A2 – B1, đầu vào từ B1, hoặc đã học phòng B1
-  if (t && t['Nền tảng']) return true;
-  if (lv >= 2) return true;
-  for (i = 0; i < G.EN_HALL_DOORS.length; i++) { var id = G.EN_HALL_DOORS[i].room; if (G.S.phong[id] || (G.S.dangHoc && G.S.dangHoc[id])) return true; }
-  return false;
+/* Bậc học dựa trên bài xếp lớp và chứng chỉ. Truy cập cũ không tự cấp quyền. */
+G.studyLevel=function(){
+  if(G.lang()==='zh')return Math.min(4,Math.max(1,G.zhFloorNow()));
+  var cert=G.S.totNghiep && G.S.totNghiep.en || {}, level=Math.max(1,Math.min(4,Number(G.S.dauVao && G.S.dauVao.lv)||1));
+  while(level<4 && cert[G.EN_FLOORS[level-1].grad])level++;
+  return level;
 };
-/* tầng đang học: chọn ở thang máy (G.S.tangEn); chưa chọn thì theo đầu vào (A0, Pre-A1 học Nền tảng) */
-G.enFloorNow = function () {
-  var n = G.S.tangEn;
-  if (n && G.floorUnlocked(n)) return n;
-  if (G.S.dauVao && G.S.dauVao.lv >= 4 && G.floorUnlocked(4)) return 4;   // đầu vào từ B1: bắt đầu ở tầng 4
-  if (G.S.dauVao && G.S.dauVao.lv >= 3 && G.floorUnlocked(3)) return 3;   // đầu vào từ A2: bắt đầu ở tầng 3
-  return G.floorUnlocked(2) ? 2 : 1;
-};
+G.floorUnlocked=function(n){return n===G.studyLevel();};
+G.enFloorNow=function(){return G.studyLevel();};
 G.hallOfFloor = function (n) { return (G.EN_FLOORS[n - 1] || G.EN_FLOORS[1]).scene; };
 /* buổi đang học của phòng nhóm: buổi đầu tiên chưa qua (qua hết thì buổi cuối) */
 G.curSession = function (groupId) {
@@ -115,19 +100,15 @@ G.curSession = function (groupId) {
   for (var i = 0; i < g.group.length; i++) if (!G.roomPassed(g.group[i])) return g.group[i];
   return g.group[g.group.length - 1];
 };
-/* buổi thứ k trong phòng nhóm đã mở chưa: buổi đầu luôn mở, buổi sau cần qua buổi trước (đầu vào từ Pre-A1 được học vượt) */
-G.sessionOpen = function (groupId, k) {
-  var g = G.ROOMS[groupId];
-  var skip = groupId.indexOf('en-b1') === 0 ? 5 : groupId.indexOf('en-a2') === 0 ? 4 : groupId.indexOf('en-a1') === 0 ? 3 : 1;
-  if (k === 0 || (G.S.dauVao && G.S.dauVao.lv >= skip)) return true;
-  return G.roomPassed(g.group[k - 1]);
+G.sessionOpen=function(id,k){
+  var g=G.ROOMS[id];
+  return !!(g && g.group && g.group[k] && G.allowClass(id) && g.group.slice(0,k).every(G.roomPassed));
 };
-/* buổi luyện thêm của phòng nhóm (g.extra, data/en_a2_more.js, en_b1_more.js): không chặn cửa nào, mở khi đã qua cả phòng
-   hoặc đầu vào đủ cao để học vượt (luật như G.sessionOpen) */
-G.extraOpen = function (groupId) {
-  var g = G.ROOMS[groupId]; if (!g) return false;
-  var skip = groupId.indexOf('en-b1') === 0 ? 5 : groupId.indexOf('en-a2') === 0 ? 4 : groupId.indexOf('en-a1') === 0 ? 3 : 1;
-  return G.roomPassed(groupId) || !!(G.S.dauVao && G.S.dauVao.lv >= skip);
+// Quyền ôn học liệu cũ không mở cửa vào một lớp khác.
+G.extraOpen=function(id){
+  if(!G.ROOMS[id])return false;
+  var minimum=G.floorOfRoom(id)+1;
+  return G.roomPassed(id) || !!(G.S.dauVao && G.S.dauVao.lv>=minimum);
 };
 
 G.SCENES = {
@@ -341,14 +322,23 @@ G.roomPassed = function (id) {
   return !!(p && p.diem >= ((r && r.passN) || 8));
 };
 /* Phòng đã mở chưa: phòng đầu luôn mở, phòng sau cần qua phòng trước */
-G.roomOpen = function (idx, doors) {
-  doors = doors || G.EN_HALL_DOORS;
-  if (idx === 0) return true;
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 3 && doors === G.EN_HALL_DOORS) return true;   // đầu vào từ A2: thi vượt các phòng A1
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 1 && doors === G.EN_F1_DOORS) return true;     // đầu vào từ Pre-A1: học vượt, thi tầng 1 luôn
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 4 && doors === G.EN_F3_DOORS) return true;     // đầu vào từ B1: học vượt tầng 3
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 5 && doors === G.EN_F4_DOORS) return true;     // đầu vào từ B2: học vượt tầng 4
-  return G.roomPassed(doors[idx - 1].room);
+G.roomOpen=function(i,doors){
+  doors=doors||G.EN_HALL_DOORS;
+  if(!doors[i] || !G.floorUnlocked(G.floorOfRoom(doors[i].room)))return false;
+  return doors.slice(0,i).every(function(d){return G.roomPassed(d.room);});
+};
+G.allowClass=function(id){
+  if(!id)return false;
+  if(/^zh-/.test(id))return G.lang()==='zh' && G.zhClassAllowed(id);
+  if(G.lang()!=='en')return false;
+  var doors=G[G.floorInfo(G.studyLevel()).doors];
+  return doors.some(function(d,i){
+    var g=G.ROOMS[d.room];
+    if(!g || !G.roomOpen(i,doors))return false;
+    if(d.room===id)return true;
+    var k=(g.group||[]).indexOf(id);
+    return k>=0 ? G.sessionOpen(d.room,k) : (g.extra||[]).indexOf(id)>=0 && G.roomPassed(d.room);
+  });
 };
 
 /* ---------- Đồng cỏ quanh thành phố 3D (anh Han 25/11/2026: "di chuyển tới đó được luôn nhưng chỉ là cảnh đẹp thôi") ----------

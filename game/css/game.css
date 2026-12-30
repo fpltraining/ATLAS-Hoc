@@ -2118,3 +2118,13 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
  #play.in-school #quest{top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:36vw}
 }
 #play .tilt3d{-webkit-backdrop-filter:none;backdrop-filter:none}
+.h-photo{display:inline-block;flex:none;background-image:url('../assets/campus_goods.webp');background-size:400% 400%;width:48px;aspect-ratio:1;border-radius:12px;vertical-align:middle}
+.h-tabs .h-photo{width:30px;border-radius:8px;margin:0 5px 0 0}
+.h-tabs .h-action{font-size:13px}
+.h-item .h-photo{width:100%;max-width:145px}
+.h-steps{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px;font-size:12px}
+.h-steps span{border-radius:9px;background:#8296ae2e;padding:5px 8px}
+.h-steps .active{background:#ffcd79;color:#13243c;font-weight:bold}
+.h-dialog .rk-card{background:#152641;color:#fff}
+.h-mapspot .h-photo{width:36px}
+@media(max-width:540px){.h-tabs .h-photo{display:block;margin:0 auto 4px}.h-tabs{padding:10px 6px 0;gap:3px}.h-tabs .h-action{font-size:11px}}

@@ -230,6 +230,10 @@ var G = window.G || (window.G = {});
     });
   }
   R3.building = function (d, b) {
+    if(b.venue){
+      house(d,b.x,b.y,b.venue==='shop'?'h/general-store.glb':'h/house-troyes.glb',2.32,{kind:'b',id:d.id,x:b.x,y:b.y+18});
+      A.plate(b.name,d.ox+b.x,d.oy+b.y+24,{a:1});return true;
+    }
     var wing = b.id === 'facultyA' || b.id === 'facultyB';
     var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[wing ? 'school' : b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
     var w = B.w || (b.s || 260) * A.U * B.k;
@@ -1143,6 +1147,14 @@ var G = window.G || (window.G = {});
       var k = skClone(v.scene), o = k.o;
       o.rotation.y = Math.PI;   // VRM 0.x nhìn về -z: quay lại cho mặt nhìn +z như người khác
       o.scale.setScalar(H_PEOPLE);
+      // Tỉ lệ trưởng thành. Chỉnh trên xương bản sao để giữ nguyên lưới gốc và chuyển động tóc.
+      var head=k.to(v.humanoid.getBoneNode('head'));
+      if(head)head.scale.multiplyScalar(.91);
+      c.phase=Math.random()*6.283;
+      c.tempo=.95+.09*Math.random();
+      c.motion=0;
+      c.trunk=k.to(v.humanoid.getBoneNode('chest'));
+      if(c.trunk)c.trunk.scale.x*=1.045;
       c.g.add(o); c.o = o;
       c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
       if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { try { mergeSkin(o); } catch (e) {} tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
@@ -1214,7 +1226,7 @@ var G = window.G || (window.G = {});
     var sh = c.me || d2 < SHADOW2;
     if (c.o.visible && sh !== c.sh) { c.sh = sh; c.o.traverse(function (x) { if (x.isMesh) x.castShadow = sh; }); }
     // viền nét vẽ MToon chỉ cho người ở gần: viền là một lượt vẽ lại cả người (gấp đôi tam giác), đứng xa không thấy rõ
-    var ol = c.me || d2 < OUTLINE2;
+    var ol = false;
     if (c.o.visible && ol !== c.ol) { c.ol = ol; outline(c.o, ol); }
     // đỡ giật: người khuất tầm không tính động tác; người ở tầm trung tính nửa nhịp (cộng dồn thời gian)
     c.acc = (c.acc || 0) + dt;
@@ -1223,6 +1235,11 @@ var G = window.G || (window.G = {});
     dt = Math.min(c.acc, 0.25); c.acc = 0;
     if (c.q0) for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.legs[j].quaternion.copy(c.q0[j]);   // bỏ độ xoay đạp xe của khung trước
     c.mix.update(dt);
+    if(!c.bike && near && c.legs[15]){
+      c.phase+=dt*c.tempo;
+      c.legs[15].rotateY(.045*Math.sin(c.phase*1.57));
+      if(c.trunk)c.trunk.rotateX(.016*Math.sin(c.phase*2.3));
+    }
     if (c.me && !c.bike && (G.jumpLift || G.jumpBend)) {
       // Gập chân khi lấy đà, vung tay theo quỹ đạo và hấp thụ lực khi đáp.
       var lift = G.jumpLift || 0, knee = lift * 0.48 + (G.jumpBend || 0) * 0.65;
@@ -1313,9 +1330,11 @@ var G = window.G || (window.G = {});
   R3.student = function(id,idx) {
     var l = id === 'me' ? (G.S.ngoai ? R3.avLook(G.S.ngoai) : LOOK.me_m) : LOOK[id] || WALK_LOOK[idx%WALK_LOOK.length];
     if(id==='nora' || id==='wang') l=R3.avLook({g:'f',toc:id==='nora'?'a':'sh',ao:'d',quan:'d',giay:'b',mauAo: id==='nora'?0x346862:0x943e32,mat:'vui'});
+    if(/^(tom|leo|ken)$/.test(id))l=R3.avLook({g:'m',toc:id==='tom'?'hm':'c',ao:id==='ken'?'bm':'hm',quan:'bm',giay:'sk',mauAo:id==='tom'?0x687b86:0x4d555b,mat:'binh'});
+    if(/^(lily|ana|mai)$/.test(id))l=R3.avLook({g:'f',toc:id==='ana'?'sh':id==='mai'?'a':'d',ao:id==='mai'?'d':'sh',quan:'d',giay:'b',mauAo:id==='lily'?0x824751:0x415573,mat:'vui'});
     if(l.m==='b' && id!=='me') l={m:'a',top:l.top||0x508478,hair:0x523629};
     var c = char(l,0,0,null,true);
-    c.g.scale.setScalar(1.31);
+    c.g.scale.setScalar(id==='me'?1.36:/^(nora|wang|li|chen)$/.test(id)?1.42:1.315+idx%3*.035);
     return c;
   };
   function directBone(c, i, end, x, y, z) {
@@ -1331,14 +1350,26 @@ var G = window.G || (window.G = {});
     turn(c,dt);
     if(!c.mix)return;
     if(c.rest) c.legs.forEach(function(b,i){if(b)b.quaternion.copy(c.rest[i]);});
+    c.phase+=dt*c.tempo;
+    c.motion+=((moving?1:0)-c.motion)*(1-Math.exp(-dt*10));
     play(c,moving?'walk':'idle');
+    if(c.acts.walk)c.acts.walk.timeScale=(me?1.24:.96)*c.tempo;
     c.mix.update(dt);
+    if(c.face) {
+      c.blinkT-=dt;
+      c.face.morphTargetInfluences[c.blinkI]=c.blinkT<0?Math.max(0,1-Math.abs(c.blinkT+.085)/.085):0;
+      if(c.blinkT<-.17)c.blinkT=2.1+Math.random()*3;
+    }
     if(!c.shadowSet && c.o.visible) {
-      c.shadowSet=true;
+      c.shadowSet=true;outline(c.o,false);
       c.o.traverse(function(m){if(m.isMesh)m.castShadow=true;});
     }
     if(!c.rest)c.rest=c.legs.map(function(b){return b && b.quaternion.clone();});
     c.legs.forEach(function(b,i){if(b)c.rest[i].copy(b.quaternion);});
+    var breath=Math.sin(c.phase*2.18), glance=Math.sin(c.phase*.97);
+    c.legs[14].rotateX(.015*breath+.048*c.motion);
+    c.legs[15].rotateY(.082*glance*(1-c.motion));
+    c.legs[6].rotateZ(.013*glance);
     var v=c.seatK===undefined?(sat?1:0):c.seatK;
     c.seatK=v+=(Number(!!sat)-v)*(1-Math.exp(-dt*11));
     c.g.position.y=me?(G.jumpLift*.81-G.jumpBend*.12):0;
@@ -1346,24 +1377,33 @@ var G = window.G || (window.G = {});
     if(v>.01) {
       var hips=c.legs[7].getWorldPosition(new THREE.Vector3());
       c.g.position.y+=(.554-hips.y)*v;
-      c.legs[6].rotateX(.09*v);
+      c.legs[6].rotateX((.105+.026*breath)*v);
       var k=Math.max(0,Math.min(1,raise)); k=k*k*(3-2*k);
+      // Đặt chân ở sàn, tay trái tựa vở, tay phải di chuyển theo nhịp ghi bài.
+      c.legs[15].rotateX((.17+.09*glance)*(1-k)*v-.06*k);
+      c.legs[14].rotateY(-.075*k);
       c.g.updateMatrixWorld(true);
       for(var j=0;j<2;j++){
-        var sign=j?1:-1, f=j?k:0, arm=8+j*3;
-        directBone(c,j*2,j*2+1,sign*.055,-1+v*.91,v);
-        directBone(c,j*2+1,j+4,sign*.025,-1,.14);
-        directBone(c,arm,arm+1,sign*(.19+f*.21),-.78+1.55*f,.48+.28*Math.sin(f*Math.PI)-f*.2);
-        directBone(c,arm+1,arm+2,-sign*.18,-.24+1.22*f,1-.91*f);
-        if(f>0) c.legs[arm+2].rotateZ(-.13*f);
+        var sign=j?-1:1, f=j?k:0, arm=8+j*3, L=c.legs;
+        var toe=new THREE.Vector3(sign*.135,.096,.43+.055*j).applyQuaternion(c.g.quaternion);
+        toe.x+=c.g.position.x;toe.z+=c.g.position.z;
+        var foot=L[j+4].getWorldPosition(new THREE.Vector3()).lerp(toe,v);
+        ik(c,L[j*2],L[j*2+1],L[j+4],foot,.07*sign,.25,1);
+        var note=Math.sin(c.phase*8.9), lift=Math.sin(f*Math.PI);
+        var reach=new THREE.Vector3(sign*(.154+.24*f+.11*lift)+.025*note*j,
+          .822+.012*note*j+.58*f,.39-.294*f+.104*lift+.026*glance);
+        reach.applyQuaternion(c.g.quaternion);
+        reach.x+=c.g.position.x;reach.z+=c.g.position.z;
+        var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(reach,v);
+        ik(c,L[arm],L[arm+1],L[arm+2],wrist,sign*(.24+.7*f),-1,-.58);
+        if(L[16+j])directBone(c,arm+2,16+j,-sign*.26,-.18+1.17*f,1-.86*f);
       }
-      c.legs[15].rotateY(.105*k);
-    } else if(c.point) {
-      var reach=c.point;
-      directBone(c,11,12,-.2-.71*reach,-1+1.27*reach,.12-.93*reach);
-      directBone(c,12,13,-.1-.51*reach,-.76+1.46*reach,.36-1.14*reach);
-      c.legs[14].rotateY(-reach*.25);
-      c.legs[15].rotateY(reach*.48);
+        } else if(c.point) {
+      var gesture=c.point;
+      directBone(c,11,12,-.2-.71*gesture,-1+1.27*gesture,.12-.93*gesture);
+      directBone(c,12,13,-.1-.51*gesture,-.76+1.46*gesture,.36-1.14*gesture);
+      c.legs[14].rotateY(-gesture*.25);
+      c.legs[15].rotateY(gesture*.48);
     } else if(me && G.jumpLift) {
       c.legs[0].rotateX(-.53*G.jumpLift); c.legs[1].rotateX(.83*G.jumpLift);
       c.legs[3].rotateX(.5*G.jumpLift); c.legs[8].rotateX(.42*G.jumpLift); c.legs[11].rotateX(-.62*G.jumpLift);
@@ -1718,7 +1758,7 @@ var G = window.G || (window.G = {});
       }
       w.g.position.set(w.x, 0, w.z); w.blob.position.set(w.x, 0.012, w.z);
       play(w, w.moving ? 'walk' : w.base0 || 'idle');
-      if (w.acts.walk) w.acts.walk.timeScale = w.speed / 1.1;
+      if (w.acts.walk) w.acts.walk.timeScale = w.tempo * w.speed / 1.1;
     });
   }
 

@@ -46,7 +46,7 @@ var G = window.G || (window.G = {});
   /* lớp chặn theo ảnh nền (data/walkmask.js): giải mã một lần thành mảng 0/1 theo ô */
   var MASKS = {};
   function maskOf(sc) {
-    if (indoor3 && (sc.kind === 'hall' || sc.kind === 'classroom')) return null;
+    if (indoor3 && (sc.venue || sc.kind === 'hall' || sc.kind === 'classroom')) return null;
     var src = G.WALKMASK && sc.bg && G.WALKMASK[sc.bg === 'h_hall.webp' ? 'interior_en_hall.png' : sc.bg === 'h_class.webp' ? 'classroom_en_v2.webp' : sc.bg];
     if (!src) return null;
     if (MASKS[sc.bg]) return MASKS[sc.bg];
@@ -76,7 +76,7 @@ var G = window.G || (window.G = {});
   }
   G.enterChineseRoom=function(id) {
     if(!running || sceneId!=='zh_hall' || !/^zh-/.test(id))return false;
-    if(!G.zhRoomOpen(id)) {G.kaiSay('Hãy hoàn thành bài trước để mở phòng này.');return true;}
+    if(!G.zhClassAllowed(id)) {G.kaiSay('Hãy hoàn thành bài trước để mở phòng này.');return true;}
     G.closeLesson();
     function enter() {
       if(sceneId!=='zh_hall'||!running)return;
@@ -91,14 +91,22 @@ var G = window.G || (window.G = {});
   };
   G.enterScene = function (id, at) {
     passage=null;
+    var dest=G.SCENES[id];
+    if(dest && dest.kind==='hall' && dest.city==='en' && !G.floorUnlocked(dest.floor)){
+      G.toast('Bạn thuộc H'+G.studyLevel()+'. Hãy vào đúng giảng đường.');
+      id=G.hallOfFloor(G.studyLevel());at={x:768,y:930,dir:'up'};
+    }
+    if(dest && dest.kind==='classroom' && !G.allowClass(G.currentRoom)){
+      id=dest.city==='zh'?'zh_hall':G.hallOfFloor(G.studyLevel());at={x:768,y:930,dir:'up'};
+    }
     if(id==='zh_hall'||id==='classroom_zh')prepChinese();
     if (G.schoolView) G.schoolView.hide();
     handT=3.3;handWho=-1;handLeft=0;
     scene = G.SCENES[id]; sceneId = id;
     jumpTime = 0; G.jumpLift = G.jumpBend = 0; G.campusHud(scene.kind);
-    indoor3 = !!(G.schoolView && G.R3 && G.R3.people() && G.W3D.can() && (scene.kind === 'hall' || scene.kind === 'classroom'));
+    indoor3 = !!(G.schoolView && G.R3 && G.R3.people() && G.W3D.can() && (scene.venue || scene.kind === 'hall' || scene.kind === 'classroom'));
     document.getElementById('play').classList.toggle('in-school',indoor3);
-    if (indoor3 && scene.city==='zh') scene.bg = scene.kind==='hall' ? 'h_hall.webp' : 'h_zh.webp';
+    if (indoor3 && !scene.venue && scene.city==='zh') scene.bg = scene.kind==='hall' ? 'h_hall.webp' : 'h_zh.webp';
     var mini=document.getElementById('radar'); if(mini)mini.style.display=indoor3?'none':'';
     mask = maskOf(scene);
     mode3d = !!(scene.kind === 'city' && G.W3D && G.WORLD3D && G.WORLD3D[id] && G.W3D.enabled() && G.W3D.init());
@@ -131,8 +139,16 @@ var G = window.G || (window.G = {});
   };
 
   /* Danh sách thứ có thể tương tác trong cảnh hiện tại */
+  G.atCounter=function(type){
+    return !!(running && scene && scene.venue===type && Math.hypot(P.x-768,P.y-471)<128);
+  };
+  G.visitVenue=function(type){
+    if(!running||!scene||scene.kind!=='city'){G.toast('Ra phố để mở bản đồ.');return;}
+    G.openCityMap(type);
+  };
   function triggers() {
     var list = [];
+    if (scene.venue) list.push({x:768,y:471,r:120,label:scene.desk,act:function(){G.openCampus(scene.venue);}});
     if (scene.buildings) {
       for (var i = 0; i < scene.buildings.length; i++) {
         var b = scene.buildings[i];
@@ -173,7 +189,7 @@ var G = window.G || (window.G = {});
         G.openLife(lf);
       }; })(pp.life, pn.name) });
     }
-    if (scene.exit) list.push({ x: scene.exit.x, y: scene.exit.y, r: 70, label: scene.exit.label, act: useExit });
+    if (scene.exit) list.push({ x: scene.exit.x, y: scene.exit.y, r: scene.venue?145:70, label: scene.exit.label, act: useExit });
     (scene.gates || []).forEach(function (g) { list.push({ x: g.x, y: g.y, r: 80, label: g.label, act: function () { useGate(g); } }); });
     return list;
   }
@@ -204,6 +220,7 @@ var G = window.G || (window.G = {});
   var campusEntry;
   function useBuilding(b) {
     if (kidOn() && kidBuilding(b)) return;
+    if (b.venue) { G.visitVenue(b.venue); return; }
     if (b.shuttle) { startShuttle(b.shuttle); return; }
     if (b.ride) { G.sfx('door'); G.openRide(b.ride, b.toward); return; }
     if (b.fly) { G.sfx('door'); G.openFlight(scene.city, b.fly); return; }
@@ -223,6 +240,9 @@ var G = window.G || (window.G = {});
     if (b.home) { doorSfx(); G.openHome(); return; }
     if (b.go && /hall/.test(b.go.scene) && needTest()) { doorSfx(); bellSfx(); G.openSchoolTest(); return; }
     if (b.go) {
+      if(sceneId==='campus_en' && b.id!=='school' && !G.floorUnlocked(G.SCENES[b.go.scene].floor)){
+        G.toast('Giảng đường dành cho H'+G.SCENES[b.go.scene].floor+'. Bạn đang ở H'+G.studyLevel()+'.');return;
+      }
       var enter=function(){doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint());};
       if(sceneId==='campus_en'){campusEntry=b.id;crossDoor(b.x,b.y+6,enter);}
       else enter();
@@ -236,10 +256,12 @@ var G = window.G || (window.G = {});
     if(sceneId==='zh_hall'){
       lastDoor=idx;
       var nl=G.zhNextLesson();
+      if(door.level && door.level!==G.studyLevel()){G.toast('Bạn đang học H'+G.studyLevel()+'. Cửa này dành cho H'+door.level+'.');return;}
       if(door.level || !nl)G.openZhHall(door.level || 1);
       else crossDoor(door.x,door.sy-48,function(){G.enterChineseRoom(nl.id);});
       return;
     }
+    if(!G.floorUnlocked(scene.floor)){G.toast('Bạn thuộc H'+G.studyLevel()+'. Hãy đi thang máy tới đúng tầng.');return;}
     if (!G.roomOpen(idx, doorsHere())) {
       var pv = G.ROOMS[doorsHere()[idx - 1].room];
       G.sfx('wrong'); G.kaiSay('Cửa ' + door.label + ' còn khoá. ' + (pv && pv.group ? 'Qua hết ' + pv.group.length + ' buổi của phòng ' + pv.label + ' (mỗi buổi kiểm tra từ 8/10) để mở nhé.' : 'Qua bài kiểm tra phòng trước (từ 8/10) để mở nhé.')); return;
@@ -293,6 +315,7 @@ var G = window.G || (window.G = {});
       var tag = f.soon ? 'Đang xây' : f.n === cur ? 'Bạn đang ở đây' : grad ? 'Đã có chứng chỉ' : open ? 'Đã mở' : 'Khoá · ' + need + ' để mở';
       return G.el('button.fl-row' + (f.soon || !open ? '.off' : '') + (f.n === cur ? '.cur' : ''), { onclick: function () {
         if (f.soon) { G.sfx('wrong'); G.toast('Tầng ' + f.n + ' · ' + f.name + ' đang được xây. Sắp mở!'); return; }
+        if(!open && f.n<G.studyLevel()){G.toast('Bạn đã lên H'+G.studyLevel()+'. Hãy học đúng bậc hiện tại.');return;}
         if (!open) { G.sfx('wrong'); G.toast('Tầng ' + f.n + ' mở khi bạn ' + (f.n === 4 ? 'đạt chứng chỉ A2 – B1 (thi hiểu và thi nói) hoặc kiểm tra đầu vào từ B1.' : f.n === 3 ? 'đạt chứng chỉ A1 (thi hiểu và thi nói) hoặc kiểm tra đầu vào từ A2.' : 'đạt chứng chỉ Tầng 1 · Nền tảng (thi hiểu và thi nói).')); return; }
         go(f);
       } },
@@ -319,7 +342,7 @@ var G = window.G || (window.G = {});
     doorSfx();
     if (to.back) { var o = G._outside || { scene: 'city_en' }; G.enterScene(o.scene, o.x ? { x: o.x, y: o.y, dir: 'down' } : null); return; }
     if (to.building) {
-      if (to.scene === 'campus_en' && campusEntry) to = { scene: to.scene, building: campusEntry };
+      if (to.scene === 'campus_en' && to.building==='school' && campusEntry) to = { scene: to.scene, building: campusEntry };
       var bs = G.SCENES[to.scene].buildings;
       for (var i = 0; i < bs.length; i++) if (bs[i].id === to.building) { G.enterScene(to.scene, { x: bs[i].x, y: bs[i].y + 70, dir: 'down' }); return; }
     }
@@ -1006,6 +1029,7 @@ var G = window.G || (window.G = {});
     return null;
   }
   function goal() {
+    if(scene.venue)return {x:768,y:471,h:180,text:scene.desk,label:scene.desk};
     if(sceneId==='zh_hall')return {text:'Học viện Hán ngữ · Vào lớp ở cửa giữa',label:'Vào phòng Học tiếp',x:768,y:371,h:245};
     if(sceneId==='classroom_zh' && G.currentRoom){
       var tn=G.NPCS[G.ROOM_TEACHER[G.currentRoom]||'wang'].name;
@@ -1113,7 +1137,7 @@ var G = window.G || (window.G = {});
       var sc = G.SCENES[id];
       (sc.buildings || []).forEach(function (b) {
         if (b.ride || b.shuttle) return;
-        out.push({ scene: id, x: b.x, y: b.y + 18, name: b.home ? (G.lang && G.lang() === 'zh' ? 'Nhà mình 我家' : 'Nhà mình') : b.name, kind: b.home ? 'home' : b.id, label: b.home ? null : 'Vào ' + b.name });
+        out.push({ scene: id, x: b.x, y: b.y + 18, name: b.home ? (G.lang && G.lang() === 'zh' ? 'Nhà mình 我家' : 'Nhà mình') : b.name, venue:b.venue,kind: b.home ? 'home' : b.id, label: b.home ? null : 'Vào ' + b.name });
       });
       ((G.PEOPLE && G.PEOPLE[id]) || []).forEach(function (o) {
         if (guideOff(o)) return;
@@ -1123,6 +1147,7 @@ var G = window.G || (window.G = {});
         else out.push({ scene: id, x: o.x, y: o.y + 40, name: pn.name + (L && L.title && !o.guide ? ' · ' + L.title : ''), kind: o.guide ? 'guide' : 'talk', label: 'Nói chuyện với ' + pn.name });
       });
     });
+    out.sort(function(a,b){return (a.venue?0:1)-(b.venue?0:1);});
     return out;
   };
   G.atSchool = function () {
@@ -1153,9 +1178,9 @@ var G = window.G || (window.G = {});
   };
   G.navScene = function () { return sceneId; };
   G.navNow = function () { return nav; };
-  G.navTo = function (p) {
+  G.navTo = function (p,fromMap) {
     if (!p || riding === 'go' || riding === 'wait' || seat) return false;
-    questWalk = false; nav = { scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
+    questWalk = false; nav = { venue:fromMap && p.venue ? p.kind : '', scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
     if (!navGo()) { G.toast('Chưa tìm được đường tới ' + p.name + '.'); return false; }
     G.kaiSay('Đang đi tới ' + p.name + '. Kéo cần điều khiển là dừng lại.');
     return true;
@@ -1176,6 +1201,15 @@ var G = window.G || (window.G = {});
   function navArrive() {
     if (!nav) return;
     var n = nav; nav = null; navUi();
+    if(n.venue && sceneId===n.scene && Math.hypot(P.x-n.x,P.y-n.y)<=82){
+      var door=bld(n.venue);
+      if (door && door.venue) {
+        crossDoor(door.x,door.y+5,function(){
+          doorSfx(); G.enterScene(door.id);G.kaiSay('Đến quầy phía trước hoặc bấm Đi để gặp nhân viên.');
+        });
+        return;
+      }
+    }
     G.sfx('quest');
     G.kaiSay('Tới ' + n.name + ' rồi!' + (n.label && near && near.label === n.label ? ' Bấm "' + n.label + '" nhé.' : ''));
   }
