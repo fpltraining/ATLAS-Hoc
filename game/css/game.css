@@ -879,6 +879,9 @@ html:not(.in-city) .rotate { display: none !important; }
   background: var(--paper); color: var(--coral); font: 700 12px/1 'Be Vietnam Pro', sans-serif; white-space: nowrap; box-shadow: 0 4px 0 rgba(120,90,60,.25), 0 10px 22px -8px rgba(40,30,20,.45);
   -webkit-tap-highlight-color: transparent; transition: transform .15s var(--ease-ui, ease); }
 .bike-btn .ic3 { width: 34px; height: 34px; margin: 0; vertical-align: 0; }
+html.walking-cycle #h-jump{display:none}
+#push-bike{position:absolute;z-index:8;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:80px;height:80px;border-radius:50%;background:#ffd58c;color:#16283c;border:3px solid #fff3ce;box-shadow:0 4px 0 #b47338;font:700 14px system-ui;touch-action:manipulation;cursor:pointer}
+#push-bike[hidden],.in-transit #push-bike{display:none}
 .bike-btn:active { transform: translateY(1px) scale(.985); }
 .bike-btn.on { border-color: #e07a3c; }
 .bike-btn:focus-visible { outline: 2px solid #e07a3c; outline-offset: 2px; }

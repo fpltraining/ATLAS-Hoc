@@ -163,7 +163,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- dựng khu ---------- */
   R3.init = function (api) {
-    A = api;
+    A = api; garage={}; lot=null;
     loader = new THREE.GLTFLoader();
     A.R.toneMapping = HQ ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     if (HQ) A.R.toneMappingExposure = 1.25;
@@ -1453,7 +1453,8 @@ var G = window.G || (window.G = {});
         if (arm) arm.rotateZ((s ? 1 : -1) * lift * 0.55);
       }
     }
-    if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else if (!(c.me && (G.jumpLift || G.jumpBend))) c.q0 = null;
+    if(c.bike&&c.bike.mix&&c.bike.push)walkCycle(c,dt);
+    else if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else if (!(c.me && (G.jumpLift || G.jumpBend))) c.q0 = null;
     if (!near) return;
     c.g.updateMatrixWorld(true);
     for (var i = 0; i < c.sb.length; i++) c.sb[i].update(dt);
@@ -1786,7 +1787,7 @@ var G = window.G || (window.G = {});
     var i = CHARS.indexOf(c);
     if (i >= 0) CHARS.splice(i, 1);
     if (c.mix) c.mix.stopAllAction();
-    if (ME === c) ME = null;
+    if (ME === c) {if(c.bike)R3.setBike(false);ME = null;}
   };
   R3.nearWalker = function () {
     return ME && WALK.some(function (c) { return Math.hypot(c.x - ME.x, c.z - ME.z) < 1.8; });
@@ -1814,7 +1815,7 @@ var G = window.G || (window.G = {});
     c.blob.scale.copy(c.shadowSize).multiplyScalar(1 - lift * 0.35);
     c.g.visible = c.blob.visible = !hidden;
     if (c.mix) {   // tốc độ đi khớp bước chân: đi bộ ~1,1 đơn vị/giây, chạy bộ ~2,3, chạy nhanh ~3,6
-      var k = c.bike ? 'drive' : !moving ? 'idle' : c.sp > (c.act === 'run' ? 2.9 : 3.2) ? 'run' : c.sp > (c.act === 'walk' ? 1.9 : 1.65) ? 'jog' : 'walk';
+      var k = c.bike && !c.bike.push ? 'drive' : !moving ? 'idle' : c.sp > (c.act === 'run' ? 2.9 : 3.2) ? 'run' : c.sp > (c.act === 'walk' ? 1.9 : 1.65) ? 'jog' : 'walk';
       play(c, k);
       if (c.bike && c.acts.drive) { c.acts.drive.timeScale = 0.4; if (c.bike.act) c.bike.act.timeScale = c.sp * BIKE.spin; }
       if (moving && c.acts[k]) c.acts[k].timeScale = Math.max(0.7, Math.min(1.4, c.sp / (k === 'run' ? 3.6 : k === 'jog' ? 2.3 : 1.1)));
@@ -1829,7 +1830,99 @@ var G = window.G || (window.G = {});
      fx, fy, fz: cổ chân so với trục bàn đạp (feet) */
   var ME = null, BIKE = R3.BIKE = { k: 2.1, len: 1.46, hy: 0.86, hz: -0.22, gx: 0.3, gy: 0.92, gz: 0.255, fx: 0.15, fy: 0.07, fz: -0.05, spin: 0.62, col: 0x4f9a8c };
   R3.bikeOn = function () { return !!(ME && ME.bike); };
-  R3.setBike = function (on) { setCycle(ME,on); };
+  // Keep the actual mesh in the scene between dismount and collection.
+  var garage={},lot=null,selectedKey;
+  function vehicleKey(){
+    var v=G.personalVehicle&&G.personalVehicle();
+    return G.lang()+'-'+(v?v[2]:'campus');
+  }
+  function destination(x,z,name){
+    var scene=G.lang()==='zh'?'center_zh':'campus_en',base=G.WORLD3D[scene];
+    return base&&{scene:scene,x:x/A.U-base.ox,y:z/A.U-base.oy,name:name,kind:'parking'};
+  }
+  R3.parkingPlace=function(){
+    return lot&&destination(lot.x,lot.z,'Bãi xe Đại học H');
+  };
+  R3.parkedPlace=function(){
+    var park=garage[vehicleKey()];
+    return park&&destination(park.x,park.z,park.bk.car?'Ô tô của bạn':'Xe đạp của bạn');
+  };
+  R3.farVehicle=function(){
+    var park=garage[vehicleKey()];
+    return !!(park&&ME&&Math.hypot(park.x-ME.x,park.z-ME.z)>2.6);
+  };
+  R3.pushing=function(){return !!(ME&&ME.bike&&ME.bike.push);};
+  R3.pushCycle=function(){
+    if(!ME||!ME.bike||ME.bike.car)return;
+    var b=ME.bike;
+    b.push=!b.push;
+    b.h.position.set(b.push?.52:0,0,b.push?-.13:0);
+    ME.o.position.set(0,0,0);
+    ME.leanOk=0;
+    G.setBikeK(b.push?.62:b.speed);
+  };
+  function parkVehicle(c){
+    var b=c.bike;
+    if(!b||!c.me||!b.h.children.length)return;
+    var yaw=c.yaw,space=b.car?1.5:.64,x=c.x,z=c.z;
+    var name=b.key,park={bk:b,x:x,z:z};
+    if(lot&&Math.hypot(x-lot.x,z-lot.z)<2.2){
+      x=lot.x+(b.car?-1.24:1.08);z=lot.z;
+      yaw=Math.PI;
+    }else{
+      for(var i=0;i<8;i++){
+        var angle=yaw+Math.PI*(i%2?1:0)+Math.floor(i/2)*Math.PI/4;
+        var nx=c.x+Math.cos(angle)*space,nz=c.z-Math.sin(angle)*space;
+        if(neighborhood&&Math.abs(nx/A.U-neighborhood.x)<66&&nz/A.U-neighborhood.y<68)continue;
+        if(!G.blockedWorld(nx/A.U,nz/A.U)){x=nx;z=nz;break;}
+      }
+    }
+    if(x===c.x&&z===c.z){x+=Math.cos(yaw)*space;z-=Math.sin(yaw)*space;}
+    b.push=false;
+    c.g.remove(b.h);A.SC.add(b.h);
+    b.h.position.set(x,.016,z);b.h.rotation.set(0,yaw,b.car?0:-.095);
+    garage[name]=park;
+  }
+  R3.setBike = function (on) {
+    if(!ME||!ME.o||!!ME.bike===!!on)return;
+    if(!on){parkVehicle(ME);setCycle(ME,false);return;}
+    var key=vehicleKey(),park=garage[key];
+    if(!park){setCycle(ME,true);return;}
+    if(R3.farVehicle()){
+      G.navTo(R3.parkedPlace(),true);return;
+    }
+    delete garage[key];
+    var bk=ME.bike=park.bk;
+    bk.h.visible=true;bk.h.position.set(0,0,0);bk.h.rotation.set(0,0,0);
+    ME.g.add(bk.h);G.setBikeK(bk.speed);
+  };
+  function walkCycle(c,dt){
+    var b=c.bike,L=c.legs;
+    if(b.act)b.act.timeScale=c.moving?c.sp*BIKE.spin:0;
+    b.mix.update(dt);
+    c.q0=L.map(function(j){return j&&j.quaternion.clone();});
+    c.g.updateMatrixWorld(true);
+    var right=c.g.worldToLocal(L[8].getWorldPosition(new THREE.Vector3())).x>0?8:11;
+    var hand=c.g.localToWorld(new THREE.Vector3(.52-BIKE.gx,BIKE.gy,BIKE.gz-.13));
+    ik(c,L[right],L[right+1],L[right+2],hand,.44,-1,-.32);
+  }
+  // Brake before entering a pedestrian's space, but always allow backing out.
+  R3.driveClear=function(gx,gy,dx,dy){
+    if(!ME||!ME.bike||!ME.bike.car)return true;
+    var x=gx*A.U,z=gy*A.U,dist=Math.hypot(dx,dy)||1,ux=dx/dist,uz=dy/dist;
+    for(var i=0;i<CHARS.length;i++){
+      var c=CHARS[i];
+      if(c===ME||!c.g.visible)continue;
+      var rx=c.x-x,rz=c.z-z,front=rx*ux+rz*uz;
+      if(front>0&&front<1.99&&Math.abs(rx*uz-rz*ux)<.96)return false;
+    }
+    for(var j=-1;j<=1;j++){
+      var sx=(ux*1.21-uz*j*.62)/A.U,sz=(uz*1.21+ux*j*.62)/A.U;
+      if(G.blockedWorld(gx+sx,gy+sz)&&!G.blockedWorld(gx+sx-dx,gy+sz-dy))return false;
+    }
+    return true;
+  };
+
   function setCycle(ME,on) {
     if (!ME || !ME.o || !!ME.bike === !!on) return;
     if (!on) {
@@ -1839,6 +1932,8 @@ var G = window.G || (window.G = {});
     }
     var bk = ME.bike = { h: new THREE.Group() };
     var model=ME.me && G.personalVehicle && G.personalVehicle();
+    bk.speed=model?model[6]:BIKE.k;
+    if(ME.me)bk.key=vehicleKey();
     ME.g.add(bk.h);
     if(model && model[1]==='car'){
       bk.car=true;
@@ -2036,7 +2131,7 @@ var G = window.G || (window.G = {});
       var center=s.edge+s.dir*x;
       slabs([[center-w/2,s.y+z-h/2,center+w/2,s.y+z+h/2]],.026,tex);
     }
-    patch(882,697,104,970,'paving');patch(574,340,716,78,'dirt');
+    patch(882,697,104,970,'paving');patch(604,340,656,78,'dirt');
     patch(672,931,520,80,'paving');
     patch(480,405,83,102,'planks');patch(626,1130,1030,95,'paving');
     patch(1236,1124,276,95,'planks');
@@ -2053,7 +2148,7 @@ var G = window.G || (window.G = {});
       if(m%3===0)mesh(new T.SphereGeometry(.098,8,6),bloom,xp,.1,zp);
     }
     var wood=material(0x855731),leaf=material(0x418249),canopy=material(0xf7ebd0);
-    [[146,445],[743,413],[201,864],[713,925],[1090,716],[1104,1460],[1237,1610],[1110,955]].forEach(function(pos,j){
+    [[62,595],[743,413],[201,864],[713,925],[1090,716],[1104,1460],[1237,1610],[1110,955]].forEach(function(pos,j){
       var x=pos[0],z=pos[1],h=2.5+.25*(j%4);
       var trunk=mesh(new T.CylinderGeometry(.078,.155,h,9),wood,x,h/2,z);
       trunk.castShadow=true;
@@ -2079,10 +2174,74 @@ var G = window.G || (window.G = {});
     props.finish();
   }
   var neighborhood;
+  function buildLot(d){
+    var x=neighborhood.edge+neighborhood.dir*150,z=neighborhood.y+352,u=A.U;
+    lot={x:x*u,z:z*u};
+    slabs([[x-120,z-97,x+118,z+97]],.013,'asphalt');
+    var p=parts(holder(x,z,0));
+    [-1,0,1].forEach(function(i){
+      p(i*2.22,.021,0,.058,.01,3.85,0xfaf1d1);
+    });
+    p(0,.022,-1.925,4.48,.012,.055,0xfaf1d1);
+    p(-1.11,.091,-1.64,1.32,.125,.19,0xe3aa52);
+    for(var i=0;i<3;i++){
+      var bx=.44+i*.66;
+      p(bx,.42,-1.37,.054,.83,.055,0xb0bcc1);
+      p(bx,.42,-.87,.054,.83,.055,0xb0bcc1);
+      p(bx,.84,-1.12,.055,.055,.55,0xb0bcc1);
+    }
+    p(2.31,1,-1.78,.076,2,.076,0x535f67);
+    p(2.31,2,-1.78,.72,.79,.084,0x134c88);
+    p(2.16,2,-1.73,.08,.51,.025,0xffffff);
+    p(2.32,2.22,-1.73,.36,.075,.025,0xffffff);
+    p(2.32,1.98,-1.73,.36,.075,.025,0xffffff);
+    p(2.48,2.10,-1.73,.075,.24,.025,0xffffff);
+    p.finish();
+  }
+  function residence(h,x,z,streetDecor){
+    var u=A.U,hinge=h.hinge=holder(x-.493/u,z+3,0);
+    var panel=parts(hinge),wood=[0x87593e,0x216359,0x782f29][h.plot%3];
+    panel(.493,1,0,.978,2,.063,wood);
+    panel(.493,1.43,.045,.72,.79,.044,0x454e52);
+    panel(.493,1.43,.082,.049,.8,.04,wood);
+    panel(.493,1.43,.082,.72,.04,.04,wood);
+    panel(.493,.54,.057,.72,.63,.042,wood);
+    panel(.846,.91,.108,.056,.19,.095,0xeac06f);
+    panel.finish();
+    var px=x*u,pz=(z+3)*u;
+    streetDecor(px,1,pz-.046,1.02,2.06,.03,0x1c1b1d);
+    streetDecor(px,2.075,pz,1.18,.14,.2,0xf0dec1);
+    streetDecor(px,.054,pz+.173,1.24,.105,.56,0x8a7766);
+    [-1,1].forEach(function(side){
+      streetDecor(px+side*.534,1,pz,.092,2,.138,0xdfcdb7);
+    });
+    var lx=px-.76;
+    streetDecor(lx,1.87,pz+.055,.23,.065,.23,0x343c42);
+    streetDecor(lx,1.55,pz+.055,.21,.05,.21,0x343c42);
+    var lamp=h.lamp=new THREE.Mesh(new THREE.BoxGeometry(.155,.275,.16),new THREE.MeshBasicMaterial({color:0xffcc8a}));
+    lamp.position.set(lx,1.71,pz+.055);A.SC.add(lamp);
+    var pool=h.pool=new THREE.Mesh(new THREE.PlaneGeometry(3.2,3.3),new THREE.ShaderMaterial({
+      uniforms:{power:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 p;uniform float power;void main(){float d=length((p-vec2(.5,.81))*vec2(1.8,1.18));gl_FragColor=vec4(1.,.61,.22,power*(1.-smoothstep(.05,.91,d)));}'
+    }));
+    pool.rotation.x=-Math.PI/2;pool.position.set(lx,.034,pz+1.5);A.SC.add(pool);
+  }
+  function homeActivity(h,at,dt,time,FX,FZ){
+    var gap=at-h.duration;
+    var close=Math.abs(h.hinge.position.x-FX)<34 && Math.abs(h.hinge.position.z-FZ)<34;
+    h.hinge.visible=close;
+    var light=gap> -2.3&&time>=90&&time<240;
+    h.pool.visible=h.lamp.visible=close&&light;
+    if(!close)return;
+    var open=gap>=-1.43&&gap<=.5;
+    h.hinge.rotation.y+=((open?-1.48:0)-h.hinge.rotation.y)*(1-Math.exp(-dt*7));
+    h.pool.material.uniforms.power.value=light?.17+.29*(A.night?A.night():0):0;
+  }
   function buildStreet(d) {
     var street=G.country().schoolStreet;
     if(!street || neighborhood===street)return;
-    neighborhood=street;
+    neighborhood=street;buildLot(d);
     waterfront(street);
     var u=A.U,y=street.y,far=street.edge+street.dir*1640;
     var left=Math.min(street.x,far),right=Math.max(street.x,far);
@@ -2092,6 +2251,7 @@ var G = window.G || (window.G = {});
     var decor=parts(holder(0,0,0)),district={ox:0,oy:0,s:{}};
     street.homes.forEach(function(h,i){
       var x=h.x,door=x+[45,-31,45][h.plot%3],model=['house-troyes','brick-dark','timber-bourges'][h.plot%3];
+      residence(h,door,h.y,decor);
       house(district,x,h.y,'h/'+model+'.glb',166*u,null);
       slabs([[door-24,h.y-3,door+24,y+75]],.01,'planks');
       var pole=(x+street.dir*89)*u,z=(y+72)*u;
@@ -2105,11 +2265,22 @@ var G = window.G || (window.G = {});
       var offset=(i%3-1)*14;
       var points=[[street.x+offset,y+8],[street.x+offset,lane-37],
         [street.x+street.dir*45,lane],[door-street.dir*39,lane],[door,lane-36],[door,h.y+7]];
+      if(h.bike){
+        var rx=street.x+street.dir*(64+i*19);
+        points=[[street.x+offset,y+8],[rx,y+72],[rx,lane-35],[rx+street.dir*40,lane],
+          [door-street.dir*39,lane],[door,lane-36],[door,lane-94],[door,h.y+7]];
+        var px=rx*u+.55,pz=(y+72)*u;
+        decor(px,.35,pz-.25,.05,.7,.05,0x54636d);
+        decor(px,.35,pz+.25,.05,.7,.05,0x54636d);
+        decor(px,.7,pz,.05,.05,.54,0x54636d);
+        h.stand={g:new THREE.Group(),o:new THREE.Group()};
+        A.SC.add(h.stand.g);setCycle(h.stand,true);
+      }
       var duration=0;
       h.path=points.map(function(p,j){
-        var riding=h.bike&&j>=2&&j<=4;
+        var riding=h.bike&&j>=3&&j<=5;
         if(j)duration+=Math.hypot(p[0]-points[j-1][0],p[1]-points[j-1][1])*u/(riding?3.65:1.38);
-        return {x:p[0]*u,z:p[1]*u,time:duration,ride:riding};
+        return {x:p[0]*u,z:p[1]*u,time:duration,ride:riding,push:h.bike&&(j===2||j===6)};
       });
       h.duration=duration;
       h.look=i?G.SEATS.classroom_en.mates[i-1].n:(d.id==='center_zh'?'wang':'nora');
@@ -2122,8 +2293,22 @@ var G = window.G || (window.G = {});
     neighborhood.homes.forEach(function(h,i){
       var trip=G.commuteTimes(i),out=time>=trip.depart&&time<180;
       var at=out?time-trip.depart:trip.arrive-time+(time>=180?240:0);
+      homeActivity(h,at,dt,time,FX,FZ);
       var c=h.actor;
       if(c)c.g.visible=c.blob.visible=false;
+      if(h.stand){
+        var home=at>=h.path[6].time,park=home?h.path[6]:h.path[1];
+        var idle=home||at<=h.path[1].time;
+        h.stand.g.visible=idle;
+        if(idle){
+          if(c&&c.bike){
+            h.stand.g.add(c.bike.h);c.bike.h.position.set(0,0,0);
+            c.bike=null;c.leanOk=0;if(c.o)c.o.position.set(0,0,0);
+          }
+          h.stand.g.position.set(park.x+(home?-.52:.39),.018,park.z);
+          h.stand.g.rotation.set(0,home?Math.PI:0,-.085);
+        }
+      }
       if(at<0||at>h.duration)return;
       var j=1;
       while(j<h.path.length-1&&at>h.path[j].time)j++;
@@ -2131,7 +2316,7 @@ var G = window.G || (window.G = {});
       var x=a.x+(b.x-a.x)*k,z=a.z+(b.z-a.z)*k;
       if(Math.hypot(x-FX,z-FZ)>42)return;
       // Hold one passing side until clear, then ease back into the lane.
-      if(j===3 && Math.abs(x-FX)<3.6 && Math.abs(z-FZ)<1.4){
+      if(j===(h.bike?4:3) && Math.abs(x-FX)<3.6 && Math.abs(z-FZ)<1.4){
         if(!h.side)h.side=z>FZ?1:-1;
         var room=Math.min(1,Math.abs(x-a.x)/1.6,Math.abs(x-b.x)/1.6);
         var avoid=Math.min(1,(3.6-Math.abs(x-FX))/2.6,room);
@@ -2146,7 +2331,17 @@ var G = window.G || (window.G = {});
         c.x=x;c.z=z;
       }
       c.lastTrip=at;
-      setCycle(c,b.ride);
+      if(h.stand){
+        var cycle=h.stand.bike;
+        if(b.ride||b.push){
+          if(!c.bike){c.bike=cycle;c.g.add(cycle.h);}
+        }
+      }
+      if(c.bike){
+        c.bike.push=b.push;
+        c.bike.h.position.set(b.push?.52:0,0,b.push?-.13:0);
+        if(b.push&&c.o)c.o.position.set(0,0,0);
+      }
       R3.drawPlayer(c,x,z,true,null,dt,false);
       peds.push(c);
     });
@@ -2305,6 +2500,11 @@ var G = window.G || (window.G = {});
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
     if(willowTime)willowTime.value+=dt;
+    var current=vehicleKey();
+    if(current!==selectedKey){
+      Object.keys(garage).forEach(function(key){garage[key].bk.h.visible=key===current;});
+      selectedKey=current;
+    }
     if(P3 && P3.g) schoolGates.forEach(function(gate){
       var dx=P3.g.position.x-gate.root.position.x,dz=P3.g.position.z-gate.root.position.z;
       var arriving=neighborhood&&neighborhood.homes.some(function(h){

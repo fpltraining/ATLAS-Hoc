@@ -29,6 +29,7 @@ var G = window.G || (window.G = {});
       location:function(px,py){
         var a=(px-edge)*dir,b=py-y;
         if(a<0||a>1750||b< -180||b>1850)return '';
+        if(a>=30&&a<=270&&b>=250&&b<=454)return 'Bãi xe Đại học H';
         return b<305?'Phố Đại học H':a>960?'Bãi biển':'Hồ Sen';
       },
       wet:function(px,py){

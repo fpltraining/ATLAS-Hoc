@@ -159,6 +159,8 @@ var G = window.G || (window.G = {});
     g.fillStyle='#76a17b';g.fillRect(0,-180,1740,2000);
     g.fillStyle='#d3bc96';g.fillRect(0,85,1630,130);g.fillRect(823,215,105,950);
     coast.homes.forEach(function(h){g.fillRect((h.x-coast.edge)*coast.dir-78,-135,156,150);});
+    g.fillStyle='#384855';g.fillRect(30,250,240,204);
+    g.fillStyle='#f2f3d2';g.fillRect(148,255,6,190);
     g.fillStyle='#69bcce';g.beginPath();g.ellipse(480,660,260,190,0,0,Math.PI*2);g.fill();
     g.fillStyle='#ebcd91';g.beginPath();g.ellipse(3270,1210,2270,900,0,0,Math.PI*2);g.fill();
     g.fillStyle='#50a6c2';g.beginPath();g.ellipse(3270,1210,2060,808,0,0,Math.PI*2);g.fill();

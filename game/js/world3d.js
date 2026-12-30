@@ -83,7 +83,7 @@ var G = window.G || (window.G = {});
     bikeBtn();
   }
   /* nút lên / xuống xe đạp (chỉ thành phố 3D thật có người VRoid, real3d.js R3.setBike) */
-  var bikeEl = null;
+  var bikeEl = null, pushEl;
   function bikeBtn() {
     var show = W3.active && R3ON && G.R3.people() && P3 && P3.base === 'r3' && !(ST && ST.player && ST.player.hidden);
     if (!bikeEl && show) {
@@ -92,18 +92,26 @@ var G = window.G || (window.G = {});
       bikeEl.appendChild(G.ic3('bike', 'ic3-s')); bikeEl.appendChild(document.createElement('span'));
       bikeEl.onclick = function (e) { e.stopPropagation(); G.R3.setBike(!G.R3.bikeOn()); bikeBtn(); if (G.sfx) G.sfx('tap'); };
       play.appendChild(bikeEl);
+      pushEl=document.createElement('button');pushEl.id='push-bike';
+      pushEl.type='button';pushEl.hidden=true;
+      pushEl.onclick=function(e){e.stopPropagation();G.R3.pushCycle();bikeBtn();};
+      play.appendChild(pushEl);
     }
     if (!bikeEl) return;
     var on = !!(show && G.R3.bikeOn()), key = (show ? 1 : 0) + (on ? 2 : 0);
     var ride=show&&G.personalVehicle&&G.personalVehicle(),car=ride&&ride[1]==='car';
-    key+='-'+(ride?ride[2]:'base');
+    var far=show&&!on&&G.R3.farVehicle(),push=on&&G.R3.pushing();
+    key+='-'+(ride?ride[2]:'base')+'-'+far+'-'+push;
     if (bikeEl._k === key) return;
     bikeEl._k = key;
     bikeEl.style.display = show ? 'flex' : 'none';
     bikeEl.classList.toggle('on', on);
     bikeEl.firstChild.style.display=car?'none':'';
-    bikeEl.lastChild.textContent = on ? 'Xuống xe' : car?'Lên ô tô':'Lên xe';
-    bikeEl.setAttribute('aria-label', (on?'Xuống ':'Lên ')+(ride?ride[0]:'xe đạp'));
+    document.documentElement.classList.toggle('walking-cycle',!!on&&!car);
+    pushEl.hidden=!on||!!car;
+    pushEl.textContent=push?'Đạp xe':'Dắt xe';
+    bikeEl.lastChild.textContent = far?'Tới xe':push?'Đỗ xe':on?'Xuống xe':car?'Lên ô tô':'Lên xe';
+    bikeEl.setAttribute('aria-label', far?'Đi tới xe đã đỗ':push?'Đỗ xe':(on?'Xuống ':'Lên ')+(ride?ride[0]:'xe đạp'));
   }
 
   /* ---------- hình ---------- */
