@@ -1593,7 +1593,9 @@ var G = window.G || (window.G = {});
     var r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
     return r < 0.2 ? 'rain' : r < 0.45 ? 'cloudy' : 'clear';
   };
-  function hourFrac() { if (HOUR_FORCE !== null) return HOUR_FORCE; var p = G.vnParts(); return p.h + p.mi / 60; }
+  function hourFrac() { if (HOUR_FORCE !== null) return HOUR_FORCE;
+    if(mode3d && G.real3dOn && G.real3dOn())return G.schoolClock(performance.now()).hour;
+    var p = G.vnParts(); return p.h + p.mi / 60; }
   /* thời tiết mượt theo phút: mây kéo tới dần, 40 phút trước cơn mưa trời tối sầm mây đen, gió nổi; mưa tạnh thì mây tan dần.
      { kind, cloud 0..1 (độ phủ mây), gather 0..1 (mây đen sắp mưa), rain 0..1 (độ nặng hạt) } */
   function wxKindAt(t) {
@@ -1889,6 +1891,13 @@ var G = window.G || (window.G = {});
   function playerWho() { return G.S.nhanVat === 'custom' && G.S.avatar ? 'custom' : (G.S.nhanVat || 'han'); }
   function draw3d() {
     var wx = G.wxNow();
+    if((sceneId==='campus_en'||sceneId==='center_zh') && G.real3dOn && G.real3dOn()){
+      var clock=G.schoolClock(performance.now()), loc=document.querySelector('#hud-title .h-location');
+      var street=G.country().schoolStreet,origin=G.WORLD3D[sceneId];
+      var inStreet=street&&street.reserved(P.x+origin.ox,P.y+origin.oy,0);
+      var label=(inStreet?'Phố Đại học H':scene.title)+' · '+('0'+Math.floor(clock.hour)).slice(-2)+':'+('0'+Math.floor(clock.hour%1*60)).slice(-2);
+      if(loc && loc.textContent!==label)loc.textContent=label;
+    }
     G.W3D.frame({ id: sceneId, P: { x: P.x, y: P.y, dir: P.dir, moving: P.moving, t: P.t, hidden: riding === 'go' }, K: K, who: playerWho(), hour: hourFrac(), wx: wx, near: riding ? null : near, goal: riding ? null : navGoal() || curGoal, tap: tap3, dt: lastDt });
     tap3 = null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);

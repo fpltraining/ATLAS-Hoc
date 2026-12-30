@@ -521,7 +521,7 @@ var G = window.G || (window.G = {});
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
       var r3p = R3ON && G.R3.people() && G.R3.on(d), n = r3p || W3.city === 'zh' ? 0 : d.id === 'home_en' ? 4 : 6;
-      if (r3p) G.R3.walkers(d, d.id === 'campus_en' ? 8 : d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
+      if (r3p) G.R3.walkers(d, d.id === 'campus_en' ? 3 : d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
         w.d = d; w.wait = Math.random() * 2; w.sp = 1.0 + Math.random() * 0.35; w.t = Math.random() * 3; w.talkCd = 6 + Math.random() * 14; w.sayT = 0;

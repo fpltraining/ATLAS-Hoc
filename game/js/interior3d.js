@@ -358,7 +358,7 @@ var G = window.G || (window.G = {});
     return c;
   }
   // One clock across both sides of a classroom door. No changes to lesson progress.
-  var startTime, periodLabel, lastPeriod;
+  var periodLabel, lastPeriod;
   function pathAt(points,f) {
     var dist=[],total=0;
     for(var i=1;i<points.length;i++){
@@ -372,19 +372,20 @@ var G = window.G || (window.G = {});
     return [p[0]+dx*k,p[1]+dz*k,Math.abs(dx)>Math.abs(dz)?(dx>0?'right':'left'):(dz>0?'down':'up')];
   }
   function schoolDay(s,now,dt,busy) {
-    if(startTime==null)startTime=now;
-    var elapsed=(now-startTime)/1000,t=elapsed%120,cycle=Math.floor(elapsed/120);
-    var phase=t<34?0:t<78?1:2,sec=Math.ceil([34,78,120][phase]-t);
+    var clock=G.schoolClock(now),t=clock.t,cycle=clock.day;
+    var phase=t<34?0:t<78?1:t<120?2:t<190?3:4;
+    var sec=Math.ceil([34,78,120,190,240][phase]-t);
     if(!periodLabel){
       periodLabel=document.createElement('div');periodLabel.className='school-period';
       canvas.parentNode.appendChild(periodLabel);
     }
     periodLabel.hidden=false;
-    var label=['Đến lớp','Giờ học','Tan học'][phase]+' · '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
+    var label=['Đến lớp','Giờ học','Tan học','Nghỉ tối','Sáng · Đến trường'][phase]+' · '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
     if(periodLabel.textContent!==label)periodLabel.textContent=label;
-    if(lastPeriod!=null && phase!==lastPeriod && phase && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
+    if(lastPeriod!=null && phase!==lastPeriod && (phase===1||phase===2) && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
     lastPeriod=phase;
     var lift={door:0},floor=+s.floor||1, seats=G.SEATS.classroom_en;
+    if(t>=120)return lift;
     var door=hall && (doors.find(function(d){return d.open;})||doors[0]);
     var teacher=hall?(door && G.ROOM_TEACHER[s.doors[door.i].room]):s.teacher;
     teacher=teacher||(zh?'wang':'nora');
@@ -415,7 +416,7 @@ var G = window.G || (window.G = {});
       // Ground-floor passengers travelling to other departments.
       if(floor===1){
         [true,false].forEach(function(elevator,n){
-          var stamp=elapsed-n*6;if(stamp<0)return;
+          var stamp=t-n*6;if(stamp<0||stamp>=81)return;
           var trip=Math.floor(stamp/27),u=stamp%27,staff=(trip+n)%2===0;
           var id='transfer'+(zh?'zh':'en')+n+Number(staff),look=staff?(zh?'chen':'li'):seats.mates[n].n;
           var pts=elevator?[[8.3,11.7],[8.3,6.85],[14.14,5.5],[14.14,4.52]]:[[7,11.7],[7,7.5],[1.16,7.35],[1.16,6.895]];
@@ -429,7 +430,7 @@ var G = window.G || (window.G = {});
     }
     for(var i=0;i<=seats.mates.length;i++){
       var mate=seats.mates[i-1],look=i?mate.n:teacher,id='roster-'+look+'-'+i;
-      var enter=10.2+i*2.68,leave=78+(i?i-1:6)*2.68,exit=leave+7;
+      var trip=G.commuteTimes(i),enter=trip.arrive+5,exit=trip.depart-5,leave=exit-7;
       var out=t>=exit;
       if(hall){
         var delta=out?t-exit:enter-t;
@@ -513,7 +514,7 @@ var G = window.G || (window.G = {});
           o.node.position.x=14.14+o.sign*(.369+.731*(cabin?cabin.door:0));
         });
       }
-      s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
+      if(!hall||G.schoolClock(now).t<120)s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
       s.people.forEach(function(p,i){actor(p.npc,p.x/100,p.y/100,p.pdir||p.dir,p.pmov,false,0,i,dt);});
       if(s.sc.venue){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
       if(!hall)lecture+=dt;

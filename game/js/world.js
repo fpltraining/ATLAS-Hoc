@@ -2,6 +2,33 @@
    Toạ độ theo ảnh 1536×1024 (cỡ ChatGPT trả về). Nhà vẽ 300×300, điểm neo là cửa (giữa cạnh dưới). */
 var G = window.G || (window.G = {});
 
+// Daily campus simulation. A single monotonic clock survives indoor/outdoor changes.
+(function(){
+  var epoch;
+  G.schoolClock=function(now){
+    if(epoch==null)epoch=now-231000;
+    var elapsed=(now-epoch)/1000,t=elapsed%240;
+    var hour=t<90?8+t/10:t<150?17+(t-90)/20:t<190?20+(t-150)/4:6+(t-190)/25;
+    return {t:t,day:Math.floor(elapsed/240),hour:hour%24};
+  };
+  G.commuteTimes=function(i){
+    return {arrive:5.2+i*2.68,depart:90+(i?i-1:6)*2.68};
+  };
+  G.schoolStreet=function(city){
+    var zh=city==='zh',d=G.WORLD3D[zh?'center_zh':'campus_en'];
+    if(!d||!G.real3dOn||!G.real3dOn())return null;
+    var gate=G.SCENES[zh?'center_zh':'campus_en'].buildings.find(function(b){return b.id==='school';});
+    var dir=zh?1:-1,x=d.ox+gate.x,y=d.oy+gate.y,edge=d.ox+(zh?1536:0);
+    var homes=[];
+    // Longer commutes belong to cyclists. Each resident keeps the same front door.
+    [5,0,4,1,6,2,3].forEach(function(plot,i){
+      homes.push({x:edge+dir*(155+plot*228),y:y+22,bike:plot>=4,plot:plot});
+    });
+    return {x:x,y:y,dir:dir,homes:homes,edge:edge,
+      reserved:function(px,py,pad){var a=(px-edge)*dir;return a>=-pad&&a<=1690+pad&&py>y-245-pad&&py<y+235+pad;}};
+  };
+})();
+
 G.NPCS = {
   emma: { name: 'Ms. Emma', img: 'npc_emma.png', role: 'Giáo viên phòng A1-1' },
   tom: { name: 'Mr. Tom', img: 'npc_tom.png', role: 'Giáo viên phòng A1-2' },
@@ -442,6 +469,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
     }
     function onRoad(x, y, m) { for (var i = 0; i < roads.length; i++) if (segD(x, y, roads[i]) < roads[i].w / 2 + m) return true; return false; }
     // phố quanh các khu dựng 3D hẳn: một vùng phố chung, lô nhà theo lưới (khe giữa các lô là phố); kiểu nhà theo khu gần nhất
+    var schoolStreet=G.schoolStreet(city);
     var blocks = [], zones = [], bseed = 1812, DT = [];
     function brnd() { bseed = (bseed * 16807) % 2147483647; return bseed / 2147483647; }
     for (id in WD) if (WD.hasOwnProperty(id) && G.SCENES[id] && G.downtownOn && G.downtownOn(id)) DT.push({ id: id, x0: WD[id].ox, y0: WD[id].oy, x1: WD[id].ox + G.SCENES[id].w, y1: WD[id].oy + G.SCENES[id].h, st: G.DOWNTOWN[id].style });
@@ -470,6 +498,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
         }
         if (face < 0) { var vx = (near.x0 + near.x1) / 2 - jx, vy = (near.y0 + near.y1) / 2 - jy; face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 1 : 3) : (vy > 0 ? 0 : 2); }
         var hw = bw / 2;
+        if(schoolStreet && schoolStreet.reserved(jx,jy,hw+20))continue;
         blocks.push({ m: kind + '.glb', x: jx, y: jy, w: bw, face: face, tint: tn, lit: lt, sub: sub, r: [jx - hw, jy - hw, jx + hw, jy + hw] });
       }
     }
@@ -482,6 +511,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
       var k = K[Math.floor(rnd() * K.length)], sz = k[1] * (0.8 + rnd() * 0.45);
       if (Math.abs(edge - C.far) < 90) continue;   // chừa chỗ cho vòng cảnh xa
       var it = { img: k[0], x: px, y: py, s: sz, fold: k[2], r: sz * k[3] }, gk = Math.floor(px / C.cell) + ',' + Math.floor(py / C.cell);
+      if(schoolStreet && schoolStreet.reserved(px,py,sz*.6))continue;
       items.push(it); (grid[gk] || (grid[gk] = [])).push(it);
     }
     // vòng cảnh xa: các tấm đứng nối nhau dọc đường bao cách mép thành phố C.far px, cao 5–9 đơn vị, dùng lại hình có lật, đổi cỡ
@@ -502,11 +532,14 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
     blocks.forEach(function (bk) {   // nhà chặn đường (ô vuông): ghi vào mọi ô lưới mà chân nhà phủ tới
       for (var cy = Math.floor(bk.r[1] / C.cell); cy <= Math.floor(bk.r[3] / C.cell); cy++) for (var cx = Math.floor(bk.r[0] / C.cell); cx <= Math.floor(bk.r[2] / C.cell); cx++) (grid[cx + ',' + cy] || (grid[cx + ',' + cy] = [])).push(bk);
     });
-    return (CT = { wd: WD, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads, blocks: blocks, zones: zones });
+    return (CT = { wd: WD, schoolStreet:schoolStreet, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads, blocks: blocks, zones: zones });
   };
   /* đồng cỏ: chặn khi quá mép đi được (tới vòng cảnh xa thì dừng) hoặc vướng gốc cây, bụi, đá */
   G.countryBlocked = function (gx, gy) {
     var C = G.country(); if (!C) return true;
+    if(C.schoolStreet && C.schoolStreet.homes.some(function(h){
+      return Math.abs(gx-h.x)<82 && gy<h.y && gy>h.y-205;
+    }))return true;
     var lim = G.COUNTRY.walk, cs = G.COUNTRY.cell;
     if (gx < C.x0 - lim || gx > C.x1 + lim || gy < C.y0 - lim || gy > C.y1 + lim) return true;
     var cx = Math.floor(gx / cs), cy = Math.floor(gy / cs);

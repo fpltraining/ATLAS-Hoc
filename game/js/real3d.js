@@ -1528,13 +1528,16 @@ var G = window.G || (window.G = {});
     }
     roomView.frame(); return roomView.put;
   };
-  R3.student = function(id,idx) {
+  function schoolLook(id,idx) {
     var l = id === 'me' ? (G.S.ngoai ? R3.avLook(G.S.ngoai) : LOOK.me_m) : LOOK[id] || WALK_LOOK[idx%WALK_LOOK.length];
     if(id==='nora' || id==='wang') l=R3.avLook({g:'f',toc:id==='nora'?'a':'sh',ao:'d',quan:'d',giay:'b',mauAo: id==='nora'?0x346862:0x943e32,mat:'vui'});
     if(/^(tom|leo|ken)$/.test(id))l=R3.avLook({g:'m',toc:id==='tom'?'hm':'c',ao:id==='ken'?'bm':'hm',quan:'bm',giay:'sk',mauAo:id==='tom'?0x687b86:0x4d555b,mat:'binh'});
     if(/^(lily|ana|mai)$/.test(id))l=R3.avLook({g:'f',toc:id==='ana'?'sh':id==='mai'?'a':'d',ao:id==='mai'?'d':'sh',quan:'d',giay:'b',mauAo:id==='lily'?0x824751:0x415573,mat:'vui'});
     if(l.m==='b' && id!=='me') l={m:'a',top:l.top||0x508478,hair:0x523629};
-    var c = char(l,0,0,null,true);
+    return l;
+  }
+  R3.student = function(id,idx) {
+    var c = char(schoolLook(id,idx),0,0,null,true);
     c.g.scale.setScalar(id==='me'?1.36:/^(nora|wang|li|chen)$/.test(id)?1.42:1.315+idx%3*.035);
     return c;
   };
@@ -1803,8 +1806,8 @@ var G = window.G || (window.G = {});
     else if (!moving && edir && edir !== c.edir) { var q = DIRV[edir] || DIRV.down; c.want = Math.atan2(q[0], q[1]); }
     c.edir = edir;
     c.x = px; c.z = pz; c.moving = moving;
-    var lift = G.jumpLift || 0;
-    c.g.position.set(px, 0.74 * lift - 0.075 * (G.jumpBend || 0), pz);
+    var lift = c.me ? G.jumpLift || 0 : 0;
+    c.g.position.set(px, 0.74 * lift - 0.075 * (c.me && G.jumpBend || 0), pz);
     c.blob.position.set(px, 0.012, pz);
     if (!c.shadowSize) c.shadowSize = c.blob.scale.clone();
     c.blob.scale.copy(c.shadowSize).multiplyScalar(1 - lift * 0.35);
@@ -1825,15 +1828,16 @@ var G = window.G || (window.G = {});
      fx, fy, fz: cổ chân so với trục bàn đạp (feet) */
   var ME = null, BIKE = R3.BIKE = { k: 2.1, len: 1.46, hy: 0.86, hz: -0.22, gx: 0.3, gy: 0.92, gz: 0.255, fx: 0.15, fy: 0.07, fz: -0.05, spin: 0.62, col: 0x4f9a8c };
   R3.bikeOn = function () { return !!(ME && ME.bike); };
-  R3.setBike = function (on) {
+  R3.setBike = function (on) { setCycle(ME,on); };
+  function setCycle(ME,on) {
     if (!ME || !ME.o || !!ME.bike === !!on) return;
     if (!on) {
       if (ME.bike.h) ME.g.remove(ME.bike.h);
-      ME.bike = null; ME.leanOk = 0; ME.o.position.set(0, 0, 0); G.setBikeK(1);
+      ME.bike = null; ME.leanOk = 0; ME.o.position.set(0, 0, 0); if(ME.me)G.setBikeK(1);
       return;
     }
     var bk = ME.bike = { h: new THREE.Group() };
-    ME.g.add(bk.h); G.setBikeK(BIKE.k);
+    ME.g.add(bk.h); if(ME.me)G.setBikeK(BIKE.k);
     bikeModel(function (g) {
       if (ME.bike !== bk) return;
       var k = skClone(g.scene), o = k.o;
@@ -1961,7 +1965,80 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- người đi đường 3D ---------- */
+  var neighborhood;
+  function buildStreet(d) {
+    var street=G.country().schoolStreet;
+    if(!street || neighborhood===street)return;
+    neighborhood=street;
+    var u=A.U,y=street.y,far=street.edge+street.dir*1640;
+    var left=Math.min(street.x,far),right=Math.max(street.x,far);
+    slabs([[left,y+66,right,y+149]],.009,'paving');
+    slabs([[left,y+149,right,y+230]],.008,'asphalt');
+    slabs([[street.x-54,y+1,street.x+54,y+196]],.011,'paving');
+    var decor=parts(holder(0,0,0)),district={ox:0,oy:0,s:{}};
+    street.homes.forEach(function(h,i){
+      var x=h.x,door=x+[45,-31,45][h.plot%3],model=['house-troyes','brick-dark','timber-bourges'][h.plot%3];
+      house(district,x,h.y,'h/'+model+'.glb',166*u,null);
+      slabs([[door-24,h.y-3,door+24,y+75]],.01,'planks');
+      var pole=(x+street.dir*89)*u,z=(y+72)*u;
+      decor(pole,1.16,z,.075,2.32,.075,0x293b40);
+      decor(pole,2.32,z,.24,.35,.24,0xffdc98);
+      decor(pole,2.54,z,.32,.09,.32,0x263235);
+      var mailbox=(door>x?x-54:x+54)*u;
+      decor(mailbox,.4,(y+52)*u,.065,.8,.065,0x35454b);
+      decor(mailbox,.88,(y+52)*u,.39,.24,.25,i%2?0x8d4734:0x336663);
+      var lane=y+(h.bike?180:95+i%3*19);
+      var offset=(i%3-1)*14;
+      var points=[[street.x+offset,y+8],[street.x+offset,lane-37],
+        [street.x+street.dir*45,lane],[door-street.dir*39,lane],[door,lane-36],[door,h.y+7]];
+      var duration=0;
+      h.path=points.map(function(p,j){
+        var riding=h.bike&&j>=2&&j<=4;
+        if(j)duration+=Math.hypot(p[0]-points[j-1][0],p[1]-points[j-1][1])*u/(riding?3.65:1.38);
+        return {x:p[0]*u,z:p[1]*u,time:duration,ride:riding};
+      });
+      h.duration=duration;
+      h.look=i?G.SEATS.classroom_en.mates[i-1].n:(d.id==='center_zh'?'wang':'nora');
+    });
+    decor.finish();
+  }
+  function commute(dt,FX,FZ,peds){
+    if(!neighborhood)return;
+    var time=G.schoolClock(performance.now()).t;
+    neighborhood.homes.forEach(function(h,i){
+      var trip=G.commuteTimes(i),out=time>=trip.depart&&time<180;
+      var at=out?time-trip.depart:trip.arrive-time+(time>=180?240:0);
+      var c=h.actor;
+      if(c)c.g.visible=c.blob.visible=false;
+      if(at<0||at>h.duration)return;
+      var j=1;
+      while(j<h.path.length-1&&at>h.path[j].time)j++;
+      var a=h.path[j-1],b=h.path[j],k=(at-a.time)/(b.time-a.time);
+      var x=a.x+(b.x-a.x)*k,z=a.z+(b.z-a.z)*k;
+      if(Math.hypot(x-FX,z-FZ)>42)return;
+      // Hold one passing side until clear, then ease back into the lane.
+      if(j===3 && Math.abs(x-FX)<3.6 && Math.abs(z-FZ)<1.4){
+        if(!h.side)h.side=z>FZ?1:-1;
+        var room=Math.min(1,Math.abs(x-a.x)/1.6,Math.abs(x-b.x)/1.6);
+        var avoid=Math.min(1,(3.6-Math.abs(x-FX))/2.6,room);
+        z+=h.side*avoid*avoid*(3-2*avoid)*Math.max(0,(h.bike?1.18:.91)-Math.abs(z-FZ));
+      }else h.side=0;
+      if(!c){
+        c=h.actor=char(schoolLook(h.look,i),x/A.U,z/A.U,null);
+        c.commuter=h.look;
+      }
+      if(c.lastTrip==null||Math.abs(at-c.lastTrip)>.5){
+        c.yaw=c.want=Math.atan2(b.x-a.x,b.z-a.z)+(out?0:Math.PI);
+        c.x=x;c.z=z;
+      }
+      c.lastTrip=at;
+      setCycle(c,b.ride);
+      R3.drawPlayer(c,x,z,true,null,dt,false);
+      peds.push(c);
+    });
+  }
   R3.walkers = function (d, n) {
+    if(d.id==='campus_en'||d.id==='center_zh')buildStreet(d);
     for (var i = 0; i < (n || 3); i++) {
       var WL = d.s.city === 'zh' ? WALK_LOOK_ZH : WALK_LOOK;
       var student = d.id === 'campus_en', outfit = WL[WALK.length % WL.length];
@@ -2116,7 +2193,10 @@ var G = window.G || (window.G = {});
     if(willowTime)willowTime.value+=dt;
     if(P3 && P3.g) schoolGates.forEach(function(gate){
       var dx=P3.g.position.x-gate.root.position.x,dz=P3.g.position.z-gate.root.position.z;
-      var pos=(dx*dx+dz*dz<1.94?1.46:.525)*gate.side;
+      var arriving=neighborhood&&neighborhood.homes.some(function(h){
+        var c=h.actor;return c&&c.g.visible&&Math.hypot(c.x-gate.root.position.x,c.z-gate.root.position.z)<1.7;
+      });
+      var pos=(arriving||dx*dx+dz*dz<1.94?1.46:.525)*gate.side;
       gate.leaf.position.x+=(pos-gate.leaf.position.x)*(1-Math.exp(-dt*9));
     });
     T += dt;
@@ -2138,10 +2218,12 @@ var G = window.G || (window.G = {});
     countryFrame(dt, FX, FZ, wind);
     viewUpdate(); lodCells(dt);
     var peds = WALK.concat(more || []); if (P3 && P3.g.visible) peds.push(P3);
+    commute(dt,FX,FZ,peds);
     updateWalk(dt, FX, FZ);
     updateCars(dt, FX, FZ, peds);
     for (var i = 0; i < CHARS.length; i++) {
       var c = CHARS[i];
+      if(c.commuter&&!c.g.visible)continue;
       if (c.npc) {   // người dân: mình tới gần thì quay sang, vẫy tay chào một lần
         var dx = FX - c.x, dz = FZ - c.z, cl = dx * dx + dz * dz < 5;
         c.want = cl ? Math.atan2(dx, dz) : c.want0;
