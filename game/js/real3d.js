@@ -149,6 +149,8 @@ var G = window.G || (window.G = {});
     hospital: { m: 'm/building-n.glb', k: 1, tint: 0xd8f0e4, park: 'c/ambulance.glb' },
     school: { m: 'm/building-j.glb', k: 0.95, tint: 0xf0d394 },
     // khu dựng 3D hẳn (dt): chợ là nhà phố có mái hiên, sân bay đang xây là khối nhà rộng
+    busstop: { m: 'zh/busstop.glb', k: 0.8, glass: 0.6 },   // bến xe buýt, trạm xe đưa đón: mái che có vách lưới (cùng mô hình bến xe Khu mới)
+    shuttle: { m: 'zh/busstop.glb', k: 1.05, glass: 0.6, tint: 0xf6dc8a },
     market: { m: 'w/building-c.glb', k: 1, tint: 0xf2c58a, dt: 1 },
     airport: { m: 'w/low-detail-building-wide-b.glb', k: 1.15, tint: 0xdfe6ea, dt: 1 }
   };
@@ -214,8 +216,53 @@ var G = window.G || (window.G = {});
     pc_zh_bamboo: { m: 'zh/bamboo.glb', h: 1.15, sway: 0.9 },
     pc_zh_plum: { m: 'zh/plum.glb', h: 0.95, sway: 0.5, tint: 0xf4b0c0 }
   };
+  /* vật làm cảnh còn lại (anh Han 30/12/2026: "bỏ nốt các tấm giấy"): mô hình CC BY trong kho Objaverse (assets3d/p/, giảm lưới bằng Blender,
+     ghi nguồn ở vendor/CREDITS.md), đồ Kenney (CC0). Cỡ là cỡ thật (đơn vị 3D, người cao 1,6 m = 1,22): h cao, w rộng nhất, wx bề ngang.
+     ry xoay chỗ đặt, rq xoay mô hình trước khi đo cỡ, tint nhuộm, y nâng / hạ; bikes: số xe đạp đỗ; red: thay đèn hộp bằng đèn lồng đỏ; stools: ghế đẩu quanh bàn cờ; light: sáng khi tối */
+  var PAPER3 = {
+    basketball_hoop: { f: 'p/hoop.glb', h: 2.9, ry: Math.PI / 2 },
+    bike_rack: { f: 'p/rack.glb', h: 0.62, bikes: 2 },
+    zh_bikes: { bikes: 3 },
+    school_gate: { f: 'p/gate_school.glb', wx: 4.6, tint: 0xead2a2 },
+    zh_well: { f: 'p/well.glb', h: 1.75 },
+    zh_boat: { f: 'pi/boat-row-small.glb', wa: 2.1, y: -0.06, tint: 0xc9a27a },
+    zh_lantern_post: { f: 'p/lanternpost.glb', h: 2.3, red: 1, light: 2.0 },
+    lamp: { f: 'f/lantern.glb', h: 2.4, light: 2.2 },
+    zh_foodcart: { f: 'p/foodcart.glb', h: 1.6 },
+    zh_gate: { f: 'p/paifang.glb', ps: 1, own: 1, rq: Math.PI / 2 },   // bề ngang mô hình nằm theo trục z: xoay trước khi đo cỡ
+    zh_chess: { f: 'p/chess.glb', w: 0.72, stools: 1 },
+    zh_lion: { f: 'p/lion.glb', h: 1.25 }
+  };
+  var BIKE_TINT = [0xf2c14e, 0xf08c4a, 0xe86a5a];
+  function paper3(d, p) {
+    var M = PAPER3[(/pc_([a-z_]+)\.png/.exec(p.img) || [])[1]]; if (!M) return false;
+    var gx = d.ox + p.x, gy = d.oy + p.y, h = holder(gx, gy, M.ry || 0);
+    if (M.f) glb(M.f, function (q) {
+      var red = null;
+      if (M.rq) { var gq = new THREE.Group(); q.rotation.y = M.rq; gq.add(q); q = gq; }
+      if (M.red) q.traverse(function (m) { if (m.isMesh && !red && /^lantern$/i.test(m.material.name || '')) red = m; });   // đèn hộp của cột: đổi sang đèn lồng đỏ
+      prep(q, M.own || M.tint, M.tint);
+      fit(q, M.h ? { h: M.h } : M.wx ? { wx: M.ps ? p.s * A.U : M.wx } : M.ps ? { wx: p.s * A.U } : { w: M.wa || M.w });
+      if (M.y) q.position.y += M.y;
+      h.add(q);
+      if (red) {
+        h.updateMatrixWorld(true); var rb = new THREE.Box3().setFromObject(red); red.visible = false;
+        glb('p/lantern.glb', function (l) { prep(l); fit(l, { h: (rb.max.y - rb.min.y) * 1.9 }); var lb = new THREE.Box3().setFromObject(l); l.position.set((rb.min.x + rb.max.x) / 2 - h.position.x, rb.max.y - lb.max.y + 0.05, (rb.min.z + rb.max.z) / 2 - h.position.z); h.add(l); });
+      }
+    });
+    if (M.light) A.lamp(gx * A.U, M.light, gy * A.U, d);
+    if (M.bikes) for (var i = 0; i < M.bikes; i++) (function (i) {   // xe đạp đỗ cạnh nhau, đầu xe quay ra đường (mô hình tĩnh, không xương)
+      var off = (i - (M.bikes - 1) / 2) * 0.55;
+      glb('p/bike.glb', function (b) { prep(b, BIKE_TINT[i % 3], BIKE_TINT[i % 3]); fit(b, { w: 1.4 }); b.position.x += off; b.position.z += M.f ? 0.25 : 0; h.add(b); });
+    })(i);
+    if (M.stools) [[-0.62, 0], [0.62, 0]].forEach(function (o) {   // hai ghế đẩu hai bên bàn cờ
+      glb('f/stall-stool.glb', function (t) { prep(t); fit(t, { h: 0.36 }); t.position.x += o[0]; t.position.z += o[1]; h.add(t); });
+    });
+    return true;
+  }
   R3.prop = function (d, p) {
     if (G.downtownOn(d.id)) return cityProp(d, p);
+    if (paper3(d, p)) return true;
     var m = null, o = {}, Z = TREE_ZH[(/(pc_zh_[a-z]+)/.exec(p.img) || [])[1]];
     if (Z) {
       var hz = holder(d.ox + p.x, d.oy + p.y, (p.x * 7 + p.y * 3) % 6.28);   // xoay mỗi cây một hướng
@@ -598,7 +645,7 @@ var G = window.G || (window.G = {});
   /* đồ đường phố trong khu dựng 3D hẳn: cây 3D, bụi (cây nhỏ thấp), đèn đường, đèn giao thông, chậu cây, hàng rào.
      Vật làm cảnh riêng của từng khu chưa có mô hình (đài phun nước, ki-ốt, thuyền, lau sậy, cổng trường, cột cờ, rổ bóng rổ, bãi xe đạp)
      giữ tấm giấy vẽ tay; đồ lặt vặt (ghế, thùng rác, đá, nấm, hòm thư, biển gỗ, xe đẩy…) thì bỏ (không chặn đường) */
-  var KEEP_PAPER = /school_gate|basketball|bike_rack/;
+  var KEEP_PAPER = /^$/;   // 30/12/2026: cổng trường, rổ bóng rổ, bãi xe đạp đã có mô hình (PAPER3)
   /* tên tấm giấy (pc_…) → mô hình: w rộng theo cỡ tấm giấy, h cao (ps: theo cỡ tấm giấy, không thì đơn vị 3D), own giữ màu gốc */
   var PROP3 = {
     fountain: { f: 'f/fountain-round-detail.glb', w: 0.85, own: 1 }, kiosk: { f: 'f/stall-red.glb', w: 0.85 }, news_stand: { f: 'f/stall-green.glb', w: 0.8 },
@@ -643,6 +690,7 @@ var G = window.G || (window.G = {});
       glb(M.f, function (q) { prep(q, M.own || M.tint, M.tint); fit(q, M.h ? { h: M.h * (M.ps ? p.s * A.U : 1) } : { w: M.wa || M.w * p.s * A.U }); if (M.y) q.position.y += M.y; hm.add(q); });   // wa: dài tuyệt đối (thuyền ~3 m)
       return true;
     }
+    if (paper3(d, p)) return true;
     if (KEEP_PAPER.test(p.img)) return false;
     p.r3gone = 1;   // không có mô hình: bỏ hẳn (engine.js blockedIn không chặn)
     return true;
