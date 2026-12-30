@@ -142,7 +142,8 @@ var G = window.G || (window.G = {});
     return 'zh-l001';
   }
   G.zhStartFor = startFor;
-  G.openZhPlacement = function (after) {
+  G.openZhPlacement = function (after, o) {
+    o = o || {};   // o.first: lần đầu mở app, xong thì sang chọn nhân vật
     var body = panelOpen('Đo trình độ tiếng Trung');
     body.appendChild(G.el('div.small.faint', 'Đang tải…'));
     loadExam(function () {
@@ -199,7 +200,8 @@ var G = window.G || (window.G = {});
           var x = res[k[0]];
           return G.el('div.pl-skill', G.el('span.pl-sk-name', k[1]), G.el('span.pl-bar', [1, 2, 3, 4, 5].map(function (j) { return G.el('i' + (x >= j ? '.on' : '')); })), G.el('b.pl-sk-lv', LV_NAME[x]));
         }))));
-      body.appendChild(G.el('div.row', G.el('button.btn', { onclick: function () { G.closeLesson(); if (after) after(); else G.goLobby(); } }, 'Về Sảnh'),
+      body.appendChild(o.first ? G.el('div.row', G.el('span'), G.el('button.btn.seal', { onclick: function () { G.closeLesson(); if (after) after(); } }, 'Tiếp: chọn nhân vật ›'))
+        : G.el('div.row', G.el('button.btn', { onclick: function () { G.closeLesson(); if (after) after(); else G.goLobby(); } }, 'Về Sảnh'),
         G.el('button.btn.seal', { onclick: function () { G.zhOpen(start); } }, 'Bắt đầu học ›')));
     }
   };

@@ -28,22 +28,62 @@ var G = window.G || (window.G = {});
     if (!root) { root = G.el('div', { id: 'placement' }); document.body.appendChild(root); }
     root.style.display = 'block';
     G._placementOpen = true;
-    if (opts.first) who(); else intro();
+    if (opts.pickLang) pickLang(); else if (opts.zhOnly) zhWho(); else if (opts.first) who(); else intro();
+  };
+  /* ---------- lần đầu mở app: chọn thứ tiếng trước (anh Han 30/12/2026: chưa chọn ngôn ngữ, chưa đo trình độ thì chưa có nhiệm vụ) ----------
+     Tiếng Anh → Ai đang học? (bé / mới bắt đầu / đã học) như cũ. Tiếng Trung → mới bắt đầu (vào phòng Phát âm) hoặc đo trình độ HSK. */
+  var LANGS = [['en', 'Tiếng Anh', 'Sống ở Brightford, một thành phố Mỹ: học ở trường, nói chuyện ở quán, đi khắp phố.'],
+    ['zh', 'Tiếng Trung', 'Sống ở Trường Lạc trấn 长乐镇: pinyin và thanh điệu, viết chữ từng nét, nói chuyện ở quán trà, chợ, ga tàu.']];
+  function pickLang() {
+    screen();
+    head('Chào mừng tới ConnectLife', 'Bạn muốn học tiếng gì?', 'Mỗi thứ tiếng là một thành phố riêng. Đổi lại được ở Cài đặt, không mất bài.');
+    box.appendChild(G.el('div.pl-whos', LANGS.map(function (l) {
+      return G.el('button.big.pl-who.pl-lang', { onclick: function () {
+        if (G.setLang) G.setLang(l[0]);
+        if (l[0] === 'zh') { if (G.zhLoadDict) G.zhLoadDict(); zhWho(); } else who();
+      } }, G.el('b', l[1]), G.el('span', l[2]));
+    })));
+    cloudBtn();
+  }
+  function backLang() { return opts.pickLang ? G.el('button.btn.ghost.sm.pl-back', { onclick: pickLang }, '‹ Chọn lại thứ tiếng') : null; }
+  function cloudBtn() {
+    if (G.cloudReady && G.cloudReady() && !G.cloudUser())
+      box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
+  }
+  function zhWho() {
+    screen();
+    var b = backLang(); if (b) box.appendChild(b);
+    head('Tiếng Trung · Trường Lạc trấn', 'Bạn đã biết tiếng Trung chưa?', 'Chọn một ô, app đưa bạn tới đúng bài.');
+    box.appendChild(G.el('div.pl-whos',
+      G.el('button.big.pl-who', { onclick: function () {
+        G.S.dauVao = { lv: 0, tv: 0, nghe: 0, doc: 0, noi: null, luc: G.vnNow(), ban: 2, zh: 1, tuChon: 1 };
+        G.S.zhStart = 'zh-py'; G.save();
+        if (G.track) G.track('dau_vao_zh', { lv: 0, tuChon: 1 });
+        close();
+      } }, G.el('b', 'Mới bắt đầu, chưa biết tiếng Trung'), G.el('span', 'Khỏi làm bài đo. Học từ phòng Phát âm: pinyin và 4 thanh, rồi lên HSK 1.')),
+      G.el('button.big.pl-who', { onclick: function () {
+        root.style.display = 'none'; root.innerHTML = ''; G._placementOpen = false;
+        G.openZhPlacement(function () { if (done) done(); }, { first: !opts.lobby });
+      } }, G.el('b', 'Đã học tiếng Trung rồi'), G.el('span', 'Đo trình độ 8–12 phút (Từ vựng, Nghe, Đọc theo cấp HSK) để vào đúng bài, khỏi học lại cái đã biết.'))));
+  }
+  /* Sảnh: thứ tiếng đang học chưa đo trình độ → hỏi như lần đầu (không đổi thứ tiếng) */
+  G.openStartLang = function (lang, cb) {
+    G.openPlacement(cb, lang === 'zh' ? { zhOnly: true, lobby: true } : { first: true, lobby: true });
   };
   /* ---------- lần đầu mở app: ai đang học? (anh Han 17/12/2026: bé 5–6 tuổi vào là học được, người lớn biết bắt đầu từ đâu) ----------
      Bé 4–7 tuổi → Góc của Bé (kid.js), không làm bài kiểm tra. Chưa biết tiếng Anh → Tầng 1 Buổi 1, không làm bài kiểm tra.
      Đã biết ít nhiều → kiểm tra nhanh vốn từ (3 phút) để xếp tầng. */
   function who() {
     screen();
-    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : 'Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
+    var bk = backLang(); if (bk) box.appendChild(bk);
+    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
     var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
     box.appendChild(G.el('div.pl-whos',
       opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
       opt('seedling', 'Mới bắt đầu, chưa biết tiếng Anh', 'Khỏi làm bài kiểm tra. Học từ Tầng 1 · Buổi 1: phát âm và những từ dùng nhiều nhất.', function () { begin('moi'); }),
       opt('target', 'Đã học tiếng Anh rồi', !opts.quick ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
         : 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
-    if (G.cloudReady && G.cloudReady() && !G.cloudUser())
-      box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
+    if (!opts.pickLang) cloudBtn();
   }
   /* bắt đầu không cần bài kiểm tra: ghi trình độ A0 (tự chọn), rồi màn "Bạn bắt đầu ở đây" */
   function st0() { return G.S.be || (G.S.be = {}); }
@@ -68,14 +108,14 @@ var G = window.G || (window.G = {});
       if (!cap2 && b2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { st0().cap = 2; G.save(); begin('be'); } }, 'Bé đã biết màu, số, con vật bằng tiếng Anh? Bắt đầu ở Bé 2 ›'));
       if (cap2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { delete st0().cap; G.save(); begin('be'); } }, 'Bắt đầu lại từ Bé 1'));
       box.appendChild(G.el('p.small.faint', 'Bố mẹ ngồi cùng bé. Bé nói chưa rõ vẫn được khen và đi tiếp, không bị kẹt. Có micro thì máy nghe bé nói, không có thì bố mẹ bấm “Bé nói rồi”.'));
-      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp của bé ›' : 'Tiếp: chọn nhân vật cho bé ›'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp của bé ›' : opts.lobby ? 'Vào học ›' : 'Tiếp: chọn nhân vật cho bé ›'));
     } else {
       var nl = G.nextLesson && G.nextLesson(), st = G.ROADMAP_EN && G.ROADMAP_EN[0];
       head('Bạn bắt đầu ở đây', (st ? st.name : 'Tầng 1 · Nền tảng') + (nl ? ' · ' + nl.label : ''), 'Bắt đầu từ con số 0: phát âm cho chuẩn và những từ, câu dùng nhiều nhất.');
       box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(0).map(function (t) { return G.el('li', t); }))));
       box.appendChild(G.goalCard());
       box.appendChild(G.el('p.small.faint', 'Học được một thời gian, thấy dễ thì làm bài đầu vào ở Sảnh để lên tầng cao hơn. Tiến độ không mất.'));
-      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp ›' : 'Tiếp: chọn nhân vật ›'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp ›' : opts.lobby ? 'Vào học ›' : 'Tiếp: chọn nhân vật ›'));
     }
   }
   function close() {
@@ -614,7 +654,7 @@ var G = window.G || (window.G = {});
     box.appendChild(G.goalCard());
     box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(lv).map(function (t) { return G.el('li', t); }))));
     box.appendChild(G.el('p.small.faint', 'Học khoảng 30 ngày thì làm lại ở Sảnh → “Trình độ đầu vào” để xem mình lên cấp chưa.'));
-    box.appendChild(G.el('button.btn.big1.pl-go' + (moveBtn ? '' : '.seal'), { onclick: close }, opts.school ? 'Vào lớp ›' : opts.first ? 'Tiếp: chọn nhân vật ›' : opts.canSkip ? 'Xong ›' : 'Vào học ›'));
+    box.appendChild(G.el('button.btn.big1.pl-go' + (moveBtn ? '' : '.seal'), { onclick: close }, opts.school ? 'Vào lớp ›' : opts.lobby ? 'Vào học ›' : opts.first ? 'Tiếp: chọn nhân vật ›' : opts.canSkip ? 'Xong ›' : 'Vào học ›'));
   }
   /* bản đồ Brightford của bạn: nơi đã tự lo được (đủ cấp) sáng lên, nơi cần học khoá lại kèm cấp cần đạt */
   function cityMap(lv) {

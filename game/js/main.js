@@ -325,6 +325,7 @@ var G = window.G || (window.G = {});
   var askT = 0;
   /* chọn nhân vật xong: bé vào thẳng Buổi 1 của Góc của Bé; người lớn nghe lời mở đầu, vào thành phố và mở buổi học đầu */
   function afterCreate() {
+    if (G.lang && G.lang() === 'zh') { G.goLobby(); setTimeout(function () { G.goCity('zh'); }, 300); return; }   // học tiếng Trung: ra thẳng Trường Lạc trấn
     if (G.isKid && G.isKid()) { G.goLobby(); setTimeout(function () { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); }, 700); return; }
     // đã làm bài xếp lớp trước khi chọn nhân vật (anh Han 29/12/2026): ra phố luôn, cô Luna và ghim đỏ dẫn làm nhiệm vụ hôm nay
     G.introStory(function () { G.goCity('en'); });
@@ -341,7 +342,8 @@ var G = window.G || (window.G = {});
   function flow() {
     if (!G.S.nhanVat && !G.S.dauVao) {
       // lần đầu (anh Han 29/12/2026): bài xếp lớp (Ai đang học? → bài đầy đủ 5 phần) → tạo nhân vật 3D → lời mở đầu → ra phố làm nhiệm vụ hôm nay
-      G.openPlacement(function () { G.openCreator(afterCreate); }, { first: true });
+      // (anh Han 30/12/2026) chọn thứ tiếng trước: tiếng Anh → Ai đang học? như cũ; tiếng Trung → mới bắt đầu hoặc đo trình độ HSK
+      G.openPlacement(function () { G.openCreator(afterCreate); }, { first: true, pickLang: true });
     } else if (!G.S.nhanVat) {
       // đã làm bài kiểm tra nhưng thoát trước khi chọn nhân vật
       G.openCreator(afterCreate);

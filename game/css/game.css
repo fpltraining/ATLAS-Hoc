@@ -1865,3 +1865,37 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 #play { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* lớp làm mờ mép trời chồng lên bản 3D: trên máy cảm ứng bắt máy trộn lại cả màn mỗi khung (giật), bỏ làm mờ */
 @media (hover: none) { .tilt3d { -webkit-backdrop-filter: none; backdrop-filter: none; } .glare3d { mix-blend-mode: normal; opacity: .7; } }
+
+/* ===== Sảnh một thành phố, Hồ sơ và Cài đặt để riêng (anh Han 30/12/2026) =====
+   đầu trang: logo · nút vào thành phố đang học · hai nút Hồ sơ, Cài đặt; đổi thứ tiếng ở Cài đặt (.lang-card) */
+#lobby .lhero.lhero1 { grid-template-columns: minmax(150px, 260px) 1fr auto; }
+.lhero1 .hero-go { order: 2; }
+.lhero1 .lb-side { order: 3; display: flex; gap: 8px; }
+.lb-sbtn { min-height: 44px; padding: 0 14px; white-space: nowrap; }
+.lb-sbtn.on { border-color: var(--coral); color: var(--coral); box-shadow: inset 0 0 0 1px var(--coral); }
+.lang-card .city-sw { margin: 6px 0 0; }
+.pl-who.pl-lang b, .pl-who b { font-size: 19px; line-height: 1.25; }
+.pl-who > span { font-size: 14.5px; line-height: 1.45; }
+.pl-back { align-self: flex-start; margin-bottom: 4px; min-height: 44px; }
+@media (max-width: 760px) {
+  #lobby .lhero.lhero1 { grid-template-columns: 1fr auto; }
+  .lhero1 .lobby-title { grid-column: auto; justify-self: start; max-width: 200px; order: 1; }
+  .lhero1 .lb-side { order: 2; }
+  .lhero1 .hero-go { order: 3; grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  #lobby .lhero.lhero1 { grid-template-columns: 1fr auto; }
+  .lhero1 .lobby-title { max-width: 150px; }
+  .lhero1 .lb-side { flex-direction: column; gap: 6px; }
+  .lb-sbtn { padding: 0 10px; font-size: 13.5px; }
+}
+@media (max-height: 560px) {
+  #lobby .lhero.lhero1 { grid-template-columns: auto 1fr auto; }
+  .lhero1 .lobby-title { order: 1; }
+  .lhero1 .hero-go { order: 2; grid-column: auto; }
+  .lhero1 .lb-side { order: 3; flex-direction: row; }
+}
+#lobby .sh-card.start-card { display: grid; }
+#lobby .start-card .sh-k, #lobby .start-card .sh-txt > span:last-child { display: block; }
+@media (max-width: 520px) { #lobby .start-card { grid-template-columns: 1fr; } #lobby .start-card .sh-go { width: 100%; } }
+#lobby .lb-sbtn.on { border-color: var(--coral) !important; color: var(--coral) !important; }
