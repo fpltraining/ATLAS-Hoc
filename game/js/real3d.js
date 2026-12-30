@@ -1370,6 +1370,26 @@ var G = window.G || (window.G = {});
     VR.clips[m] = out;
     return out;
   }
+  // The street and indoor renderers maintain different light and shadow arrays.
+  // VRM shader uniforms must not be overwritten by the other WebGL context.
+  var roomMaterials=new WeakMap();
+  function roomMaterial(mt){
+    if(!mt||!mt.isShaderMaterial)return mt;
+    if(roomMaterials.has(mt))return roomMaterials.get(mt);
+    var copy=mt.clone();
+    ['map','shadeTexture','normalMap','rimTexture','sphereAdd','emissiveMap','outlineWidthTexture','receiveShadowTexture','shadingGradeTexture','uvAnimMaskTexture'].forEach(function(k){
+      if(mt[k])copy[k]=mt[k];
+    });
+    copy.shouldApplyUniforms=true;
+    if(copy.updateVRMMaterials)copy.updateVRMMaterials(0);
+    roomMaterials.set(mt,copy);
+    return copy;
+  }
+  function indoorSkin(root){
+    root.traverse(function(m){
+      if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(roomMaterial):roomMaterial(m.material);
+    });
+  }
   function char(L, gx, gy, pk, indoor) {
     var c = { g: indoor ? new THREE.Group() : holder(gx, gy, 0), x: indoor ? 0 : gx * A.U, z: indoor ? 0 : gy * A.U, yaw: 0, want: 0, act: null, acts: {}, sp: 0, blinkT: 1 + Math.random() * 3, L: L };
     c.blob = indoor ? new THREE.Group() : A.blob(0.24); c.blob.position.set(c.x, 0.012, c.z);
@@ -1387,8 +1407,8 @@ var G = window.G || (window.G = {});
       if(c.trunk)c.trunk.scale.x*=1.045;
       c.g.add(o); c.o = o;
       c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
-      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { try { mergeSkin(o); } catch (e) {} tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
-      else tintMats(o, L.m, L);
+      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { try { mergeSkin(o); } catch (e) {} tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); if(indoor)indoorSkin(o); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
+      else {tintMats(o, L.m, L);if(indoor)indoorSkin(o);}
       if (!c.sb) c.sb = springs(v, k.to);
       c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
       o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) { for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { c.face = x; c.blinkI = x.morphTargetDictionary[nm]; } } });

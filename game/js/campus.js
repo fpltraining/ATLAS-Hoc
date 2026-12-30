@@ -146,6 +146,9 @@ var G = window.G || (window.G = {});
         actions.appendChild(link(b.textContent,function(){b.click();}));
       });
     }
+    if(here.city||(here.hall&&here.floor===1)||here.venue==='work'||here.venue==='shop'){
+      actions.appendChild(link('Sau giờ học',plan));
+    }
     actions.appendChild(link('Bạn bè',contacts));
     actions.appendChild(link('Túi đồ',function(){open('bag');}));
     var audio=button(sound.textContent,function(){sound.click();audio.textContent=sound.textContent;});
@@ -290,9 +293,60 @@ var G = window.G || (window.G = {});
     ['Soạn hàng', 'star', 'Lấy đúng món trong đơn', 40, [
       ['A navy jacket','深蓝色外套','Áo khoác xanh đậm'],['White shoes','白鞋','Giày trắng'],['A red skirt','红裙子','Váy đỏ'],['Black trousers','黑裤子','Quần đen'],['A yellow hat','黄帽子','Mũ vàng']]]
   ];
+  function wish(w){
+    return w.wish&&!w.owned[w.wish]?goods[Number(w.wish.slice(1))]:null;
+  }
+  function plan(){
+    var w=wallet(),dlg=el('dialog.h-dialog.h-plan',{'aria-label':'Sau giờ học'});
+    var pick=el('select',{'aria-label':'Món đồ muốn mua'}),view=el('div.h-plan-view');
+    var groups={};
+    function close(){dlg.close();}
+    function route(type){close();G.visitVenue(type);}
+    dlg.appendChild(el('div.hp-head',button('‹ Điện thoại',function(){close();phone();}),el('b','Sau giờ học'),button('Đóng',close)));
+    var clock=G.schoolClock(performance.now());
+    dlg.appendChild(el('p',(clock.t>=78&&clock.t<190?'Đã tan học':'Kế hoạch ngoài giờ')+' · Ví '+w.coins+' xu · '+(w.shifts||0)+' ca đã nhận lương'));
+    pick.appendChild(el('option',{value:''},'Chọn mục tiêu tiết kiệm'));
+    goods.forEach(function(item,i){
+      if(w.owned['h'+i])return;
+      var group=category(item[1]);
+      if(!groups[group]){groups[group]=el('optgroup',{label:group});pick.appendChild(groups[group]);}
+      groups[group].appendChild(el('option',{value:'h'+i},item[0]+' · '+item[5]+' xu'));
+    });
+    function refresh(){
+      view.textContent='';
+      var item=wish(w);
+      if(item){
+        var need=Math.max(0,item[5]-w.coins);
+        var card=el('div.h-line',product(item,Number(w.wish.slice(1))),el('div',el('b',item[0]),
+          el('small',need?'Còn thiếu '+need+' xu':'Đủ tiền mua tại cửa hàng'),
+          el('progress',{value:String(Math.min(item[5],w.coins)),max:String(item[5]),'aria-label':'Xu đã có'})));
+        view.appendChild(card);
+      }
+      if(w.due)view.appendChild(el('p.h-paid','Bạn còn tiền công chưa nhận. Hãy gặp Minh tại quầy việc làm.'));
+      shifts.forEach(function(job){
+        var count=item?Math.max(0,Math.ceil((item[5]-w.coins)/job[3])):0;
+        view.appendChild(el('div.hp-period',el('b',job[0]),job[3]+' xu/ca'+(count?' · cần '+count+' ca':'')));
+      });
+      var shopFirst=item&&w.coins>=item[5]&&!w.due;
+      view.appendChild(el('div.hp-actions',
+        button(w.due?'Đi nhận lương':'Đi làm',function(){route('work');},!shopFirst),
+        button('Đi mua sắm',function(){route('shop');},shopFirst)));
+    }
+    if(wish(w))pick.value=w.wish;
+    pick.onchange=function(){w.wish=pick.value;G.save();refresh();};
+    dlg.appendChild(pick);dlg.appendChild(view);refresh();
+    dlg.addEventListener('close',function(){dlg.remove();});
+    document.body.appendChild(dlg);dlg.showModal();
+  }
   function jobs() {
     var npc='Minh';
     if(wallet().due){payout();return;}
+    var item=wish(wallet());
+    if(item){
+      var missing=item[5]-wallet().coins;
+      if(missing>0)say(item[0]+' · Còn thiếu '+missing+' xu.');
+      else pane.appendChild(button('Đến cửa hàng · '+item[0],function(){box.close();G.visitVenue('shop');},true));
+    }
     say('Minh · Chọn một ca. Giao đủ ba đơn đúng rồi gặp tôi nhận lương.');
     shifts.forEach(function (job) {
       pane.appendChild(el('div.h-line', G.campusIcon(shifts.indexOf(job)), el('div', el('b', job[0]), el('small', job[2])),
@@ -465,7 +519,7 @@ var G = window.G || (window.G = {});
         if (!w.owned[key]) {
           if(bag || !G.atCounter('shop'))return;
           if (w.coins < item[5]) { feedback.textContent = 'Cần thêm ' + (item[5] - w.coins) + ' xu. Vào Việc làm để nhận ca.'; return; }
-          w.coins -= item[5]; w.owned[key]=true;G.save();open('shop');
+          w.coins -= item[5]; w.owned[key]=true;if(w.wish===key)w.wish='';G.save();open('shop');
           pane.insertBefore(el('div.h-paid','Đã cất '+item[0].toLowerCase()+' vào túi.'),pane.firstChild);return;
         }
         if(!bag)return;
@@ -498,7 +552,13 @@ var G = window.G || (window.G = {});
       var title=item[0]+(vehicle(item)&&w.ride===key?' · Đang chọn':'');
       if(part==='decor'&&G.homeDecor()[style]===key)title+=' · Đang đặt';
       if(bag && active && tech)title+=part==='gear'?' · Đang mang':' · Đã lắp';
-      grid.appendChild(el('div.h-item',product(item,index),el('b',title),b));
+      var wanted=!bag&&!owned&&key===w.wish;
+      var tile=el('div.h-item',product(item,index),el('b',title),b);
+      if(wanted){
+        tile.classList.add('h-wanted');
+        tile.insertBefore(el('small','Mục tiêu của bạn'),tile.firstChild);
+        grid.insertBefore(tile,grid.firstChild);
+      }else grid.appendChild(tile);
     });
     var feedback = el('div.h-note', { role: 'status' }); pane.insertBefore(feedback, grid);
   }

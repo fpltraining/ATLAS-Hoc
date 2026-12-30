@@ -2250,3 +2250,13 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 .dorm-rest div{display:flex;gap:7px;flex-wrap:wrap}
 .dorm-rest .h-action:first-child{background:#ffcd79;color:#142033}
 @media(min-width:661px) and (max-width:800px){.hall-nav button{font-size:11px;padding:10px 6px}}
+
+.h-plan{padding:16px;width:min(465px,94vw);font-size:14px}
+.h-plan select{font:inherit;width:100%;padding:11px;border-radius:12px;border:1px solid #557583;background:#163248;color:white}
+.h-plan .hp-period{justify-content:space-between}
+.h-plan .hp-actions{margin-top:8px}
+.h-plan .h-line>div:last-child{display:grid;gap:4px;width:100%;min-width:0}
+.h-plan progress{accent-color:#51d8ac;max-width:100%}
+.h-item.h-wanted{border-color:#f8bf6e}
+.h-wanted small{color:#ffd187;font-weight:700}
+@media(max-height:500px){.h-plan{padding:10px 14px;max-height:96dvh}.h-plan .hp-head,.h-plan p{margin:0 0 6px}.h-plan .hp-period{padding:4px}.h-plan .h-line{padding:5px 10px}.h-plan .h-action{min-height:37px;padding:6px 10px}}

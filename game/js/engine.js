@@ -302,7 +302,18 @@ var G = window.G || (window.G = {});
     return !!(running && scene && scene.venue===type && Math.hypot(P.x-768,P.y-(type==='canteen'?423:471))<128);
   };
   G.visitVenue=function(type){
-    if(!running||!scene||scene.kind!=='city'){G.toast('Ra phố để mở bản đồ.');return;}
+    if(!running||!scene||passage)return;
+    if(scene.venue===type){G.goQuest();return;}
+    if(scene.exit&&(scene.venue==='work'||scene.venue==='shop'||(scene.kind==='hall'&&scene.floor===1))){
+      var from=scene;
+      goTo(from.exit.x,from.exit.y,function(){
+        if(scene!==from||Math.hypot(P.x-from.exit.x,P.y-from.exit.y)>150)return;
+        useExit();
+        if(scene.kind==='city')G.openCityMap(type);
+      },from.exit.label);
+      return;
+    }
+    if(scene.kind!=='city'){G.toast('Ra phố để mở bản đồ.');return;}
     G.openCityMap(type);
   };
   function triggers() {
