@@ -2128,3 +2128,23 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 .h-dialog .rk-card{background:#152641;color:#fff}
 .h-mapspot .h-photo{width:36px}
 @media(max-width:540px){.h-tabs .h-photo{display:block;margin:0 auto 4px}.h-tabs{padding:10px 6px 0;gap:3px}.h-tabs .h-action{font-size:11px}}
+
+#hud-title span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-user{font-size:12px;color:#affff0}
+.h-location{font-size:14px}
+.cm-modal .choose.cm{background:#102036;color:#fff}
+.cm-here{color:#7be5d4;font-size:14px;font-weight:700}
+.cm-side{display:flex;flex-direction:column;min-height:0;min-width:0;gap:6px}
+.cm-side .cm-list{height:auto;flex:1;min-height:0}
+.cm-filter{display:flex;gap:4px;background:#091626;border-radius:12px;padding:4px}
+.cm-filter button{flex:1;font:inherit;font-size:13px;font-weight:700;background:none;color:#cad9eb;border:none;padding:9px 2px;border-radius:9px}
+.cm-filter button[aria-pressed=true]{background:#28516a;color:white}
+.cm-side .cm-dist{background:#102036;color:#9eb6cc;padding:9px 5px}
+.cm-side .cm-row{color:#edf6ff;background:#192f48;font-size:14px}
+.cm-side .cm-row.on{background:#47302a;border-color:#ffa368}
+.cm-number{display:grid;place-items:center;border-radius:50%;border:1px solid #99b5ce;min-width:23px;height:23px;font-size:12px}
+.on .cm-number{background:#bb460d;border-color:white}
+.cm-body{max-height:60vh;grid-template-rows:minmax(0,1fr)}
+.cm-body .cm-map{max-height:100%;min-height:0}
+@media(max-width:600px){.cm-body{grid-template-rows:27vh 30vh;gap:6px}.cm-body .cm-map{height:27vh!important}.cm-here,.cm-info{font-size:12px}}
+@media(max-height:500px){.cm-body{grid-template-columns:1.3fr 1fr;grid-template-rows:minmax(0,1fr);height:calc(100vh - 155px)}.cm-body .cm-map{height:100%!important}.cm-modal .choose.cm{padding:6px 10px;gap:4px}}

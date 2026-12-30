@@ -443,6 +443,7 @@ var G = window.G || (window.G = {});
       plate(b.name, d.ox + b.x, d.oy + b.y + 26, g.userData.pop);
     });
     (s.props || []).forEach(function (p) {
+      if (r3 && d.id==='river_en' && p.flat) return;
       if (p.flat) {   // nằm sát mặt nước / mặt đất (lá sen)
         var fm = new THREE.Mesh(BLOBG, new THREE.MeshLambertMaterial({ map: tex(p.img), transparent: true, alphaTest: 0.4, depthWrite: false }));
         fm.scale.set(p.s * U, 1, p.s * U); fm.position.set((d.ox + p.x) * U, 0.02, (d.oy + p.y) * U); fm.renderOrder = 1; SC.add(fm); FLATS.push({ m: fm, ph: Math.random() * 6 });
@@ -1068,7 +1069,7 @@ var G = window.G || (window.G = {});
       DUCKS.push({ sp: sp, tn: tex('duck_' + k + '.png'), tf: texFlip('duck_' + k + '.png'), y: k === 1 ? 260 : 640, v: (k === 1 ? 1 : -1) * 18, u: 0.3 + k * 0.2, ph: k * 2 });
     }
     if (!r3 && has('fish_jump.png')) { JUMP = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('fish_jump.png'), transparent: true, alphaTest: 0.3 })); JUMP.visible = false; SC.add(JUMP); }
-    if (has('water_sparkle.png')) {   // hai lớp lấp lánh trên lòng sông, chớp tắt xen kẽ
+    if (!r3 && has('water_sparkle.png')) {   // hai lớp lấp lánh trên lòng sông, chớp tắt xen kẽ
       var st = tex('water_sparkle.png'); st.wrapS = st.wrapT = THREE.RepeatWrapping;
       for (var L = 0; L < 2; L++) {
         var cv2 = document.createElement('canvas'); cv2.width = 256; cv2.height = 1024; var x2 = cv2.getContext('2d');

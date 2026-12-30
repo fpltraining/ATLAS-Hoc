@@ -63,6 +63,11 @@ var G = window.G || (window.G = {});
     var from=Math.max(0,startIdx(a));
     return i>=from && G.zhFloorOf(id)===G.zhFloorNow() && a.slice(from,i).every(G.roomPassed);
   };
+  G.zhRequirement=function(id){
+    var next=G.zhNextLesson();
+    if(G.zhFloorOf(id)<G.studyLevel() || allRooms().indexOf(id)<startIdx(allRooms()))return 'Đã vượt qua khi xếp lớp';
+    return next?'Học xong '+next.label+' trước':'Đã hoàn thành chương trình';
+  };
   G.zhNextLesson = function () {
     var a = allRooms(), from = Math.max(0, startIdx(a));
     for (var i = from; i < a.length; i++) if (!G.roomPassed(a[i])) {
@@ -208,11 +213,11 @@ var G = window.G || (window.G = {});
           var m = meta()[id];
           if (m && m.lv && m.lv !== lastLv && st.floor > 1) { lastLv = m.lv; list.appendChild(G.el('h3.zh-lv', 'HSK ' + m.lv)); }
           var p = G.S.phong[id], ok = G.roomPassed(id), open = G.zhClassAllowed(id), exam = !!(G.ZH_CERTS && G.ZH_CERTS[id]);
-          var sub = ok ? 'Đã qua' + (p && !exam ? ' · ' + p.diem + '/10' : '') : open ? (p ? 'Chưa đạt, học lại nhé · ' + p.diem + '/10' : exam ? 'Thi hiểu và nói · đạt là nhận chứng chỉ' : 'Đã mở · bấm để vào học') : exam ? 'Qua hết phòng của tầng để thi' : 'Qua phòng trước để mở';
+          var sub = ok ? 'Đã qua' + (p && !exam ? ' · ' + p.diem + '/10' : '') : open ? (p ? 'Chưa đạt, học lại nhé · ' + p.diem + '/10' : exam ? 'Thi hiểu và nói · đạt là nhận chứng chỉ' : 'Đã mở · bấm để vào học') : G.zhRequirement(id);
           list.appendChild(G.el('button.big.bic.zh-room' + (ok ? '.ok' : '') + (open ? '' : '.lock') + (nl && nl.id === id ? '.cur' : ''), { onclick: function () {
-            if (!open) { G.toast(exam ? 'Qua hết các phòng của tầng rồi thi chứng chỉ nhé.' : 'Qua phòng trước để mở phòng này nhé.'); return; }
+            if (!open) { G.toast(G.zhRequirement(id)); return; }
             G.openLesson(id);
-          } }, G.bigIc(ok ? 'star' : exam ? 'medal' : open ? 'school' : 'lock', G.zhTitleOf(id)), G.el('span', sub)));
+          } }, G.bigIc(ok ? 'star' : exam ? 'medal' : open ? 'school' : 'lock', 'H'+st.floor+' · '+G.zhTitleOf(id)), G.el('span', sub)));
         });
         G.enter([].slice.call(list.querySelectorAll('.zh-room'), 0, 24), { gap: 30, y: 8, dur: 280 });
         var c0 = list.querySelector('.zh-room.cur'); if (c0) setTimeout(function () { try { c0.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);

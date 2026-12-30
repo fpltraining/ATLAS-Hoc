@@ -610,6 +610,59 @@ var G = window.G || (window.G = {});
     });
   }
   var ZONE_DONE = 0, DT_DONE = 0;
+  var willowTime;
+  function willow(d){
+    var T=THREE,U=A.U,root=holder(d.ox,d.oy,0),ch=G.RIVER.ch,verts=[],indices=[],timber=[],rocks=[];
+    slabs([[d.ox,d.oy,d.ox+1536,d.oy+1024]],-.003,'grass');
+    function part(arr,x,y,z,w,h,b,ry){arr.push([x*U,y,z*U,w,h,b,ry]);}
+    function batch(arr,geo,color){
+      var mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color:color}),arr.length),o=new T.Object3D();
+      arr.forEach(function(a,i){
+        o.position.set(a[0],a[1],a[2]);o.scale.set(a[3],a[4],a[5]);o.rotation.y=a[6];o.updateMatrix();mesh.setMatrixAt(i,o.matrix);
+      });
+      mesh.receiveShadow=true;mesh.castShadow=true;mesh.frustumCulled=false;root.add(mesh);
+    }
+    for(var i=0;i<=128;i++){
+      var z=i*8,j=Math.max(0,Math.min(ch.length-2,Math.floor((z-16)/32))),a=ch[j],b=ch[j+1],f=Math.max(0,Math.min(1,(z-a[0])/32));
+      for(var side=1;side<=2;side++){
+        var x=a[side]+(b[side]-a[side])*f;
+        verts.push(x*U,.009,z*U);
+        if(i%2===0 && !G.RIVER.bridges.some(function(br){return z>br[0]-12&&z<br[1]+12;}))
+          part(rocks,x,.012,z,.105+.04*Math.sin(i),.08+.04*Math.cos(i),.19,i*.37);
+      }
+      var n=i*2;if(i)indices.push(n-2,n,n-1,n-1,n,n+1);
+    }
+    var geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(indices);
+    willowTime={value:0};
+    root.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:{t:willowTime},
+      vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 p;uniform float t;void main(){vec2 q=p+0.048*vec2(sin(p.y*6.+t)+cos(p.x*4.-t),sin(p.x*8.+t)+cos(p.y*7.+p.x*4.-t));float a=.8*sin(q.y*34.+t*1.9+sin(q.x*12.+t)*2.5)+.6*sin(q.y*19.-t*1.3+q.x*6.)+.65*cos(q.x*25.+q.y*11.+t*2.);vec3 c=mix(vec3(.06,.29,.32),vec3(.19,.52,.51),.5+.25*a);gl_FragColor=vec4(c+vec3(.28)*smoothstep(1.75,2.,a),1.);}'
+    })));
+    G.RIVER.bridges.forEach(function(br,i){
+      var x=i?800:752,w=232,span=br[1]-br[0];
+      slabs([[d.ox,d.oy+br[0],d.ox+x-w/2,d.oy+br[1]],[d.ox+x+w/2,d.oy+br[0],d.ox+1536,d.oy+br[1]]],.001,'dirt');
+      for(var k=0;k<20;k++)part(timber,x-w/2+(k+.5)*w/20,-.018,br[0]+span/2,w*U/20-.007,.08,span*U,0);
+      [br[0],br[1]].forEach(function(edge){
+        for(var l=-2;l<=2;l++)part(timber,x+l*w/4,.31,edge,.105,.72,.105,0);
+        part(timber,x,.62,edge,w*U,.08,.09,0);part(timber,x,.29,edge,w*U,.042,.05,0);
+      });
+    });
+    var stone=[],shade=[];
+    [0,1024].forEach(function(edge,i){
+      var mid=i?780:795;
+      part(shade,mid,.37,edge,2.24,.74,.12,0);
+      for(var j=-3;j<=3;j++){
+        part(stone,mid+j*26,.79,edge,.385,.24,.59,0);
+        if(Math.abs(j)===3){
+          part(stone,mid+j*26,.34,edge,.45,.68,.62,0);
+          part(stone,mid+j*26,.94,edge,.49,.14,.66,0);
+        }
+      }
+      for(var k=-5;k<=5;k++)part(stone,mid+k*12,.355,edge+(i?-5:5),.045,.71,.05,0);
+    });
+    batch(stone,new T.BoxGeometry(1,1,1),0x68695f);batch(shade,new T.BoxGeometry(1,1,1),0x08191e);
+    batch(timber,new T.BoxGeometry(1,1,1),0x855332);batch(rocks,new T.IcosahedronGeometry(1,0),0x81847c);
+  }
   R3.ground = function (d) {
     if (!G.downtownOn(d.id)) return false;
     var s = d.s, DZ = G.DOWNTOWN[d.id], C = G.country && G.country();
@@ -620,6 +673,7 @@ var G = window.G || (window.G = {});
       slabs(C.blocks.filter(function (b) { return !b.sub; }).map(function (b) { return [b.r[0] - 24, b.r[1] - 24, b.r[2] + 24, b.r[3] + 24]; }), -0.004, 'paving');
       slabs(C.blocks.filter(function (b) { return b.sub; }).map(function (b) { return [b.r[0] - 70, b.r[1] - 70, b.r[2] + 70, b.r[3] + 70]; }), -0.004, 'grass');
     }
+    if(d.id==='river_en' && G.RIVER){willow(d);return true;}
     if (DZ.ground) { splatGround(d, DZ.ground); return true; }
     slabs([[d.ox, d.oy, d.ox + s.w, d.oy + s.h]], 0.0, 'paving');   // vỉa hè, quảng trường cả khu
     roadRun(d.ox, d.ox + s.w, d.oy + DZ.road[0], d.oy + DZ.road[1], d.ox + DZ.cross);
@@ -751,6 +805,7 @@ var G = window.G || (window.G = {});
     mushroom: { f: 'n/mushroom_redGroup.glb', w: 0.7 }, signpost: { f: 'n/sign.glb', h: 1.3 }
   };
   function cityProp(d, p) {
+    if(d.id==='river_en' && /rowboat|reeds/.test(p.img))return true;
     var gx = d.ox + p.x, gy = d.oy + p.y, DZ = G.DOWNTOWN[d.id], north = DZ.road ? p.y < (DZ.road[0] + DZ.road[1]) / 2 : false;
     if (/tree|bush/.test(p.img)) {
       var bush = /bush/.test(p.img), h0 = holder(gx, gy, 0), ht = bush ? p.s * A.U * 0.55 : p.s * A.U * 1.15;
@@ -1865,6 +1920,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
+    if(willowTime)willowTime.value+=dt;
     if(P3 && P3.g) schoolGates.forEach(function(gate){
       var dx=P3.g.position.x-gate.root.position.x,dz=P3.g.position.z-gate.root.position.z;
       var pos=(dx*dx+dz*dz<1.94?1.46:.525)*gate.side;

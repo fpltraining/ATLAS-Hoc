@@ -139,8 +139,14 @@ var G = window.G || (window.G = {});
     box(.645,.53,.085,.91,.64,.03,wood,0,0,0,leaf);
     box(1.12,1,.1,.092,.29,.08,gold,0,0,0,leaf);
     box(1.04,1.03,.17,.24,.055,.067,gold,0,0,0,leaf);
+    var ds=G[G.SCENES[G.navScene()].doors], msg='Được vào';
+    if(!open){
+      msg=zh?(ds[i].level<G.studyLevel()?'Đã qua':'Học xong H'+G.studyLevel()):'Chưa mở';
+      if(!zh)for(var j=0;j<i;j++)if(!G.roomPassed(ds[j].room)){msg='Học xong '+ds[j].label;break;}
+    }
+    inscription(msg,x,2.29,z+.18,1.26,.27,open?'#155e50':'#773b2c','#fff9e8');
     box(x,2.84,z,1.62,.48,.14,gold);
-    inscription(label,x,2.84,z+.075,1.53,.41,open?'#154945':'#5b3932','#fff1c5');
+    inscription('H'+(zh?(G.H_CHINESE[i].level||G.studyLevel()):G.floorOfRoom(G[G.SCENES[G.navScene()].doors][i].room))+' · '+label,x,2.84,z+.075,1.53,.41,open?'#154945':'#5b3932','#fff1c5');
   }
   function build(state) {
     hall=state.sc.kind==='hall'; zh=state.sc.city==='zh'; doors=[]; slide=null; batches={};
