@@ -93,13 +93,13 @@ var G = window.G || (window.G = {});
     var W3 = G.WORLD3D, me = W3 && W3[st.id];
     var M3 = me && G.map3dFor && G.map3dFor(st.id), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao thay tranh giấy
     if (a3 && a3.ok) g.drawImage(a3.img, X(M3.x0 - me.ox), Y(M3.y0 - me.oy), (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
-    else if (me) {
+    else if (me && !M3) {
       for (var id in W3) if (W3.hasOwnProperty(id) && id !== st.id && G.SCENES[id] && G.SCENES[id].bg) {
         var s2 = G.SCENES[id], a2 = G.asset(s2.bg); if (!a2.ok) continue;
         g.drawImage(a2.img, X(W3[id].ox - me.ox), Y(W3[id].oy - me.oy), s2.w * k, s2.h * k);
       }
     }
-    var img = a3 && a3.ok ? null : sceneImage(sc);
+    var img = M3 ? null : sceneImage(sc);
     if (img) g.drawImage(img, 0, 0, img.width, img.height, X(0), Y(0), sc.w * k, sc.h * k);
     // nhà, tiệm, cổng: icon 3D
     var is = Math.max(14, S * 0.15);
@@ -161,6 +161,11 @@ var G = window.G || (window.G = {});
     if (W3[here]) { for (var tid in W3) if (W3.hasOwnProperty(tid) && G.SCENES[tid] && G.SCENES[tid].bg) tiles.push(tid); } else tiles.push(here);
     var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
     tiles.forEach(function (id) { var o = off(id), sc = G.SCENES[id]; X0 = Math.min(X0, o.ox); Y0 = Math.min(Y0, o.oy); X1 = Math.max(X1, o.ox + sc.w); Y1 = Math.max(Y1, o.oy + sc.h); });
+    var pos=G.debugState && G.debugState(),center=off(here);
+    if(pos){
+      X0=Math.min(X0,center.ox+pos.x-100);X1=Math.max(X1,center.ox+pos.x+100);
+      Y0=Math.min(Y0,center.oy+pos.y-100);Y1=Math.max(Y1,center.oy+pos.y+100);
+    }
     function gx(p) { return off(p.scene).ox + p.x; }
     function gy(p) { return off(p.scene).oy + p.y; }
     function close() { window.removeEventListener('resize',draw);if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); document.removeEventListener('keydown', esc); }
@@ -184,7 +189,7 @@ var G = window.G || (window.G = {});
       g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#183049'; g.fillRect(0, 0, Wp, Hp);
       var M3 = W3[here] && G.map3dFor && G.map3dFor(here), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao
       if (a3 && a3.ok) g.drawImage(a3.img, ox + M3.x0 * k, oy + M3.y0 * k, (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
-      else tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
+      else if(!M3) tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
       g.fillStyle='rgba(6,20,37,.44)';g.fillRect(0,0,Wp,Hp);
       var me=G.debugState(),mx=ox+(off(here).ox+me.x)*k,my=oy+(off(here).oy+me.y)*k;
       function dot(x,y,r,bg){
@@ -256,6 +261,8 @@ var G = window.G || (window.G = {});
     filterPlaces(false);window.addEventListener('resize',draw);
     var cur = G.navNow && G.navNow(); if (cur) places.forEach(function (p) { if (p.scene === cur.scene && p.x === cur.x && p.y === cur.y) pick(p); });
     if(typeof preferred==='string')places.forEach(function(p){if(p.venue===preferred)pick(p);});
+    var atlas=G.map3dFor && G.map3dFor(here);
+    if(atlas && !G.asset(atlas.img).ok)G.asset(atlas.img).img.addEventListener('load',draw,{once:true});
     requestAnimationFrame(draw); setTimeout(draw, 300);   // hình khu tải xong thì vẽ lại
     var cd = G.S.caiDat || (G.S.caiDat = {});
     if (!cd.radarHint) { cd.radarHint = 1; G.save(); }

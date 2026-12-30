@@ -345,7 +345,7 @@ G.allowClass=function(id){
    Ra khỏi các tờ bản đồ là đồng cỏ có cây, bụi, đá; đi bộ được tới vòng cảnh xa (núi Đơn R) rồi dừng. Không có người, không có việc.
    Dùng chung cho bản 3D (world3d.js vẽ cây, đá, cảnh xa) và va chạm (engine.js G.blockedWorld). Toạ độ px toàn thành phố (100 px = 1 đơn vị 3D):
    walk = đi được tới cách mép thành phố bao xa, far = vòng cảnh xa đứng ngay sau đó, band = cây, đá rải tới đâu (xa hơn đã chìm trong sương). */
-G.COUNTRY = { walk: 1500, far: 1660, band: 1900, cell: 200 };
+G.COUNTRY = { walk: 2200, far: 2360, band: 2600, cell: 200 };
 /* đường xe chạy nối ra đồng cỏ tới chân trời (anh Han 18/12/2026: xe chạy vào bãi cỏ rồi biến mất, nhìn không thật):
    khu nào có đường thẳng chạm mép ngoài thành phố thì nối dài đường ra tới sau vòng cảnh xa (cây, núi chừa chỗ, xe chạy tiếp rồi khuất trong sương).
    band: dải mặt đường trong tờ bản đồ (px, y), slice: đoạn đường (px, x) cắt từ chính ảnh bản đồ để lặp nối dài.
@@ -369,8 +369,14 @@ G.DOWNTOWN = {
 };
 G.DOWNTOWN_ZONE = 2600;   // vùng phố quanh các khu (px): nhà chặn đường, không cây đồng cỏ, không núi
 /* ảnh bản đồ 3D chụp từ trên cao (tools/art/map3d.mjs tự ghi dòng này): bản đồ nhỏ, Bản đồ thành phố dùng thay tranh giấy khi phố 3D hẳn */
-G.MAP3D = { en: { img: 'map3d_en.webp', x0: -3772, y0: -700, x1: 3772, y1: 2748 } };
-G.map3dFor = function (id) { return G.downtownOn(id) ? G.MAP3D.en : null; };   // G.DOWNTOWN chỉ có các khu Brightford
+G.MAP3D = {
+  en:{img:'town169_en.webp',x0:-3772,y0:-700,x1:3772,y1:2748},
+  zh:{img:'town169_zh.webp',x0:-580,y0:-2560,x1:2198,y1:1536}
+};
+G.map3dFor=function(id){
+  if(G.downtownOn(id))return G.MAP3D.en;
+  return G.real3dOn && G.real3dOn() && /^(oldtown|center|newtown)_zh$/.test(id)?G.MAP3D.zh:null;
+};
 G.downtownOn = function (id) { return !!(G.DOWNTOWN[id] && G.real3dOn && G.real3dOn()); };
 G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có trong game/assets, chưa có thì vòng cảnh xa trống
   zh: ['far_zh_mountains_1.webp', 'far_zh_mountains_2.webp', 'far_zh_terraces.webp', 'far_zh_mountains_3.webp', 'far_zh_pagoda_hill.webp'],
