@@ -1369,21 +1369,32 @@ var G = window.G || (window.G = {});
       if (Math.random() < 0.3) c.base0 = 'phone';
     }
   };
+  /* người đi đường: mưa thì chạy vội tìm chỗ trú (chạy bộ, ít dừng), người chạy gần mình có tiếng bước chân;
+     đếm người quanh mình (9 m) cho tiếng rì rầm nói chuyện ngoài phố (engine.js ambience, G.R3.crowd) */
+  var CROWD = 0, STEPT = 0;
+  R3.crowd = function () { return CROWD; };
   function updateWalk(dt, FX, FZ) {
+    var wet = G.wxNow ? G.wxNow().rain > 0.25 : false, n = 0, best = null, bd = 25;
     WALK.forEach(function (w) {
-      var pdx = FX - w.x, pdz = FZ - w.z, near = pdx * pdx + pdz * pdz < 1.6;
+      var pdx = FX - w.x, pdz = FZ - w.z, d2 = pdx * pdx + pdz * pdz, near = d2 < 1.6, sp = w.speed * (wet ? 2.1 : 1);
       if (w.wait > 0 || near) { w.wait -= dt; w.moving = false; if (near) w.want = Math.atan2(pdx, pdz); }
       else {
         if (!w.goal) { var g = A.freeSpot(w.d), gx = g.x - w.x, gz = g.z - w.z, gl = Math.sqrt(gx * gx + gz * gz); if (gl > 5) { g.x = w.x + gx / gl * 5; g.z = w.z + gz / gl * 5; } w.goal = g; }
         var ex = w.goal.x - w.x, ez = w.goal.z - w.z, el = Math.sqrt(ex * ex + ez * ez);
-        if (el < 0.08) { w.goal = null; w.wait = 1 + Math.random() * 3; w.moving = false; }
-        else if (!A.tryMove(w, ex / el, ez / el, Math.min(el, w.speed * dt))) { w.goal = null; w.wait = 0.3; w.moving = false; }
+        if (el < 0.08) { w.goal = null; w.wait = wet ? 0.2 + Math.random() * 0.4 : 1 + Math.random() * 3; w.moving = false; }
+        else if (!A.tryMove(w, ex / el, ez / el, Math.min(el, sp * dt))) { w.goal = null; w.wait = 0.3; w.moving = false; }
         else { w.moving = true; w.want = Math.atan2(ex, ez); }
       }
       w.g.position.set(w.x, 0, w.z); w.blob.position.set(w.x, 0.012, w.z);
-      play(w, w.moving ? 'walk' : w.base0 || 'idle');
-      if (w.acts.walk) w.acts.walk.timeScale = w.speed / 1.1;
+      var k = w.moving ? (wet && w.acts.jog ? 'jog' : 'walk') : w.base0 || 'idle';
+      play(w, k);
+      if (w.acts[k] && w.moving) w.acts[k].timeScale = k === 'jog' ? sp / 2.3 : w.speed / 1.1;
+      if (d2 < 81) n++;
+      if (wet && w.moving && d2 < bd) { bd = d2; best = w; }
     });
+    for (var i = 0; i < CHARS.length; i++) { var c = CHARS[i]; if (c.npc) { var cx = FX - c.x, cz = FZ - c.z; if (cx * cx + cz * cz < 81) n++; } }
+    CROWD = n;
+    if (best && G.footstep) { STEPT -= dt; if (STEPT <= 0) { STEPT = 0.29; G.footstep('stone', 0.24 * (1 - Math.sqrt(bd) / 5)); } }
   }
 
   /* ---------- xe chạy trên con đường cong của khu Nhà mình (đường tâm đo từ tờ bản đồ, px) ---------- */

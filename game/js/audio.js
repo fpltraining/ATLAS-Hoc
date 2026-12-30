@@ -219,7 +219,7 @@ var G = window.G || (window.G = {});
     for (var i = 1; i <= 5; i++) s.push('step_grass_' + i, 'step_stone_' + i, 'step_wood_' + i);
     for (var j = 0; j < s.length; j++) if (!G.SFX_FILES['sfx_' + s[j]]) G.SFX_FILES['sfx_' + s[j]] = 'sfx/sfx_' + s[j] + '.mp3?v=' + SFXV;
     var a = { birds: 'birds_morning', city: 'city_day', crickets: 'crickets_night', wind: 'wind_storm', rain: 'rain_light', rainHeavy: 'rain_heavy',
-      river: 'river', classroom: 'classroom', shuttle: 'shuttle_drive', cafe: 'cafe', market: 'market', playground: 'playground' };   // cafe, market, playground: tools/sfx/build-amb.py
+      river: 'river', classroom: 'classroom', shuttle: 'shuttle_drive', cafe: 'cafe', market: 'market', playground: 'playground', crowd: 'market' };   // crowd: tiếng người rì rầm ngoài phố (cùng bản ghi đám đông của chợ)   // cafe, market, playground: tools/sfx/build-amb.py
     for (var k in a) if (a.hasOwnProperty(k) && !G.AMB_FILES[k]) G.AMB_FILES[k] = 'sfx/amb_' + a[k] + '.mp3?v=' + SFXV;
   })();
   function muted() { return !!(G.S && G.S.caiDat && G.S.caiDat.amThanh === false); }

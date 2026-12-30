@@ -206,7 +206,7 @@ G.lifeBase = function (L) { var a = []; for (var i = 0; i < L.talks.length; i++)
       place: o.place, npc: { name: o.npc.name, role: o.npc.role || '' }, level: o.level, history: h, said: String(o.said).slice(0, 300) };
   };
   function aiCall(hist, said, cb) {
-    var n = npc(), payload = G.aiTalkBody({ lang: L.lang, place: L.title, npc: n, level: aiLevel(), history: hist, said: said });
+    var n = npc(), payload = G.aiTalkBody({ lang: L.lang, place: L.aiPlace || L.title, npc: n, level: aiLevel(), history: hist, said: said });
     if (G.cloudToken) G.cloudToken(go); else go(null);
     function go(tok) {
       var hd = { 'Content-Type': 'application/json' }, done = false;

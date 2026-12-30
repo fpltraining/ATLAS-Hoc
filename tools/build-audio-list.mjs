@@ -81,7 +81,7 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
 {
   const vm = await import('node:vm');
   const ctx = { console }; ctx.window = ctx; ctx.G = {}; vm.createContext(ctx);
-  for (const f of ['game/data/en_a1.js', 'game/data/en_a1_more.js', 'game/data/en_found.js', 'game/data/en_a2.js', 'game/data/en_a2_more.js', 'game/data/en_b1.js', 'game/data/en_b1_more.js', 'game/data/cert_en.js', 'game/data/final_en.js', 'game/data/life.js', 'game/data/life_morning.js', 'game/data/life_school.js', 'game/data/life_after.js', 'game/data/life_vi.js', 'game/data/life_b1.js', 'game/data/practice_en.js', 'game/data/placement_en.js', 'game/data/pron_en.js', 'game/data/fix_en.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
+  for (const f of ['game/data/en_a1.js', 'game/data/en_a1_more.js', 'game/data/en_found.js', 'game/data/en_a2.js', 'game/data/en_a2_more.js', 'game/data/en_b1.js', 'game/data/en_b1_more.js', 'game/data/cert_en.js', 'game/data/final_en.js', 'game/data/life.js', 'game/data/life_morning.js', 'game/data/life_school.js', 'game/data/life_after.js', 'game/data/life_vi.js', 'game/data/life_b1.js', 'game/data/practice_en.js', 'game/data/placement_en.js', 'game/data/pron_en.js', 'game/data/fix_en.js', 'game/data/phone.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
   const FEM = { kai: 1, emma: 1, lily: 1, rosa: 1, anna: 1, mom: 1, mia: 1, nora: 1, pat: 1, kim: 1, zoe: 1, lee: 1, ivy: 1, grace: 1 };
   // bắt lỗi câu (game/data/fix_en.js): câu đúng
   (ctx.G.FIX_EN || []).forEach((x, i) => add('en', ctx.G.fixSentence(x), alt(i)));
@@ -93,7 +93,8 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
     R.items.forEach((it, i) => { add('en', it.en, alt(i)); add('en', it.ex, alt(i + 1)); });
     if (R.gram) R.gram.ex.forEach(([t], i) => add('en', t, alt(i)));   // câu mẫu ngữ pháp của từng buổi (Nền tảng, Tầng 3, Tầng 4)
   }
-  for (const L of Object.values(ctx.G.LIFE)) {
+  const PHONE_EN = Object.values((ctx.G.PHONE || {}).calls || {});   // cuộc gọi trong điện thoại (data/phone.js), cùng khuôn hội thoại
+  for (const L of Object.values(ctx.G.LIFE).concat(PHONE_EN)) {
     if (L.lang !== 'en') continue;
     // câu có tên người chơi: tạo cho cả 3 nhân vật có sẵn (Han, Minh, Kai)
     for (const t of L.talks) for (const u of t.turns) for (const nm of ['Han', 'Minh', 'Kai']) {
@@ -199,10 +200,10 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
 {
   const vm = await import('node:vm');
   const ctx = { console }; ctx.window = ctx; ctx.G = {}; vm.createContext(ctx);
-  for (const f of ['game/data/zh_hsk1.js', 'game/data/zh_found.js', 'game/data/zh_c1.js', 'game/data/zh_c2.js', 'game/data/zh_c3.js', 'game/data/zh_c4.js', 'game/data/zh_c5.js', 'game/data/life_zh.js', 'game/data/zh_exam.js', 'game/data/free_zh.js']) {
+  for (const f of ['game/data/zh_hsk1.js', 'game/data/zh_found.js', 'game/data/zh_c1.js', 'game/data/zh_c2.js', 'game/data/zh_c3.js', 'game/data/zh_c4.js', 'game/data/zh_c5.js', 'game/data/life_zh.js', 'game/data/zh_exam.js', 'game/data/free_zh.js', 'game/data/phone.js']) {
     if (fs.existsSync(path.join(ROOT, f))) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
-  const FEMZ = { wang: 1, lin: 1, nainai: 1, xiaomei: 1, zhou: 1 };
+  const FEMZ = { wang: 1, lin: 1, nainai: 1, xiaomei: 1, zhou: 1, mama: 1 };
   for (const R of Object.values(ctx.G.ROOMS || {})) {
     if (R.lang !== 'zh') continue;
     const sx = FEMZ[R.teacher] ? 'f' : 'm';
@@ -210,7 +211,7 @@ if (fs.existsSync(path.join(ROOT, 'data-src/pron-audio.json'))) {
     (R.items || []).forEach((it, i) => { add('zh', it.zh); add('zh', it.ex, alt(i)); });
     (R.grams || (R.gram ? [R.gram] : [])).forEach((g) => g.ex.forEach(([t], i) => add('zh', t, alt(i))));
   }
-  for (const L of Object.values(ctx.G.LIFE || {})) {
+  for (const L of Object.values(ctx.G.LIFE || {}).concat(Object.values((ctx.G.PHONE || {}).calls || {}))) {
     if (L.lang !== 'zh') continue;
     for (const t of L.talks) for (const u of t.turns) for (const nm of ['Han', 'Minh', 'Kai']) {
       add('zh', u.npc.replace(/\{name\}/g, nm), FEMZ[L.npc] ? 'f' : 'm');
