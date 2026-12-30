@@ -42,6 +42,55 @@ var G = window.G || (window.G = {});
     sound.textContent = G.musicOn() ? '♫ Nhạc bật' : '♫ Bật nhạc';
     sound.setAttribute('aria-pressed', String(G.musicOn()));
   }
+  function phone(){
+    var here=G.phoneLocation(),lesson=G.nextLesson(),zh=G.lang()==='zh';
+    var panel=el('dialog.h-dialog.h-phone',{'aria-label':'Điện thoại sinh viên'});
+    var clock=el('b.hp-clock'),period=el('strong'),left=el('small'),rows=[];
+    var times=[['06:00','Đến trường'],['08:00','Vào lớp'],['11:34','Giờ học'],['12:00','Nghỉ trưa'],['13:30','Học chiều'],['14:31','Tan học'],['18:30','Nghỉ tối']];
+    function close(){panel.close();}
+    function link(title,action,main){
+      return button(title,function(){close();action();},main);
+    }
+    var schedule=el('div.hp-day',el('div.hp-now',period,left));
+    times.forEach(function(pair){
+      var row=el('div.hp-period',el('b',pair[0]),pair[1]);
+      rows.push(row);schedule.appendChild(row);
+    });
+    function update(){
+      var c=G.schoolClock(performance.now()),t=c.t;
+      var i=t<34?1:t<38?2:t<73?3:t<78?4:t<120?5:t<190?6:0;
+      var seconds=Math.ceil([240,34,38,73,78,120,190][i]-t);
+      clock.textContent=('0'+Math.floor(c.hour)).slice(-2)+':'+('0'+Math.floor(c.hour%1*60)).slice(-2);
+      period.textContent=times[i][1];
+      left.textContent='Còn '+seconds+' giây';
+      rows.forEach(function(row,k){row.classList.toggle('active',i===k);});
+    }
+    var head=el('div.hp-head',el('div',clock,el('small','H'+G.studyLevel()+' · '+(zh?'Tiếng Trung':'Tiếng Anh'))),
+      button('Đóng',close));
+    var card=el('div.hp-class',el('small',zh?'课程表 · LỊCH HỌC':'TIMETABLE · LỊCH HỌC'),
+      el('strong',lesson?'Tầng '+lesson.floor+' · '+lesson.label:'Đã học hết các phòng hiện có'));
+    if(lesson&&lesson.teacher)card.appendChild(el('span',lesson.teacher));
+    var actions=el('div.hp-actions');
+    if(lesson&&(here.city||here.hall||['flat','library','canteen'].indexOf(here.venue)>=0)){
+      actions.appendChild(link('Đến lớp',G.schoolTrip,true));
+    }
+    if(here.city)actions.appendChild(link('Bản đồ',function(){G.openCityMap();}));
+    else if(here.hall){
+      var buttons=document.querySelectorAll('#hall-nav button');
+      Array.prototype.forEach.call(buttons,function(b){
+        actions.appendChild(link(b.textContent,function(){b.click();}));
+      });
+    }
+    actions.appendChild(link('Túi đồ',function(){open('bag');}));
+    var audio=button(sound.textContent,function(){sound.click();audio.textContent=sound.textContent;});
+    actions.appendChild(audio);
+    var side=el('div.hp-side',el('div.hp-place',el('small','VỊ TRÍ HIỆN TẠI'),el('b',here.name)),card,actions);
+    panel.appendChild(head);panel.appendChild(el('div.hp-body',schedule,side));
+    document.body.appendChild(panel);update();
+    var timer=setInterval(update,500);
+    panel.addEventListener('close',function(){clearInterval(timer);panel.remove();});
+    panel.showModal();
+  }
   G.campusHud = function (kind) {
     if (!hud) {
       sound = button('', function () {
@@ -50,13 +99,14 @@ var G = window.G || (window.G = {});
       });
       sound.setAttribute('aria-label', 'Nhạc khi đi phố');
       hud = el('div.h-tools', button('Túi đồ', function () { open('bag'); }),
-        sound);
+        sound,button('Điện thoại',phone));
       leap = button('Nhảy', G.jump);
       leap.id = 'h-jump'; leap.title = 'Nhảy (phím cách)';
       leap.addEventListener('touchstart', function (e) { e.preventDefault(); G.jump(); }, { passive: false });
       document.getElementById('play').appendChild(leap);
       document.getElementById('play').appendChild(hud);
     }
+    hud.classList.toggle('hp-hall',kind==='hall');
     hud.hidden = kind !== 'city' && kind !== 'hall' && kind !== 'venue';
     leap.hidden = hud.hidden && kind !== 'classroom';
     refreshMusic();

@@ -1448,6 +1448,11 @@ var G = window.G || (window.G = {});
     for (var i = 0; i < town.length; i++) if (Math.hypot(town[i].x - P.x, town[i].y - P.y) < 125) return 'Sinh viên';
     return '';
   };
+  G.phoneLocation=function(){
+    var loc=document.querySelector('#hud-title .h-location');
+    return {name:loc?loc.textContent.replace(/ · [0-9]{2}:[0-9]{2}$/,''):scene.title,
+      city:scene.kind==='city',hall:scene.kind==='hall',floor:scene.floor,venue:scene.venue};
+  };
   G.navScene = function () { return sceneId; };
   G.navNow = function () { return nav; };
   G.navTo = function (p,fromMap) {
