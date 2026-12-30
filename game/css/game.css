@@ -1886,7 +1886,7 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 520px) {
   #lobby .lhero.lhero1 { grid-template-columns: 1fr auto; }
   .lhero1 .lobby-title { max-width: 150px; }
-  .lhero1 .lb-side { flex-direction: column; gap: 6px; }
+  .lhero1 .lb-side { flex-direction: row; gap: 6px; align-items: center; }
   .lb-sbtn { padding: 0 10px; font-size: 13.5px; }
 }
 @media (max-height: 560px) {
@@ -1899,3 +1899,8 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 #lobby .start-card .sh-k, #lobby .start-card .sh-txt > span:last-child { display: block; }
 @media (max-width: 520px) { #lobby .start-card { grid-template-columns: 1fr; } #lobby .start-card .sh-go { width: 100%; } }
 #lobby .lb-sbtn.on { border-color: var(--coral) !important; color: var(--coral) !important; }
+
+/* Logo H (anh Han 30/12/2026: thay logo ConnectLife bằng khiên chữ H, bỏ chữ ConnectLife) */
+#lobby .lhero1 .lobby-title { width: auto !important; max-width: none !important; height: 60px; justify-self: start; border-radius: 14px; }
+@media (max-width: 760px), (max-height: 560px) { #lobby .lhero1 .lobby-title { height: 46px; border-radius: 11px; } }
+.sp-title { width: min(30vw, 200px) !important; border-radius: 22%; }

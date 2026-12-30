@@ -147,7 +147,7 @@ var G = window.G || (window.G = {});
     // (anh Han 30/12/2026) chỉ hiện thành phố của thứ tiếng đang học; đổi thứ tiếng ở Cài đặt. Hồ sơ, Cài đặt là hai nút riêng góc phải
     var sideBtns = [];
     root.appendChild(G.el('header.lhero.lhero1',
-      G.el('img.lobby-title', { src: G.assetUrl('lobby_title.png'), alt: 'ConnectLife · Kết nối cuộc sống' }),
+      G.el('img.lobby-title', { src: G.assetUrl('app_logo.png'), alt: 'Logo H' }),
       G.el('div.lb-side', [['me', 'Hồ sơ'], ['set', 'Cài đặt']].map(function (t) {
         var b = G.el('button.btn.sm.ghost.lb-sbtn' + (G._lobbyTab === t[0] ? '.on' : ''), { 'aria-pressed': G._lobbyTab === t[0] ? 'true' : 'false', onclick: function () { showTab(G._lobbyTab === t[0] ? 'home' : t[0]); } }, t[1]);
         b._k = t[0]; sideBtns.push(b); return b;
