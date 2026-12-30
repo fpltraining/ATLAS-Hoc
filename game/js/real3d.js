@@ -1618,6 +1618,28 @@ var G = window.G || (window.G = {});
     if(c.sb) for(var i=0;i<c.sb.length;i++) c.sb[i].update(dt);
   };
   // Each swing crosses two treads, while the other foot stays planted.
+  R3.carryTray=function(c,tray,x){
+    tray.quaternion.copy(c.g.quaternion);
+    tray.position.set(-x,.12,.39-6.75).applyQuaternion(c.g.quaternion);
+    tray.position.x+=c.g.position.x;tray.position.z+=c.g.position.z;
+    if(!c.mix)return;
+    c.g.updateMatrixWorld(true);
+    for(var j=0;j<2;j++){
+      var sign=j?-1:1,arm=8+j*3,L=c.legs;
+      var wrist=new THREE.Vector3(sign*.28,.94,.34).applyQuaternion(c.g.quaternion);
+      wrist.x+=c.g.position.x;wrist.z+=c.g.position.z;
+      ik(c,L[arm],L[arm+1],L[arm+2],wrist,sign*.55,-1,-.37);
+    }
+  };
+  R3.eatPose=function(c,t){
+    if(!c.mix||!c.seatK)return;
+    var L=c.legs,v=c.seatK,beat=.5-.5*Math.cos(t*2.78),k=beat*beat*(3-2*beat);
+    L[15].rotateX(-.12*v*(1-k));
+    c.g.updateMatrixWorld(true);
+    var wrist=new THREE.Vector3(-.11+.07*k,.99+.26*k,.43-.28*k).applyQuaternion(c.g.quaternion);
+    wrist.x+=c.g.position.x;wrist.z+=c.g.position.z;
+    ik(c,L[11],L[12],L[13],L[13].getWorldPosition(new THREE.Vector3()).lerp(wrist,v),-.35,-1,-.48);
+  };
   R3.pressLift=function(c,a){
     if(!c.mix)return;
     var L=c.legs,t=Math.min(1,a.t/a.duration),blend=Math.min(1,Math.sin(Math.PI*t)*1.22);

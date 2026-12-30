@@ -101,6 +101,47 @@ var G = window.G || (window.G = {});
     body.appendChild(button('Hội thoại ở Trường Lạc trấn',G.openZhTalks));
   };
   function say(msg) { pane.appendChild(el('p.h-note', msg)); }
+  var meals=[
+    ['Cơm rau','Vegetable rice','蔬菜饭',0,0x699842],
+    ['Cơm gà','Chicken rice','鸡肉饭',8,0xc26f38],
+    ['Cơm cá','Fish and rice','鱼肉饭',10,0xe69570]
+  ];
+  ['en','zh'].forEach(function(lang){
+    G.SCENES['canteen_'+lang]={
+      kind:'venue',venue:'canteen',city:lang,title:lang==='zh'?'Căng tin · 食堂':'Căng tin · Dining hall',
+      w:1536,h:1024,bg:'h_hall.webp',walk:{x0:89,x1:1430,y0:170,y1:950},
+      spawn:{x:768,y:812,dir:'up'},exit:{x:768,y:932,label:'Về sảnh tầng 1',to:{cafeteria:true}},
+      blocks:[[190,40,1340,358],[130,545,609,754],[923,545,1393,754]]
+    };
+  });
+  G.mealTray=function(){
+    var id=wallet().lunch;
+    return typeof id==='number'?meals[id]||null:null;
+  };
+  G.finishLunch=function(){
+    if(!G.mealTray())return;
+    delete wallet().lunch;G.save();G.toast('Đã dùng xong bữa. Chúc bạn học tốt!');
+  };
+  G.lunchMenu=function(){
+    if(!G.atCounter('canteen'))return;
+    if(G.mealTray()){G.toast('Đã có khay. Đến chỗ ngồi bên trái để ăn.');return;}
+    var w=wallet(),zh=G.lang()==='zh',ticket=el('dialog.h-dialog',{'aria-label':'Căng tin'});
+    function close(){ticket.close();}
+    ticket.addEventListener('close',function(){if(ticket.parentNode)ticket.parentNode.removeChild(ticket);});
+    var msg=el('p.h-note',{role:'status'},'Chọn một phần. Mỗi lần chỉ nhận một khay.');
+    ticket.appendChild(el('div.h-banner',G.campusIcon(3),el('h2',zh?'食堂 · Thực đơn':'Dining hall · Thực đơn'),el('b.h-balance',w.coins+' xu'),button('Đóng',close)));
+    var body=el('div.h-content',msg);ticket.appendChild(body);
+    meals.forEach(function(m,i){
+      var option=button(m[3]?m[3]+' xu':'Miễn phí',function(){
+        if(!ticket.open||!G.atCounter('canteen')||G.mealTray())return;
+        if(w.coins<m[3]){msg.textContent='Thiếu '+(m[3]-w.coins)+' xu. Bạn có thể chọn cơm rau miễn phí.';return;}
+        w.coins-=m[3];w.lunch=i;G.save();close();G.toast('Đã nhận '+m[0].toLowerCase()+'. Bấm Đi để tới bàn.');
+      },true);
+      var art=el('span.meal-bowl');art.style.setProperty('--meal','#'+m[4].toString(16));
+      body.appendChild(el('div.h-line',art,el('div.meal-name',el('b',m[zh?2:1]),el('small',m[0])),option));
+    });
+    document.body.appendChild(ticket);ticket.showModal();
+  };
   var shifts = [
     ['Pha chế', 'coffee', 'Chọn đúng đồ khách gọi', 30, [
       ['Iced tea','冰茶','Trà đá'],['Hot coffee','热咖啡','Cà phê nóng'],['Milk tea','奶茶','Trà sữa'],['Orange juice','橙汁','Nước cam'],['Warm water','温水','Nước ấm']]],

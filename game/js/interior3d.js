@@ -158,6 +158,86 @@ var G = window.G || (window.G = {});
     skyLight.color.setHex(darkness>.55?0xb5c4f0:0xfff5eb);
     homeLights.forEach(function(l){l.intensity=.12+darkness*1.54;});
   }
+  var trays=[];
+  function diningRoom(){
+    var pine=zh?0x963d2f:0x1a594f,tile=0xece3cd;
+    box(7.65,2.31,.63,11.8,3.27,.15,pine);
+    inscription(zh?'食 堂   /   午 餐':'CAMPUS   /   LUNCH',7.68,3.18,.76,4.8,.5,'#173f3e','#fff2ca');
+    [3.85,7.68,11.51].forEach(function(x,i){
+      var title=(zh?['蔬菜饭','鸡肉饭','鱼肉饭']:['Vegetable rice','Chicken rice','Fish and rice'])[i];
+      box(x,2.23,.78,3.27,.95,.13,oak);
+      inscription(title,x,2.24,.86,3.13,.77,'#273938','#fff4d8');
+      box(x,.53,2.89,3.79,1.03,.93,pine);
+      box(x,1.095,2.89,3.82,.11,1.08,tile);
+      for(var j=-1;j<=1;j++){
+        var dx=x+j*.93;
+        box(dx,1.18,2.85,.8,.1,.56,steel);
+        box(dx,1.24,2.85,.71,.045,.48,[0x82a746,0xe7b254,0xcf6f39][j+1]);
+        for(var k=0;k<5;k++)piece('leaf',dx+.23*Math.sin(k*2),1.281,2.85+.12*Math.cos(k*2),.23,.115,.18,[0xa5bf51,0xf1cb82,0xaa4f25][j+1]);
+      }
+      [-1,1].forEach(function(side){box(x+side*1.74,1.55,2.57,.044,.89,.044,steel);});
+      box(x,1.99,2.72,3.64,.073,.62,wood);
+      box(x,1.94,2.91,3.54,.023,.09,0xffdda3);
+      box(x,.45,3.37,3.65,.67,.064,oak);
+      for(k=0;k<8;k++)box(x-1.55+k*.44,.45,3.42,.025,.67,.02,wood);
+    });
+    [3.76,11.58].forEach(function(x){
+      box(x,.767,6.42,4.28,.117,1.22,oak);
+      [-1,1].forEach(function(q){
+        box(x+1.72*q,.38,6.42,.083,.74,.96,steel);
+        box(x+1.72*q,.08,6.42,.39,.075,1.06,steel);
+      });
+      [-1.39,0,1.39].forEach(function(k){
+        chair({x:(x+k)*100,y:760,c:'g'},false);
+        box(x+k,.832,6.56,.83,.011,.63,pine);
+      });
+      piece('pot',x,.959,6.02,.14,.27,.14,white);
+      for(var j=0;j<3;j++)piece('leaf',x+(j-1)*.068,1.17,6.02,.12,.23,.055,green,0,0,j-.95);
+    });
+    [2.37,10.19,12.97,5.15].forEach(function(x,i){
+      var g=group();trays.push(g);g.visible=false;
+      box(x,.848,6.75,.75,.023,.49,0xb57440,0,0,0,g);
+      piece('pot',x,.91,6.78,.345,.108,.345,white,0,0,0,g);
+      piece('leaf',x,.984,6.78,.33,.095,.31,0xfff4d9,0,0,0,g);
+      var food=i===3&&G.mealTray()?G.mealTray()[4]:[0x78a646,0xc26f38,0xe69570][i%3];
+      for(var n=0;n<4;n++)piece('leaf',x+.081*Math.sin(n*2),1.024,6.78+.071*Math.cos(n*2),.115,.052,.093,food,0,0,0,g);
+      piece('pot',x+.25,.968,6.65,.14,.206,.14,0x92c7ce,0,0,0,g);
+    });
+    plant(1.07,2.77,1.46);plant(14.5,2.77,1.46);
+  }
+  // The same timetable drives the route on either side of each doorway.
+  function lunchRoute(t,i){
+    if(i<1||i>3)return -1;
+    var elapsed=t-38-(i-1)*1.55;
+    return elapsed>=0&&elapsed<32?elapsed:-1;
+  }
+  function diners(s,t,dt){
+    actor('cook',7.68,1.97,'down',false,false,0,0,dt,'mai');
+    for(var i=1;i<=3;i++){
+      var u=lunchRoute(t,i),q=Math.min(u,32-u),tray=trays[i-1];
+      tray.visible=u>=11&&u<=20.3;
+      tray.position.set(0,0,0);tray.quaternion.identity();
+      if(q<7.6)continue;
+      var x=[0,2.37,10.19,12.97][i],look=G.SEATS.classroom_en.mates[i-1].n,id='roster-'+look+'-'+i;
+      if(u<16||q<11.7){
+        var p;
+        if(u<10.4)p=pathAt([[7.68,10.67],[7.44,8.4],[7.44,4.14]],(u-7.6)/2.8);
+        else if(u<11)p=[7.44,4.14,'up'];
+        else if(u<16){
+          p=pathAt([[7.44,4.14],[8.32,4.7],[8.32,8.47],[x,8.47],[x,7.28]],(u-11)/5);
+        }else p=pathAt([[x,7.28],[x,8.47],[7.68,8.58],[7.68,10.67]],1-(q-7.6)/4.1);
+        var walker=actor(id,p[0],p[1],p[2],u<10.4||u>=11,false,0,i,dt,look);
+        if(u>=11&&u<16)G.R3.carryTray(walker,tray,x);
+      }else{
+        var c=actor(id,x,7.28,'up',false,true,0,i,dt,look);
+        G.R3.eatPose(c,u+i);
+      }
+    }
+    var mine=trays[3];
+    mine.visible=!!G.mealTray();
+    if(s.lunch){mine.position.set(0,0,0);mine.quaternion.identity();}
+    else if(mine.visible)G.R3.carryTray(cast.me,mine,5.15);
+  }
   function apartment(state){
     var ink=zh?0x943c2e:0x28585c,cloth=G.homeColor('sofa',zh?0x916047:0x537a80);
     var rug=G.homeColor('rug',zh?0x9f4433:0x3e6866),cover=G.homeColor('bed',zh?0xba6946:0x365777);
@@ -294,7 +374,9 @@ var G = window.G || (window.G = {});
       box(15.25,2.28,z+1.5+i*1.95,.08,1.1,1.23,oak);
       box(15.18,2.28,z+1.5+i*1.95,.08,.98,1.1,0x477579);
     }
-    if(state.sc.venue==='flat')apartment(state);
+    trays=[];
+    if(state.sc.venue==='canteen')diningRoom();
+    else if(state.sc.venue==='flat')apartment(state);
     else if(state.sc.venue){
       var shop=state.sc.venue==='shop';
       box(7.68,2.25,z+.11,8.3,2.62,.19,shop?0x183c42:0x26394e);
@@ -335,6 +417,10 @@ var G = window.G || (window.G = {});
         }
         entrance(dx,Math.max(z+.12,dz+.02),d.label,state.hint(i),i,floor);
       });
+      if(floor===1){
+        box(10.5,.012,9.32,2.16,.025,.9,green);
+        [-1,1].forEach(function(v){box(10.5+.14*v,.038,9.3,.32,.019,.05,gold,0,v*.5);});
+      }
       var xe=14.14;
       // Recessed lift car with a flush sill, illuminated ceiling and brass handrails.
       box(xe,1.3,z-1.84,2.09,2.65,.12,steel);
@@ -486,17 +572,20 @@ var G = window.G || (window.G = {});
   function schoolDay(s,now,dt,busy) {
     var clock=G.schoolClock(now),t=clock.t,cycle=clock.day;
     var phase=t<34?0:t<78?1:t<120?2:t<190?3:4;
-    var sec=Math.ceil([34,78,120,190,240][phase]-t);
+    var lunch=t>=38&&t<73;
+    var sec=Math.ceil((lunch?73:t>=34&&t<38?38:[34,78,120,190,240][phase])-t);
+    if(lunch)phase=5;
     if(!periodLabel){
       periodLabel=document.createElement('div');periodLabel.className='school-period';
       canvas.parentNode.appendChild(periodLabel);
     }
     periodLabel.hidden=false;
-    var label=['Đến lớp','Giờ học','Tan học','Nghỉ tối','Sáng · Đến trường'][phase]+' · '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
+    var label=['Đến lớp','Giờ học','Tan học','Nghỉ tối','Sáng · Đến trường','Nghỉ trưa'][phase]+' · '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
     if(periodLabel.textContent!==label)periodLabel.textContent=label;
-    if(lastPeriod!=null && phase!==lastPeriod && (phase===1||phase===2) && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
+    if(lastPeriod!=null && phase!==lastPeriod && (phase===1||phase===2||phase===5) && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
     lastPeriod=phase;
     var lift={door:0},floor=+s.floor||1, seats=G.SEATS.classroom_en;
+    if(s.sc.venue==='canteen'){diners(s,t,dt);return lift;}
     if(t>=120)return lift;
     var door=hall && (doors.find(function(d){return d.open;})||doors[0]);
     var teacher=hall?(door && G.ROOM_TEACHER[s.doors[door.i].room]):s.teacher;
@@ -544,6 +633,15 @@ var G = window.G || (window.G = {});
       var mate=seats.mates[i-1],look=i?mate.n:teacher,id='roster-'+look+'-'+i;
       var trip=G.commuteTimes(i),enter=trip.arrive+5,exit=trip.depart-5,leave=exit-7;
       var out=t>=exit;
+      var u=floor===1?lunchRoute(t,i):-1,q=Math.min(u,32-u);
+      if(hall&&u>=0){
+        if(q>=4&&q<7.6){
+          if(q<5.1)door.traffic=true;
+          var lunchPath=[[door.x,door.z-.25],[door.x,6.62],[10.5,7.33],[10.5,10.76]];
+          walk(id,look,i,u<16?lunchPath:lunchPath.reverse(),u<16?(q-4)/3.6:1-(q-4)/3.6);
+        }
+        continue;
+      }
       if(hall){
         var delta=out?t-exit:enter-t;
         if(delta<0)continue;
@@ -559,6 +657,10 @@ var G = window.G || (window.G = {});
         var aisle=x<7.4?5.9:9.55;
         var route=[[7.68,10.94],[7.68,8.47],[aisle,8.47],[aisle,z+(i?.45:0)],[x,z+(i?.45:0)],[x,z]];
         if(!i)route.pop();
+        if(u>=0){
+          if(q<4)walk(id,look,i,u<16?route.reverse():route,u<16?q/4:1-q/4);
+          continue;
+        }
         if(t<enter+7)walk(id,look,i,route,(t-enter)/7);
         else if(!i && t>=51 && t<67){
           var faculty=[[x,z],[6.84,2.35],[6.84,1.57],[5.82,1.57]];
@@ -604,7 +706,7 @@ var G = window.G || (window.G = {});
         renderer.setSize(w,h,false); camera.aspect=w/h;camera.updateProjectionMatrix();
       }
       var now=performance.now(),dt=Math.min(.075,(now-last)/1000||.016);last=now;
-      var tag=s.id+s.room+'-'+s.floor+(s.sc.venue==='flat'?JSON.stringify(G.homeDecor()):''), fresh=tag!==key;
+      var tag=s.id+s.room+'-'+s.floor+(s.sc.venue==='canteen'?String(G.mealTray()):'')+(s.sc.venue==='flat'?JSON.stringify(G.homeDecor()):''), fresh=tag!==key;
       if (cast.me && cast.me.outfit!==JSON.stringify(G.S.ngoai)) {
         scene.remove(cast.me.g); delete cast.me;
       }
@@ -613,7 +715,12 @@ var G = window.G || (window.G = {});
       var x=s.p.x/100,z=s.p.y/100;
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
       if(slide)slide.position.z=s.offset/100;
-      var hero=actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat||s.sofa,0,0,dt);
+      var hero=actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat||s.sofa||!!s.lunch,0,0,dt);
+      if(s.sc.venue==='canteen'&&hero.seatK){
+        hero.g.position.x+=(5.15-x)*hero.seatK;
+        hero.g.position.z+=(7.28-z)*hero.seatK;
+        G.R3.eatPose(hero,s.lunch);
+      }
       if(s.sc.venue==='flat'&&hero.seatK){
         var blend=hero.seatK;
         hero.g.position.x+=(3.91-x)*blend;
@@ -621,7 +728,7 @@ var G = window.G || (window.G = {});
         hero.g.position.y+=.12*blend;
       }
       var ride=s.transit && s.transit.lift?s.transit:null,steps=s.transit && s.transit.stairs?s.transit:null;
-      var traffic=!s.sc.venue && schoolDay(s,now,dt,ride||steps);
+      var traffic=(!s.sc.venue||s.sc.venue==='canteen') && schoolDay(s,now,dt,ride||steps);
       if(!traffic && periodLabel)periodLabel.hidden=true;
       if(hall){
         var cabin=ride||traffic;
@@ -635,7 +742,7 @@ var G = window.G || (window.G = {});
       }
       if(!hall||G.schoolClock(now).t<120)s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
       s.people.forEach(function(p,i){actor(p.npc,p.x/100,p.y/100,p.pdir||p.dir,p.pmov,false,0,i,dt);});
-      if(s.sc.venue&&s.sc.venue!=='flat'){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
+      if(s.sc.venue&&s.sc.venue!=='flat'&&s.sc.venue!=='canteen'){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
       if(!hall)lecture+=dt;
       doors.forEach(function(d){var a=d.traffic || d.open && Math.hypot(d.x-x,d.z-z)<1.14?1.19:0;d.g.rotation.y+=(a-d.g.rotation.y)*(1-Math.exp(-dt*7));});
       var k=fresh?1:1-Math.exp(-dt*7.5), wide=Math.min(1.38,Math.max(1,1.16/camera.aspect));

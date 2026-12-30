@@ -2036,6 +2036,9 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 .h-note {color:#bcd0e9;line-height:1.5;font-size:14px}
 .h-order {font-size:26px;margin:12px 4px;color:#ffdc93}
 .h-paid {padding:13px;background:#104139;color:#92f1d3;border-radius:14px}
+.meal-name{flex:1;min-width:0}.meal-name small{display:block;color:#c9d9de}
+.meal-bowl{width:42px;height:21px;background:#faf3da;border-radius:5px 5px 22px 22px;box-shadow:inset 0 -5px #d2c8b8;margin-top:12px}
+.meal-bowl:before{content:"";display:block;background:var(--meal);border:3px solid #fff5e3;height:12px;border-radius:50%;transform:translateY(-10px)}
 .h-categories{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
 .h-categories .h-action{font-size:12px;min-height:36px;padding:6px 10px}
 .h-swatch{display:grid;place-items:center;width:100%;border-radius:12px;background:linear-gradient(135deg,#fff6e1,#ccdceb)}
