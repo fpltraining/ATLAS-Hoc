@@ -731,6 +731,34 @@ var G = window.G || (window.G = {});
     [-1,1].forEach(function(v){ box(out.x/100+.14*v,.04,out.y/100+.32,.34,.014,.05,gold,0,v*.52); });
     finish();
   }
+  // Ignore room loading, background tabs and isolated stalls. Recover slowly
+  // so an inexpensive camera angle does not cause repeated buffer resizes.
+  var detail=0, sampleAt=0, frames=0, steady=0, displayDpr=0;
+  function fitInterior(w,h) {
+    displayDpr=window.devicePixelRatio||1;
+    var full=Math.min(2,Math.max(1.2,displayDpr),Math.sqrt(3200000/(w*h)));
+    var ratio=Math.min(full,Math.max(1,full*[1,.82,.66][detail]));
+    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+    var shadow=sunLight.shadow, size=[1536,1024,768][detail];
+    if(shadow.mapSize.x!==size){
+      shadow.mapSize.set(size,size);
+      if(shadow.map){shadow.map.dispose();shadow.map=null;}
+    }
+  }
+  function tuneInterior(now,gap,reset,w,h) {
+    if(reset||document.hidden||gap>500||!sampleAt){
+      sampleAt=now;frames=steady=0;return;
+    }
+    var elapsed=now-sampleAt;
+    frames++;
+    if(elapsed<2500)return;
+    var fps=1000*frames/elapsed, prev=detail;
+    sampleAt=now;frames=0;
+    steady=fps>48?steady+1:0;
+    if(fps<25&&detail<2)detail++;
+    else if(steady>=4&&detail>0){detail--;steady=0;}
+    if(prev!==detail)fitInterior(w,h);
+  }
   function init() {
     T=window.THREE;
     renderer=new T.WebGLRenderer({antialias:true,alpha:false});
@@ -912,16 +940,18 @@ var G = window.G || (window.G = {});
     draw:function(s,w,h) {
       if(!renderer)init();
       canvas.style.display='block';
-      if(canvas._w!==w||canvas._h!==h) {
+      var resized=canvas._w!==w||canvas._h!==h||displayDpr!==(window.devicePixelRatio||1);
+      if(resized) {
         canvas._w=w;canvas._h=h;
-        renderer.setPixelRatio(Math.min(2,Math.max(1.2,window.devicePixelRatio||1),Math.sqrt(3200000/(w*h))));
+        fitInterior(w,h);
         renderer.setSize(w,h,false); camera.aspect=w/h;camera.updateProjectionMatrix();
       }
-      var now=performance.now(),dt=Math.min(.075,(now-last)/1000||.016);last=now;
+      var now=performance.now(),gap=now-last,dt=Math.min(.075,gap/1000||.016);last=now;
       var tag=s.id+s.room+'-'+s.floor+(s.sc.venue==='canteen'?String(G.mealTray()):'')+(s.sc.venue==='flat'?JSON.stringify(G.homeDecor()):''), fresh=tag!==key;
       if (cast.me && cast.me.outfit!==JSON.stringify(G.S.ngoai)) {
         scene.remove(cast.me.g); delete cast.me;
       }
+      tuneInterior(now,gap,fresh||resized,w,h);
       if(fresh){key=tag;lecture=0;build(s);}
       interiorTime(s.sc,now);
       var x=s.p.x/100,z=s.p.y/100;
