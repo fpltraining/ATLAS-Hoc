@@ -141,7 +141,7 @@ var G = window.G || (window.G = {});
           : G.el('button.btn.seal.big1.cr3-next', { onclick: function () { go(step + 1); } }, 'Tiếp ›')));
       if (step === 0) {
         foot.appendChild(G.el('div.cr3-alt',
-          G.el('button.btn.ghost.sm.cr3-rand', { onclick: random }, G.ic3('sparkles', 'ic3-s'), ' Chọn ngẫu nhiên cho nhanh'),
+          G.el('button.btn.ghost.sm.cr3-rand', { onclick: random }, G.ic3('sparkles', 'ic3-s'), ' Chọn ngẫu nhiên'),
           G.cloudReady && G.cloudReady() ? G.el('button.btn.ghost.sm.cr-cloud', { onclick: function () {
             G.openCloudLogin(function () { if (G.S.nhanVat) { if (pv) pv.dispose(); close(); G.renderLobby(); } });
           } }, G.ic3('cloud', 'ic3-s'), ' Đã học trên máy khác? Đăng nhập') : null));
