@@ -2148,3 +2148,11 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 .cm-body .cm-map{max-height:100%;min-height:0}
 @media(max-width:600px){.cm-body{grid-template-rows:27vh 30vh;gap:6px}.cm-body .cm-map{height:27vh!important}.cm-here,.cm-info{font-size:12px}}
 @media(max-height:500px){.cm-body{grid-template-columns:1.3fr 1fr;grid-template-rows:minmax(0,1fr);height:calc(100vh - 155px)}.cm-body .cm-map{height:100%!important}.cm-modal .choose.cm{padding:6px 10px;gap:4px}}
+
+.hall-nav{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:16px;background:#102335e8;z-index:6;pointer-events:auto}
+.hall-nav button{border:1px solid #ffffff26;border-radius:12px;padding:11px 15px;color:#fff;background:#264459;font:700 13px "Be Vietnam Pro",sans-serif;white-space:nowrap}
+.hall-nav button:hover,.hall-nav button:focus-visible{background:#356677}
+.hall-nav button+button{background:#f9bd78;color:#1e2a39}
+@media(max-width:540px){.hall-nav{bottom:10px;flex-direction:column}.hall-nav button{font-size:11px;padding:8px 10px}}
+.floors .fl-list{min-height:0;overflow-y:auto}
+.floors .fl-row{min-height:54px}

@@ -297,6 +297,11 @@ G.SCENES.city_zh = {
     { id: 'hospital', img: 'building_zh_hospital.png', x: 1110, y: 880, name: 'Bệnh viện', soon: 'Bệnh viện mở ở giai đoạn 4.' }
   ]
 };
+G.SCENES.en_hall_5 = {
+  city:'en',floor:5,title:'Đại học H · Tầng 5 · Tự học và khảo thí',
+  kind:'hall',doors:'H_TOP',classroom:'classroom_en',bg:'h_hall.webp',w:1536,h:1024,
+  walk:G.SCENES.en_hall_1.walk,exit:G.SCENES.en_hall_1.exit
+};
 G.SCENES.zh_hall = {
   city: 'zh', doors: 'ZH_HALL_DOORS', classroom: 'classroom_zh',
   title: 'Học viện Hán ngữ',

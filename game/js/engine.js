@@ -66,16 +66,14 @@ var G = window.G || (window.G = {});
   function prepChinese() {
     var h=G.SCENES.zh_hall, room=G.SCENES.classroom_zh, en=G.SCENES.classroom_en;
     h.exit.to={scene:'center_zh',building:'school'};
-    h.doors='H_CHINESE';
-    G.H_CHINESE=['Căn bản','HSK 1–2','Học tiếp','HSK 3–4','HSK 5'].map(function(title,i){
-      return {label:title,x:264+i*252,sy:371,level:[1,2,0,3,4][i]};
-    });
+    h.walk=G.SCENES.en_hall_1.walk;
     room.walk=en.walk; room.blocks=en.blocks; room.teacher=en.teacher;
     room.exit.x=775;room.exit.y=765;
     G.SEATS.classroom_zh=G.SEATS.classroom_en;
   }
   G.enterChineseRoom=function(id) {
     if(!running || sceneId!=='zh_hall' || !/^zh-/.test(id))return false;
+    if(scene.floor!==5 && scene.floor!==G.studyLevel()){G.toast('Lớp của bạn ở tầng '+G.studyLevel());return true;}
     if(!G.zhClassAllowed(id)) {G.kaiSay(G.zhRequirement(id));return true;}
     G.closeLesson();
     function enter() {
@@ -92,14 +90,15 @@ var G = window.G || (window.G = {});
   G.enterScene = function (id, at) {
     passage=null;
     var dest=G.SCENES[id];
-    if(dest && dest.kind==='hall' && dest.city==='en' && !G.floorUnlocked(dest.floor)){
-      G.toast('Bạn thuộc H'+G.studyLevel()+'. Hãy vào đúng giảng đường.');
-      id=G.hallOfFloor(G.studyLevel());at={x:768,y:930,dir:'up'};
-    }
     if(dest && dest.kind==='classroom' && !G.allowClass(G.currentRoom)){
       id=dest.city==='zh'?'zh_hall':G.hallOfFloor(G.studyLevel());at={x:768,y:930,dir:'up'};
     }
     if(id==='zh_hall'||id==='classroom_zh')prepChinese();
+    dest=G.SCENES[id];
+    if(dest && dest.kind==='hall'){
+      var level=id==='zh_hall'?(at && at.floor || G.studyLevel()):dest.floor;
+      hallSetup(dest,level);originFloor=level;fifthExam=false;
+    }else if(dest && dest.kind!=='classroom'){originFloor=0;fifthExam=false;}
     if (G.schoolView) G.schoolView.hide();
     handT=3.3;handWho=-1;handLeft=0;
     scene = G.SCENES[id]; sceneId = id;
@@ -125,7 +124,7 @@ var G = window.G || (window.G = {});
     if (G.checkFloorBadge && scene.kind === 'city') setTimeout(G.checkFloorBadge, 2600);   // huy hiệu mới (vd. vừa kiểm tra đầu vào): chúc mừng khi ra phố; chờ buổi học đầu mở (1,4 giây) để không che bài, hiện sau khi đóng bài
     camSnap = true; spawnTown(); fx = []; hudT = 0; weatherHint(); makePuddles();
     if (G.rainSound) G.rainSound(scene.kind === 'city' && G.weather() === 'rain');
-    updateLocation();
+    updateLocation();hallControls();
     if (!running) { running = true; last = 0; requestAnimationFrame(loop); }
   };
   G.stopEngine = function () { running = false; if (G.ambKill) G.ambKill(); };
@@ -161,7 +160,7 @@ var G = window.G || (window.G = {});
       for (var d = 0; d < DR.length; d++) {
         var door = DR[d];
         var ds = G.doorStand(door);
-        list.push({ x: ds.x, y: ds.y, r: 80, door: true, label: 'H'+(door.level||scene.floor||G.studyLevel())+' · '+(doorHint(d)||door.label), act: (function (idx) { return function () { useDoor(idx); }; })(d) });
+        list.push({ x: ds.x, y: ds.y, r: 80, door: true, label: doorLabel(d), act: (function (idx) { return function () { useDoor(idx); }; })(d) });
       }
     }
     if (scene.kind === 'shop') {
@@ -173,8 +172,8 @@ var G = window.G || (window.G = {});
     if (scene.kind === 'classroom' && G.currentRoom) {
       var tid = G.ROOM_TEACHER[G.currentRoom];
       // vào bài: đi tới ghế của mình, ngồi xuống rồi mới bắt đầu học (đang ngồi thì nút ở ngay chỗ ngồi)
-      if (tid && seat && !seatAnim) list.push({ x: P.x, y: P.y, r: 9999, npc: tid, label: 'Nói chuyện với ' + G.NPCS[tid].name, act: function () { G.openLesson(G.currentRoom); } });
-      else if (tid) list.push({ x: TX(), y: TY() + 40, r: 110, npc: tid, label: 'Nói chuyện với ' + G.NPCS[tid].name, act: function () { sitDown(function () { G.openLesson(G.currentRoom); }); } });
+      if (tid && seat && !seatAnim) list.push({ x: P.x, y: P.y, r: 9999, npc: tid, label: 'Nói chuyện với ' + G.NPCS[tid].name, act: function () { studyHere(); } });
+      else if (tid) list.push({ x: TX(), y: TY() + 40, r: 110, npc: tid, label: 'Nói chuyện với ' + G.NPCS[tid].name, act: function () { sitDown(function () { studyHere(); }); } });
     }
     var PP = people();
     for (var pi = 0; pi < PP.length; pi++) {
@@ -197,6 +196,9 @@ var G = window.G || (window.G = {});
   /* lời Kai khi vào hành lang: chỉ phòng nên học tiếp */
   function hallHint() {
     var d = doorsHere(), zh = scene.city === 'zh';
+    if(scene.floor===5)return 'Tầng 5 · Tự học theo bậc của bạn ở bên trái. Phòng thi ở bên phải.';
+    if(scene.floor!==G.studyLevel())return 'Bạn đang tham quan tầng '+scene.floor+'. Lớp H'+G.studyLevel()+' ở tầng '+G.studyLevel()+'.';
+    if(zh)return 'Vào cửa giữa để học tiếp hoặc chọn lớp ở cửa trái.';
     if (!zh && scene.floor) {   // lớp cần học ở tầng khác: chỉ ra thang máy
       var nr = nextRoom();
       if (nr && nr.floor !== scene.floor) return 'Đây là ' + scene.title + '. Lớp của bạn ở Tầng ' + nr.floor + ' · ' + G.floorInfo(nr.floor).name + ': đi thang máy bên phải nhé!';
@@ -251,23 +253,34 @@ var G = window.G || (window.G = {});
   }
 
   var lastDoor = 0;
+  function doorLabel(idx){
+    var d=doorsHere()[idx],hint=doorHint(idx);
+    return (scene.floor===5?'T5':'H'+scene.floor)+' · '+d.label+(hint?' · '+hint:'');
+  }
   function doorHint(idx) {
     var doors=doorsHere(), door=doors[idx], lv=G.studyLevel(), need=door.level || scene.floor || lv;
+    if(scene.floor===5){
+      if(!idx)return '';
+      if(scene.city==='zh')return G.zhClassAllowed('zh-x4')?'':'Hoàn thành H4 trước';
+      return G.finalUnlocked && G.finalUnlocked()?'':'Cần chứng chỉ H4';
+    }
     if(need!==lv)return need<lv?'Bạn đã lên H'+lv:'Học xong H'+lv+' trước';
-    if(sceneId==='zh_hall')return '';
+    if(sceneId==='zh_hall'){
+      if(idx===2 && !G.zhClassAllowed('zh-x'+lv))return G.zhRequirement('zh-x'+lv);
+      return '';
+    }
     for(var j=0;j<idx;j++)if(!G.roomPassed(doors[j].room))return 'Học xong '+doors[j].label+' trước';
     return '';
   }
   function useDoor(idx) {
     var hint=doorHint(idx);
-    if(hint){G.sfx('wrong');G.kaiSay('Cửa H'+(doorsHere()[idx].level||scene.floor||G.studyLevel())+' · '+hint+'.');return;}
-    var door = doorsHere()[idx];
+    if(hint){G.sfx('wrong');G.kaiSay(doorLabel(idx));return;}
+    var door=doorsHere()[idx];lastDoor=idx;
+    if(scene.floor===5){crossDoor(door.x,door.sy-48,function(){topRoom(idx);});return;}
     if(sceneId==='zh_hall'){
-      lastDoor=idx;
       var nl=G.zhNextLesson();
-      if(door.level && door.level!==G.studyLevel()){G.toast('Bạn đang học H'+G.studyLevel()+'. Cửa này dành cho H'+door.level+'.');return;}
-      if(door.level || !nl)G.openZhHall(door.level || 1);
-      else crossDoor(door.x,door.sy-48,function(){G.enterChineseRoom(nl.id);});
+      if(idx===0||(!nl && idx===1)){G.openZhHall(scene.floor);return;}
+      crossDoor(door.x,door.sy-48,function(){G.enterChineseRoom(idx===2?'zh-x'+scene.floor:nl.id);});
       return;
     }
     if(!G.floorUnlocked(scene.floor)){G.toast('Bạn thuộc H'+G.studyLevel()+'. Hãy đi thang máy tới đúng tầng.');return;}
@@ -296,6 +309,7 @@ var G = window.G || (window.G = {});
   }
   /* cổng sang khu khác của thành phố (trung tâm ↔ phố mua sắm) */
   function useGate(g) {
+    if(g.to.stairs){floorPanel(true);return;}
     if (g.to.floors) { openFloors(); return; }
     if (mode3d && G.WORLD3D[g.to.scene]) {   // bản 3D: hai khu nằm liền nhau, cứ đi bộ sang
       var a = G.WORLD3D[sceneId], b = G.WORLD3D[g.to.scene], q = questWalk;
@@ -305,44 +319,77 @@ var G = window.G || (window.G = {});
     G.sfx('door'); G.enterScene(g.to.scene, { x: g.to.x, y: g.to.y, dir: g.to.dir || 'down' });
     if (g.to.scene === 'street_en') G.kaiSay('Đây là Phố mua sắm: bưu điện, ngân hàng, hiệu thuốc, tiệm tóc và siêu thị. Vào tiệm nào cũng có người để nói chuyện!');
   }
-  /* thang máy: chọn tầng (tầng chưa mở thì nói cách mở, tầng đang xây thì báo sắp có) */
-  function openFloors() {
-    var cur = scene.floor || 0, wrap;
-    function close() { if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); }
-    function go(f) {
-      close();
-      if (f.n === cur) return;
-      G.S.tangEn = f.n; G.save();
-      G.sfx('door');
-      var lg = (G.SCENES[f.scene].gates || [])[0];
-      G.enterScene(f.scene, lg ? { x: lg.x - 70, y: lg.y + 30, dir: 'left' } : null);
-      G.kaiSay('Ding! Tầng ' + f.n + ' · ' + f.name + '. ' + hallHint());
+  var originFloor=0, fifthExam=false;
+  function floorName(n,zh){
+    return n===5?'Tự học và khảo thí':zh?['Căn bản','HSK 1–2','HSK 3–4','HSK 5'][n-1]:G.floorInfo(n).name;
+  }
+  function hallId(n,zh){return zh?'zh_hall':n===5?'en_hall_5':G.hallOfFloor(n);}
+  function hallSetup(h,n){
+    var zh=h.city==='zh';
+    h.floor=n;h.title=(zh?'Hán ngữ':'Đại học H')+' · Tầng '+n+' · '+floorName(n,zh);
+    h.gates=[
+      {x:1414,y:419,side:'right',label:'Đi thang máy',sign:'Thang máy',to:{floors:true}},
+      {x:119,y:696,side:'left',label:'Đi cầu thang',sign:'Cầu thang',to:{stairs:true}}
+    ];
+    if(n===5||zh){
+      h.doors=zh?'H_CHINESE':'H_TOP';
+      var labels=n===5?['Tự học H'+G.studyLevel(),zh?'Thi HSK 5':'Tốt nghiệp']:['Danh sách lớp','Học tiếp','Thi H'+n];
+      G[h.doors]=labels.map(function(label,i){return {label:label,x:n===5?535+470*i:380+388*i,sy:395,level:n===5?0:n};});
     }
-    var rows = G.EN_FLOORS.slice().reverse().map(function (f) {
-      var open = G.floorUnlocked(f.n), grad = G.S.totNghiep.en && f.grad && G.S.totNghiep.en[f.grad];
-      var need = f.n === 4 ? 'Đạt chứng chỉ A2 – B1' : f.n === 3 ? 'Đạt chứng chỉ A1' : 'Đạt chứng chỉ Nền tảng';
-      var tag = f.soon ? 'Đang xây' : f.n === cur ? 'Bạn đang ở đây' : grad ? 'Đã có chứng chỉ' : open ? 'Đã mở' : 'Khoá · ' + need + ' để mở';
-      return G.el('button.fl-row' + (f.soon || !open ? '.off' : '') + (f.n === cur ? '.cur' : ''), { onclick: function () {
-        if (f.soon) { G.sfx('wrong'); G.toast('Tầng ' + f.n + ' · ' + f.name + ' đang được xây. Sắp mở!'); return; }
-        if(!open && f.n<G.studyLevel()){G.toast('Bạn đã lên H'+G.studyLevel()+'. Hãy học đúng bậc hiện tại.');return;}
-        if (!open) { G.sfx('wrong'); G.toast('Tầng ' + f.n + ' mở khi bạn ' + (f.n === 4 ? 'đạt chứng chỉ A2 – B1 (thi hiểu và thi nói) hoặc kiểm tra đầu vào từ B1.' : f.n === 3 ? 'đạt chứng chỉ A1 (thi hiểu và thi nói) hoặc kiểm tra đầu vào từ A2.' : 'đạt chứng chỉ Tầng 1 · Nền tảng (thi hiểu và thi nói).')); return; }
-        go(f);
-      } },
-        G.el('b.fl-n', String(f.n)),
-        G.el('span.fl-t', G.el('b', 'Tầng ' + f.n + ' · ' + f.name + ' '), G.el('span.fl-cefr', f.cefr), G.el('span.small', f.sub), G.el('span.fl-tag', tag)));
+  }
+  function moveFloor(n,stairs){
+    var zh=scene.city==='zh',id=hallId(n,zh),down=stairs && n<scene.floor;
+    function arrive(){
+      G.sfx('door');
+      G.enterScene(id,{floor:n,x:stairs?160:1335,y:stairs?745:523,dir:stairs?'right':'down'});
+      G.kaiSay(hallHint());
+    }
+    if(down && indoor3){
+      arrive();
+      P.x=119;P.y=405;
+      crossDoor(119,707,function(){P.dir='down';});
+      if(passage){passage.stairs=true;passage.down=true;}
+    }
+    else if(stairs){crossDoor(119,405,arrive);if(passage)passage.stairs=true;}
+    else crossDoor(1414,343,arrive);
+  }
+  function floorPanel(stairs){
+    var cur=scene.floor,zh=scene.city==='zh',wrap;
+    function close(){if(wrap.parentNode)wrap.parentNode.removeChild(wrap);}
+    var rows=[5,4,3,2,1].filter(function(n){return !stairs||Math.abs(n-cur)===1;}).map(function(n){
+      var status=n===cur?'Bạn đang ở đây':n===5?'Tự học theo trình độ hiện tại':n===G.studyLevel()?'Lớp của bạn':'Tham quan hành lang';
+      return G.el('button.fl-row'+(n===cur?'.cur':''),{onclick:function(){close();if(n!==cur)moveFloor(n,stairs);}},
+        G.el('b.fl-n',String(n)),G.el('span.fl-t',G.el('b',(stairs?(n>cur?'Lên ':'Xuống '):'')+'Tầng '+n+' · '+floorName(n,zh)),G.el('span.fl-tag',status)));
     });
-    // tầng thượng: phòng thi Tốt nghiệp ConnectLife (mở khi có Chứng chỉ Tầng 4)
-    var clOpen = G.finalUnlocked && G.finalUnlocked(), clDone = G.finalDone && G.finalDone();
-    rows.unshift(G.el('button.fl-row' + (clOpen ? '' : '.off'), { onclick: function () {
-      if (!clOpen) { G.sfx('wrong'); G.toast('Phòng thi Tốt nghiệp ConnectLife mở khi bạn có Chứng chỉ Tầng 4 · B1 – B2.'); return; }
-      close(); G.sfx('door'); G.openFinalExam();
-    } }, G.el('b.fl-n', G.ic3('grad', 'ic3-s')), G.el('span.fl-t', G.el('b', 'Tầng thượng · Thi Tốt nghiệp ConnectLife '), G.el('span.fl-cefr', 'Đầu ra giao tiếp'), G.el('span.small', 'Nghe hội thoại thật, tự xử lý tình huống, trò chuyện 5 phút với người lạ'), G.el('span.fl-tag', clDone ? 'Đã tốt nghiệp' : clOpen ? 'Đã mở' : 'Đạt chứng chỉ Tầng 4 để mở'))));
-    wrap = G.el('div.modal', { onclick: function (e) { if (e.target === wrap) close(); } }, G.el('div.choose.floors',
-      G.el('h2', G.ic3('elevator', 'ic3-s'), ' Thang máy'),
-      G.el('p.small', 'Chọn tầng muốn tới. Mỗi tầng là một cấp độ, học xong tầng dưới thì lên tầng trên.'),
-      G.el('div.fl-list', rows),
-      G.el('button.btn', { onclick: close }, 'Đóng')));
+    wrap=G.el('div.modal',{onclick:function(e){if(e.target===wrap)close();}},G.el('div.choose.floors',
+      G.el('h2',(stairs?'Cầu thang':'Thang máy')+' · Tầng '+cur),G.el('div.fl-list',rows),G.el('button.btn',{onclick:close},'Đóng')));
     document.body.appendChild(wrap);
+  }
+  function openFloors(){if(scene && scene.kind==='hall')floorPanel(false);}
+  function hallControls(){
+    var old=document.getElementById('hall-nav');if(old)old.parentNode.removeChild(old);
+    if(scene.kind!=='hall')return;
+    var bar=G.el('div.hall-nav',{id:'hall-nav'});
+    scene.gates.slice().reverse().forEach(function(g){
+      bar.appendChild(G.el('button',{onclick:function(){
+        if(passage||scene.kind!=='hall')return;
+        goTo(g.x,g.y,function(){useGate(g);},g.label);
+      }},g.to.stairs?'Cầu thang':'Thang máy'));
+    });
+    document.getElementById('play').appendChild(bar);
+  }
+  function topRoom(i){
+    var zh=scene.city==='zh',next=zh?G.zhNextLesson():nextRoom();
+    var room=zh?(next?next.id:'zh-x4'):(next?next.door.room:'en-b1-test');
+    if(i===1)room=zh?'zh-x4':'en-b1-test';
+    if(zh){G.enterChineseRoom(room);return;}
+    if(!G.allowClass(room)){G.toast('Hãy hoàn thành lớp hiện tại trước.');return;}
+    G.currentRoom=room;fifthExam=i===1;
+    G.enterScene('classroom_en',{x:768,y:930,dir:'up'});
+  }
+  function studyHere(){
+    if(fifthExam && originFloor===5 && scene.city==='en')G.openFinalExam();
+    else G.openLesson(G.currentRoom);
   }
   G.openFloors = openFloors;
   function gateTo(id) { var gs = scene.gates || []; for (var i = 0; i < gs.length; i++) if (gs[i].to.scene === id) return gs[i]; return null; }
@@ -356,9 +403,9 @@ var G = window.G || (window.G = {});
       for (var i = 0; i < bs.length; i++) if (bs[i].id === to.building) { G.enterScene(to.scene, { x: bs[i].x, y: bs[i].y + 70, dir: 'down' }); return; }
     }
     if (to.door) {
-      var hs = G.currentRoom && G.currentRoom.indexOf('en') === 0 ? G.hallOfFloor(G.floorOfRoom(G.currentRoom)) : to.scene;
-      var dst = G.doorStand(G[G.SCENES[hs].doors][lastDoor]);
-      G.enterScene(hs, { x: dst.x, y: dst.y + 50, dir: 'down' }); return;
+      var zh=scene.city==='zh', num=originFloor || G.studyLevel(),hs=hallId(num,zh);
+      var ds=G[G.SCENES[hs].doors]||[],dst=G.doorStand(ds[lastDoor]||{x:768,sy:445});
+      G.enterScene(hs,{x:dst.x,y:dst.y+65,dir:'down',floor:num});return;
     }
     G.enterScene(to.scene);
   }
@@ -418,6 +465,7 @@ var G = window.G || (window.G = {});
       if (mx >= 0 && my >= 0 && mx < mask.w && my < mask.h && mask.a[my * mask.w + mx]) return true;
     }
     if(indoor3 && scene.kind==='hall'){
+      if(x<210 && y<670)return true;
       var portal=G.doorStand(doorsHere()[0]);
       if(y<portal.y-44 && Math.abs(x-portal.x)<115 && portal.y>500)return true;
     }
@@ -450,8 +498,8 @@ var G = window.G || (window.G = {});
     if (document.querySelector('.h-dialog[open]')) { P.moving = false; return; }
     if(passage){
       var a=passage;
-      a.t=Math.min(1,a.t+dt/.51);P.x=a.x+a.dx*a.t;P.y=a.y+a.dy*a.t;
-      P.moving=true;P.t+=dt;fade=Math.max(0,(a.t-.66)/.34);
+      a.t=Math.min(1,a.t+dt/(a.stairs?1.75:.58));P.x=a.x+a.dx*a.t;P.y=a.y+a.dy*a.t;
+      if(a.down)P.dir='down';P.moving=true;P.t+=dt;fade=Math.max(0,(a.t-.66)/.34);
       if(a.t>=1){passage=null;P.moving=false;fade=0;a.done();}
       return;
     }
@@ -1039,7 +1087,19 @@ var G = window.G || (window.G = {});
   }
   function goal() {
     if(scene.venue)return {x:768,y:471,h:180,text:scene.desk,label:scene.desk};
-    if(sceneId==='zh_hall')return {text:'Học viện Hán ngữ · Vào lớp ở cửa giữa',label:'Vào phòng Học tiếp',x:768,y:371,h:245};
+    if(scene.kind==='hall'){
+      var floor=scene.floor,idx=0, gate=liftGate();
+      if(floor!==5 && floor!==G.studyLevel())return {text:'Về tầng '+G.studyLevel()+' để học',label:gate.label,x:gate.x,y:gate.y,h:150};
+      if(floor===5||scene.city==='zh'){
+        idx=floor===5?0:1;
+        var ds=G.doorStand(doorsHere()[idx]);
+        return {text:floor===5?'Vào phòng tự học H'+G.studyLevel():'Học tiếp · '+((G.zhNextLesson()||{}).label||'Ôn tập'),label:doorLabel(idx),x:ds.x,y:ds.y,h:210};
+      }
+    }
+    if(scene.kind==='classroom' && originFloor===5){
+      var mentor=G.NPCS[G.ROOM_TEACHER[G.currentRoom]];
+      return {text:fifthExam?'Thi tốt nghiệp':'Vào chỗ học',label:'Nói chuyện với '+mentor.name,x:TX(),y:TY()+40,h:160};
+    }
     if(sceneId==='classroom_zh' && G.currentRoom){
       var tn=G.NPCS[G.ROOM_TEACHER[G.currentRoom]||'wang'].name;
       return {text:'Vào chỗ học · '+G.zhShort(G.currentRoom),label:'Nói chuyện với '+tn,x:TX(),y:TY()+40,h:160};
@@ -1096,7 +1156,7 @@ var G = window.G || (window.G = {});
       var s0 = G.doorStand(d0);
       if (!nr) return { text: lf ? 'Ra phố · ' + what : what, x: lf ? scene.exit.x : s0.x, y: lf ? scene.exit.y : s0.y, h: lf ? 120 : 220, label: lf ? scene.exit.label : 'Vào phòng ' + d0.label };
       var sn = G.doorStand(nr.door);
-      return { text: 'Vào cửa ' + nr.door.label + ' (cửa thứ ' + (nr.idx + 1) + ' từ trái) · ' + tName, x: sn.x, y: sn.y, h: sn.y > G.HALL_DOOR_Y ? 360 : 230, label: 'Vào phòng ' + nr.door.label };
+      return { text: 'Vào cửa ' + nr.door.label + ' (cửa thứ ' + (nr.idx + 1) + ' từ trái) · ' + tName, x: sn.x, y: sn.y, h: sn.y > G.HALL_DOOR_Y ? 360 : 230, label: doorLabel(nr.idx) };
     }
     if (scene.kind === 'classroom') {
       var here = G.currentRoom, hn = G.NPCS[G.ROOM_TEACHER[here]];
@@ -1124,7 +1184,7 @@ var G = window.G || (window.G = {});
   G.goQuest = function () {
     if (!curGoal || riding) return;
     questWalk = true; nav = null;
-    if (scene.kind === 'classroom' && !seat && G.SEATS && G.SEATS[sceneId] && G.currentRoom && curGoal.label.indexOf('Nói chuyện với') === 0) { sitDown(function () { G.openLesson(G.currentRoom); }); return; }   // vào bài: đi thẳng tới ghế
+    if (scene.kind === 'classroom' && !seat && G.SEATS && G.SEATS[sceneId] && G.currentRoom && curGoal.label.indexOf('Nói chuyện với') === 0) { sitDown(function () { studyHere(); }); return; }   // vào bài: đi thẳng tới ghế
     var ts = triggers();
     for (var i = 0; i < ts.length; i++) if (ts[i].label === curGoal.label) {
       if (near === ts[i]) { ts[i].act(); return; }
@@ -1271,9 +1331,9 @@ var G = window.G || (window.G = {});
      Nhân vật ghép từ lớp hình (tóc, áo rời) bị lệch nên không dùng cho người đi đường nữa; chưa có hình thì phố vắng người. */
   function spawnTown() {
     town = [];
-    var sets = indoor3 ? [1,2,3,4] : (G.TOWNIE_SETS || []).filter(function (s) { return G.asset('person_' + s + '_down.png').ok; });
+    var sets = indoor3 ? [1,2,3,4,5,6] : (G.TOWNIE_SETS || []).filter(function (s) { return G.asset('person_' + s + '_down.png').ok; });
     if ((scene.kind !== 'city' && scene.kind !== 'hall') || !sets.length || mode3d) return;   // bản 3D có người đi đường riêng (đi xuyên các khu)
-    var n = Math.min(sets.length, scene.kind === 'hall' ? 4 : sceneId === 'home_en' ? 3 : 6), pick = G.shuffle(sets.slice());
+    var n = Math.min(sets.length, scene.kind === 'hall' ? 6 : sceneId === 'home_en' ? 3 : 6), pick = G.shuffle(sets.slice());
     for (var i = 0; i < n; i++) {
       var sp = freeSpot(), tg = freeSpot();
       town.push({ set: pick[i], x: sp.x, y: sp.y, tx: tg.x, ty: tg.y, dir: 'down', t: Math.random() * 6, sp: 105 + Math.random() * 30, wait: Math.random() * 2, path: [], say: null, sayT: 0, talkCd: 5 + Math.random() * 15 });
@@ -1303,7 +1363,12 @@ var G = window.G || (window.G = {});
   /* người đi đường chọn đích mới và tìm đường (đi vòng vật cản, không cắt góc) */
   function townRoute(p) {
     for (var k = 0; k < 4; k++) {
-      var tg = freeSpot(), pth = findPath(p.x, p.y, tg.x, tg.y);
+      var tg=freeSpot();
+      if(indoor3 && scene.kind==='hall' && k===0){
+        var stop=G.doorStand(doorsHere()[Math.floor(Math.random()*doorsHere().length)]);
+        tg=p.y<620?{x:270+Math.random()*1040,y:745+Math.random()*140}:{x:stop.x,y:stop.y+85};
+      }
+      var pth = findPath(p.x, p.y, tg.x, tg.y);
       if (pth && pth.length) { p.path = pth; p.tx = tg.x; p.ty = tg.y; return; }
     }
     p.path = [];
@@ -1320,6 +1385,20 @@ var G = window.G || (window.G = {});
       if (!p.path || !p.path.length) { townRoute(p); if (!p.path.length) { p.wait = 0.6; p.moving = false; continue; } }
       var wp = p.path[0], mx = wp.x - p.x, my = wp.y - p.y, d = Math.sqrt(mx * mx + my * my);
       if (d < 6) { p.path.shift(); if (!p.path.length) { p.wait = raining() ? 4 + Math.random() * 6 : 1 + Math.random() * 3; /* mưa: hay đứng lại che ô */ p.moving = false; } continue; }
+      if(indoor3 && scene.kind==='hall'){
+        var slow=1;
+        for(var j=-1;j<town.length;j++){
+          var other=j<0?P:town[j];if(other===p)continue;
+          var ax=other.x-p.x,ay=other.y-p.y,dist=Math.hypot(ax,ay);
+          if(dist<100 && ax*mx+ay*my>0){
+            var turn=(ax*my-ay*mx>=0?1:-1)*(100-dist)*.018;
+            var vx=mx-turn*my;my+=turn*mx;mx=vx;
+            slow=Math.min(slow,.42+dist*.005);
+          }
+        }
+        d=Math.hypot(mx,my)||1;
+        p.sp=slow*(83+i*5);
+      }
       var st = Math.min(d, p.sp * (raining() ? 0.7 : 1) * dt), nx = p.x + mx / d * st, ny = p.y + my / d * st;
       if (blocked(nx, ny)) { p.path = []; p.wait = 0.3; p.moving = false; continue; }   // có người vừa đứng chắn: tìm đường khác
       p.x = nx; p.y = ny; p.moving = true; p.t += dt;
@@ -1587,6 +1666,7 @@ var G = window.G || (window.G = {});
     var title=document.getElementById('hud-title');if(!title)return;
     var loc=scene.title;
     if(scene.kind==='classroom' && G.currentRoom)loc=G.lang()==='zh'?G.zhShort(G.currentRoom):'Phòng '+((G.ROOMS[G.currentRoom]||{}).label||G.currentRoom);
+    if(scene.kind==='classroom')loc='Tầng '+(originFloor||G.studyLevel())+' · '+(fifthExam?'Thi tốt nghiệp':loc);
     title.textContent='';
     title.appendChild(G.el('span.h-user',(G.S.ten||'Sinh viên')+' · H'+G.studyLevel()+' · '+(G.lang()==='zh'?'Tiếng Trung':'Tiếng Anh')));
     title.appendChild(G.el('span.h-location',loc));
@@ -1627,7 +1707,7 @@ var G = window.G || (window.G = {});
     if (indoor3 && W && H) {
       updateQuest(); hudWeather();
       var room = G.currentRoom || '', info = G.ROOMS[room] || {};
-      G.schoolView.draw({id:sceneId,sc:scene,p:P,room:room,title:info.title || info.label,teacher:G.ROOM_TEACHER[room],
+      G.schoolView.draw({id:sceneId,sc:scene,p:P,room:room,floor:scene.floor||originFloor||G.studyLevel(),stairs:passage && passage.stairs?passage.t:0,hint:doorHint,title:fifthExam?'Thi tốt nghiệp ConnectLife':info.title || info.label,teacher:G.ROOM_TEACHER[room],
         town:town,people:people(),doors:doorsHere(),seats:seatsHere(),sat:seatedNow,offset:chairOff,hand:handWho,left:handLeft},W,H);
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 
@@ -1997,7 +2077,7 @@ var G = window.G || (window.G = {});
     var rect=cv.getBoundingClientRect();
     var w = indoor3 ? G.schoolView.point(cx-rect.left, cy-rect.top, W, H) : toWorld(cx, cy); navStop();
     if (seat) {   // đang ngồi: chạm cô giáo / thầy giáo thì học tiếp, chạm chỗ khác thì đứng dậy đi tới đó
-      if (G.currentRoom && Math.abs(w.x - TX()) < 120 && w.y < TY() + 60 && w.y > TY() - 260) { G.openLesson(G.currentRoom); return; }
+      if (G.currentRoom && Math.abs(w.x - TX()) < 120 && w.y < TY() + 60 && w.y > TY() - 260) { studyHere(); return; }
       G.standUp();
     }
     if (tapTownie(w)) return;

@@ -126,7 +126,9 @@ var G = window.G || (window.G = {});
       for(j=0;j<6;j++) box(x+.16+.045*Math.cos(j*3),2.32,zz-1.1+j*.068,.08,2.86,.077,j%2?0xe9c897:0xd9ae77);
     }
   }
-  function entrance(x,z,label,open,i) {
+  var liftLeaves=[];
+  function entrance(x,z,label,hint,i,floor) {
+    var open=!hint;
     var leaf=group(); leaf.position.set(x-.645,0,z); doors.push({ g:leaf, x:x, z:z, i:i, open:open });
     box(x,1.2,z-.09,1.44,2.4,.11,0x24272c);
     [-1,1].forEach(function (v) { box(x+v*.71,1.24,z,.13,2.48,.23,dark); box(x+v*.77,1.24,z,.028,2.48,.24,gold); });
@@ -139,14 +141,10 @@ var G = window.G || (window.G = {});
     box(.645,.53,.085,.91,.64,.03,wood,0,0,0,leaf);
     box(1.12,1,.1,.092,.29,.08,gold,0,0,0,leaf);
     box(1.04,1.03,.17,.24,.055,.067,gold,0,0,0,leaf);
-    var ds=G[G.SCENES[G.navScene()].doors], msg='Được vào';
-    if(!open){
-      msg=zh?(ds[i].level<G.studyLevel()?'Đã qua':'Học xong H'+G.studyLevel()):'Chưa mở';
-      if(!zh)for(var j=0;j<i;j++)if(!G.roomPassed(ds[j].room)){msg='Học xong '+ds[j].label;break;}
-    }
+    var msg=hint||'Được vào';
     inscription(msg,x,2.29,z+.18,1.26,.27,open?'#155e50':'#773b2c','#fff9e8');
     box(x,2.84,z,1.62,.48,.14,gold);
-    inscription('H'+(zh?(G.H_CHINESE[i].level||G.studyLevel()):G.floorOfRoom(G[G.SCENES[G.navScene()].doors][i].room))+' · '+label,x,2.84,z+.075,1.53,.41,open?'#154945':'#5b3932','#fff1c5');
+    inscription((floor===5?'T5':'H'+floor)+' · '+label,x,2.84,z+.075,1.53,.41,open?'#154945':'#5b3932','#fff1c5');
   }
   function build(state) {
     hall=state.sc.kind==='hall'; zh=state.sc.city==='zh'; doors=[]; slide=null; batches={};
@@ -165,7 +163,9 @@ var G = window.G || (window.G = {});
         box(i*step+(hall?0:(j%3)*.74),-.016,z+j*(hall?.78:.19),step-.007,.03,hall?.772:.186,co[(i+3+j*13)%co.length]);
       }
     }
-    var trim=zh?0x78362d:green;
+    liftLeaves=[];
+    var floor=state.floor||1;
+    var trim=(zh?[0,0x833c34,0x245957,0x79512e,0x383e61,0x79435f]:[0,green,0x27517a,0x824330,0x493d73,0x285355])[floor];
     box(7.68,2.3,z-.14,17,4.6,.26,zh?0xede0c7:0xeadcc3);
     box(7.68,.55,z,16,1.1,.08,trim);
     for (i=0;i<32;i++) box(.25+i*.5,.55,z+.04,.041,1.08,.05,trim);
@@ -216,15 +216,36 @@ var G = window.G || (window.G = {});
           box(dx,.51,(dz+z)/2,2.15,1.02,dz-z,trim);
           box(dx,3.51,dz,2.24,.14,.3,wood);
         }
-        entrance(dx,Math.max(z+.12,dz+.02),d.label,zh?(!d.level||d.level===G.studyLevel()):G.roomOpen(i,state.doors),i);
+        entrance(dx,Math.max(z+.12,dz+.02),d.label,state.hint(i),i,floor);
       });
-      if(!zh){
-        var xe=14.15;
-        box(xe,1.34,z+.03,1.62,2.68,.2,steel);
-        [-1,1].forEach(function(s){box(xe+s*.34,1.23,z+.15,.66,2.44,.08,0x8b918d);});
-        inscription('↑   '+state.sc.floor+'   ↓',xe,2.86,z+.17,1.1,.34,'#263336','#ffd278');
-        plant(1.36,z+.8,1.17); plant(14.97,z+1.42,.89);
+      var xe=14.14;
+      box(xe,1.34,z+.03,1.78,2.68,.2,steel);
+      box(xe,1.23,z+.144,1.49,2.46,.036,0x17212c);
+      [-1,1].forEach(function(s){
+        var side=group();side.position.x=xe+s*.365;liftLeaves.push({node:side,sign:s});
+        box(0,1.23,z+.19,.72,2.44,.056,0x98a6ac,0,0,0,side);
+        box(0,1.85,z+.23,.52,.63,.025,0x33485a,0,0,0,side);
+        box(0,.14,z+.23,.7,.15,.024,steel,0,0,0,side);
+      });
+      box(xe+.93,1.2,z+.14,.18,.46,.11,steel);
+      box(xe+.93,1.27,z+.21,.094,.09,.02,gold);
+      inscription('Thang máy · '+floor,xe,2.87,z+.17,1.62,.37,'#263336','#ffd278');
+      // A flight of eleven steps with brass nosing and paired handrails.
+      var start=6.65,run=.245,rise=.161;
+      for(i=0;i<11;i++){
+        var ht=(i+1)*rise,sz=start-i*run;
+        box(1.16,ht/2,sz,1.72,ht,run,0xb6ada0);
+        box(1.16,ht,sz,1.76,.045,run+.016,0xe4d9c9);
+        box(1.16,ht-.021,sz+run/2,1.76,.036,.029,gold);
+        if(i%2===0)[.34,1.98].forEach(function(x){box(x,ht+.36,sz,.043,.78,.043,steel);});
       }
+      [.34,1.98].forEach(function(x){box(x,1.7,5.42,.084,.088,3.16,wood,Math.atan(rise/run));});
+      box(1.16,1.74,3.68,1.78,.1,.82,oak);
+      inscription('Cầu thang',1.18,2.93,z+.22,1.74,.4,'#233e40','#fff5d3');
+      inscription(state.sc.title,7.68,3.36,z+.19,5.55,.45,'#20343d','#ffedbe');
+      if(zh && floor!==5){bookcase(5.69,z+.16);plant(9.66,z+.55,.98);}
+      if(floor===5){bookcase(2.88,z+.16);plant(12.37,z+.69,1.14);}
+      if(floor===5){bookcase(7.68,z+.32);plant(3.98,z+.57,.92);}
       box(7.68,.005,7.6,2.95,.012,5.22,trim);
       [-1,1].forEach(function(v){box(7.68+v*1.38,.015,7.6,.04,.008,5.22,gold);});
       for(i=0;i<2;i++){
@@ -242,9 +263,35 @@ var G = window.G || (window.G = {});
       box(6.23,1.1,z+.31,.28,.09,.13,steel);
       var title=state.title||'University H';
       inscription(title,7.75,2.39,z+.22,6.51,.5,'#173f3e','#faf6dc');
-      inscription(zh?'汉 语 学 院    ·    大 学 H':'H   /   ENGLISH     •     '+state.room.toUpperCase(),7.75,1.72,z+.22,4.42,.27,'#173f3e','#e4c689');
+      inscription('TẦNG '+floor+'    /    '+(zh?'汉 语 学 院':'ENGLISH')+'    ·    H'+G.studyLevel(),7.75,1.72,z+.22,4.42,.27,'#173f3e','#e4c689');
       [4.1,7.75,11.4].forEach(function(x,i){ desk(x,3.52,i); desk(x,6.14,i+1); });
       state.seats.list.forEach(function(s,i){chair(s,i===state.seats.me);});
+      // Listening stations, reference books, microphones and reading lamps.
+      [4.1,7.75,11.4].forEach(function(cx){
+        [3.52,6.14].forEach(function(cz){
+          var pz=cz-.29;
+          if(floor===2){
+            box(cx,.97,pz,.29,.37,.2,steel);
+            box(cx,1.02,pz+.105,.18,.12,.014,0x79ced0);
+            [-.075,.075].forEach(function(dx){box(cx+dx,.88,pz+.11,.055,.045,.026,gold);});
+          }else if(floor===3){
+            for(var j=0;j<3;j++){
+              box(cx,.814+j*.056,pz,.38,.054,.28,[trim,wood,green][j]);
+              box(cx,.816+j*.056,pz+.013,.368,.035,.27,white);
+            }
+          }else if(floor===4){
+            box(cx,.81,pz,.17,.044,.17,steel);
+            box(cx,.97,pz,.026,.31,.026,steel);
+            box(cx,1.14,pz,.087,.14,.09,0x394554);
+            box(cx,1.09,pz+.05,.06,.018,.012,0x74e5b4);
+          }else if(floor===5){
+            box(cx,.809,pz,.24,.046,.17,steel);
+            box(cx,1.046,pz,.036,.46,.036,gold);
+            box(cx,1.29,pz+.052,.51,.088,.18,trim);
+            box(cx,1.24,pz+.052,.46,.02,.16,0xffedb2);
+          }
+        });
+      });
       plant(1.04,6.53,1.12); plant(14.88,6.42,.94);
     }
     var out=state.sc.exit;
@@ -287,6 +334,13 @@ var G = window.G || (window.G = {});
         var dr=doors[i], t=(dr.z-o.z)/d.z;
         if(t>0 && Math.abs(o.x+t*d.x-dr.x)<.85 && o.y+t*d.y>0 && o.y+t*d.y<3.2)return G.doorStand(G[G.SCENES[G.navScene()].doors][i]);
       }
+      if(hall){
+        var gates=G.SCENES[G.navScene()].gates;
+        for(var j=0;j<gates.length;j++){
+          var pt=gates[j],tt=((j?5.55:3.31)-o.z)/d.z, yy=o.y+tt*d.y;
+          if(tt>0&&Math.abs(o.x+tt*d.x-pt.x/100)<.94&&yy>0&&yy<3.24)return {x:pt.x,y:pt.y};
+        }
+      }
       ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),hit);
       return {x:hit.x*100,y:hit.z*100};
     },
@@ -299,7 +353,7 @@ var G = window.G || (window.G = {});
         renderer.setSize(w,h,false); camera.aspect=w/h;camera.updateProjectionMatrix();
       }
       var now=performance.now(),dt=Math.min(.075,(now-last)/1000||.016);last=now;
-      var tag=s.id+s.room, fresh=tag!==key;
+      var tag=s.id+s.room+'-'+s.floor, fresh=tag!==key;
       if (cast.me && cast.me.outfit!==JSON.stringify(G.S.ngoai)) {
         scene.remove(cast.me.g); delete cast.me;
       }
@@ -308,6 +362,13 @@ var G = window.G || (window.G = {});
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
       if(slide)slide.position.z=s.offset/100;
       actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat,0,0,dt);
+      if(hall){
+        if(s.stairs)cast.me.g.position.y=Math.min(1.8,Math.max(0,(6.82-z)*.66));
+        liftLeaves.forEach(function(o){
+          var spread=Math.hypot(x-14.14,z-3.87)<1.2?.875:.365;
+          o.node.position.x+=(14.14+o.sign*spread-o.node.position.x)*(1-Math.exp(-7*dt));
+        });
+      }
       s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
       s.people.forEach(function(p,i){actor(p.npc,p.x/100,p.y/100,p.pdir||p.dir,p.pmov,false,0,i,dt);});
       if(s.sc.venue){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}else if(!hall) {
