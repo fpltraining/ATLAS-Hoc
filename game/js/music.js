@@ -6,7 +6,7 @@ var G = window.G || (window.G = {});
 
 (function () {
   var FILES = { sang: 'music/piano_sang_v1.mp3', pho: 'music/piano_pho_v1.mp3', mua: 'music/piano_mua_v1.mp3', dem: 'music/piano_dem_v1.mp3' };
-  var VOL = 0.2, DUCK = 0.04;
+  var VOL = 0.74, DUCK = 0.04;
   var el = new Audio(), gain = null, routed = false, cur = '', level = 0, loading = '', blobs = {}, turn = 0;
   el.preload = 'none';
 
@@ -77,20 +77,22 @@ var G = window.G || (window.G = {});
       if (!cur || (el.paused && pl.indexOf(cur) < 0)) load(pl[0]);   // đổi bản khi buổi / thời tiết đổi, lúc đang dừng
       if (cur && el.paused && el.src) { var p = el.play(); if (p && p.catch) p.catch(function () { /* chờ chạm màn hình */ }); }
     }
-    level += (target - level) * (target > level ? 0.25 : 0.6);   // vào từ từ, vào học thì tắt nhanh
+    level += (target - level) * (target > level ? 0.68 : 0.6);   // vào từ từ, vào học thì tắt nhanh
     if (Math.abs(target - level) < 0.004) level = target;
     apply();
     if (!want && level === 0 && !el.paused) el.pause();
   }
 
   // iPhone/iPad chỉ cho phát sau khi chạm: lần chạm đầu nối WebAudio rồi phát luôn
-  function unlock() { route(); tick(); }
+  function unlock(e) { if (e && e.repeat) return; if (enabled()) route(); tick(); }
+  document.addEventListener('keydown', unlock);
+  document.addEventListener('pointerdown', unlock);
   document.addEventListener('touchend', unlock, { passive: true });
   document.addEventListener('click', unlock);
   document.addEventListener('visibilitychange', tick);
   setInterval(tick, 700);
 
   G.musicOn = function () { return enabled(); };
-  G.setMusic = function (on) { G.S.caiDat = G.S.caiDat || {}; G.S.caiDat.nhac = !!on; G.save(); tick(); };
+  G.setMusic = function (on) { G.S.caiDat = G.S.caiDat || {}; G.S.caiDat.nhac = !!on; G.save(); unlock(); };
   G.musicNow = function () { return { track: cur, playing: !el.paused, level: Math.round(level * 100) / 100, routed: routed }; };
 })();

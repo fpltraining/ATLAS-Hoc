@@ -38,8 +38,10 @@ var G = window.G || (window.G = {});
     city: 'en', title: 'Khuôn viên Đại học H', bg: 'map_campus_en.webp', w: 1536, h: 1024, kind: 'city',
     spawn: { x: 330, y: 520 }, walk: { x0: 20, y0: 30, x1: 1516, y1: 1000 },
     buildings: [
-      { id: 'school', img: 'pc_school_big.png', s: 400, x: 290, y: 466, name: 'Đại học H', go: { scene: 'en_hall', x: 768, y: 930 } },
-      { id: 'shuttle', img: 'pc_shuttle_stop.png', s: 120, x: 560, y: 470, name: 'Xe đưa đón học sinh', shuttle: 'home', nb: true }
+      { id: 'school', img: 'pc_school_big.png', s: 535, x: 290, y: 466, name: 'Đại học H', go: { scene: 'en_hall', x: 768, y: 930 } },
+      { id: 'facultyA', img: 'pc_school_big.png', s: 320, x: 1030, y: 428, name: 'Giảng đường A · Nền tảng', go: { scene: 'en_hall_1', x: 768, y: 930 } },
+      { id: 'facultyB', img: 'pc_school_big.png', s: 300, x: 1360, y: 428, name: 'Giảng đường B · A2 – B1', go: { scene: 'en_hall_3', x: 768, y: 930 } },
+      { id: 'shuttle', img: 'pc_shuttle_stop.png', s: 120, x: 636, y: 470, name: 'Xe đưa đón học sinh', shuttle: 'home', nb: true }
     ],
     gates: [{ x: 798, y: 46, side: 'up', label: 'Về Trung tâm', sign: '🏙 Trung tâm', to: { scene: 'city_en', x: 798, y: 960, dir: 'up' } }],
     props: [
@@ -48,12 +50,17 @@ var G = window.G || (window.G = {});
       { img: 'pc_flowerbox.png', x: 418, y: 497, s: 80, r: 24 },
       { img: 'pc_lamp.png', x: 164, y: 461, s: 140, r: 10 },
       { img: 'pc_lamp.png', x: 420, y: 461, s: 140, r: 10 },
-      { img: 'pc_tree_maple.png', x: 985, y: 670, s: 260, r: 20 },
-      { img: 'pc_tree_maple.png', x: 1260, y: 670, s: 260, r: 20 },
+      { img: 'pc_tree_maple.png', x: 882, y: 838, s: 158, r: 20 },
+      { img: 'pc_tree_maple.png', x: 1215, y: 924, s: 145, r: 20 },
       { img: 'pc_school_gate.png', x: 798, y: 128, s: 260, r: 0 },
-      { img: 'pc_flagpole.png', x: 520, y: 300, s: 240, r: 10 },
+      { img: 'pc_flagpole.png', x: 558, y: 498, s: 240, r: 10 },
       { img: 'pc_basketball_hoop.png', x: 765, y: 318, s: 170, r: 14 },
-      { img: 'pc_tree_green.png', x: 1240, y: 260, s: 240, r: 22 }, { img: 'pc_tree_maple.png', x: 1380, y: 760, s: 230, r: 20 },
+      { img: 'pc_tree_green.png', x: 1202, y: 495, s: 128, r: 22 }, { img: 'pc_tree_maple.png', x: 1490, y: 875, s: 140, r: 20 },
+      { img: 'pc_bench.png', x: 218, y: 730, s: 106, r: 24 },
+      { img: 'pc_bench.png', x: 470, y: 730, s: 106, r: 24 },
+      { img: 'pc_tree_maple.png', x: 98, y: 730, s: 210, r: 20 },
+      { img: 'pc_tree_maple.png', x: 570, y: 730, s: 210, r: 20 },
+      { img: 'pc_flowerbox.png', x: 913, y: 476, s: 70, r: 15 },
       { img: 'pc_tree_birch.png', x: 75, y: 875, s: 180, r: 20 }, { img: 'pc_bench.png', x: 1120, y: 640, s: 110, r: 28 },
       { img: 'pc_bike_rack.png', x: 1180, y: 880, s: 140, r: 30 }, { img: 'pc_lamp.png', x: 690, y: 210, s: 150, r: 10 }, { img: 'pc_lamp.png', x: 910, y: 210, s: 150, r: 10 }
     ]

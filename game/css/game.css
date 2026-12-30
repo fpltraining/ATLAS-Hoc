@@ -762,7 +762,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rotate { display: none; }
 /* điện thoại cầm dọc: Sảnh và mọi bảng học dùng dọc được; chỉ bản đồ 3D ngoài phố (khi không mở bảng) mới nhắc xoay ngang */
 @media (orientation: portrait) {
-  html.phone.in-city:not(:has(#panel.open)):not(:has(#placement[style*="block"])) .rotate { display: flex; position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 28px; text-align: center;
+  html.phone.in-city .rotate { display: none; position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 28px; text-align: center;
     background: var(--cream); color: var(--coral); }
   html.phone.in-city body { overflow: hidden; }
 }
@@ -2081,4 +2081,31 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
  .h-class-banner {padding:10px 14px;gap:3px}
  #panel.h-study .panel-top {padding:5px 14px}
  #panel.h-study .panel-card {max-height:98dvh}
+}
+/* Điều khiển hai tay */
+#h-jump{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:80px;height:80px;border-radius:50%;background:linear-gradient(#ffe8af,#f7b759);color:#142b42;border:3px solid #fff1c8;box-shadow:0 5px 0 #b97039,0 8px 16px #14233655;z-index:7;touch-action:none;user-select:none;font-size:15px;padding:0}
+#h-jump:before{content:'↑';display:block;font-size:25px;line-height:24px}
+#h-jump:active{transform:translateY(4px);box-shadow:0 1px 0 #b97039}
+#h-jump[hidden]{display:none}
+html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-area-inset-right)) + 92px);bottom:max(18px,env(safe-area-inset-bottom));height:68px;width:68px;touch-action:manipulation;border-radius:50%;font-size:11px}
+#play .act{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 94px);z-index:6;min-height:44px;font-size:14px;padding:8px 13px}
+#play .joy.glass{opacity:.94;background:#132b49ab;border:2px solid #e1f6ffb8}
+#play .joy-ar{border-color:white}
+#play .joy-knob{background:#edfaffd9;width:46px;height:46px;margin:-23px 0 0 -23px}
+@media(max-height:520px){
+ .h-tools{grid-template-columns:auto auto;left:48%;bottom:max(12px,env(safe-area-inset-bottom))}
+ #play .act{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 88px)}
+ #play .temp{display:none}
+}
+@media(max-width:560px){
+ .h-tools{grid-template-columns:auto;left:12px;transform:none;bottom:calc(155px + env(safe-area-inset-bottom))}
+}
+@media(orientation:portrait) and (max-width:700px){
+ #play #quest{top:calc(66px + env(safe-area-inset-top));width:calc(100vw - 24px);max-width:none;left:12px;transform:none;font-size:12px}
+ #play #hud-xp{width:55px;height:50px;display:flex;padding:4px;overflow:hidden}
+ #hud-xp>:not(.hq-chest){display:none}
+ #play #radar{top:calc(124px + env(safe-area-inset-top))!important;transform:scale(.72);transform-origin:top right}
+ #play .temp{display:none}
+ #play .act{max-width:53vw;bottom:calc(155px + env(safe-area-inset-bottom))}
+ #play .joy{left:12px;bottom:max(18px,env(safe-area-inset-bottom))}
 }

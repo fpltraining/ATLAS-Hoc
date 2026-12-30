@@ -99,7 +99,7 @@ var G = window.G || (window.G = {});
     bikeEl._k = key;
     bikeEl.style.display = show ? 'flex' : 'none';
     bikeEl.classList.toggle('on', on);
-    bikeEl.lastChild.textContent = on ? 'Xuống xe' : 'Đạp xe';
+    bikeEl.lastChild.textContent = on ? 'Xuống xe' : 'Lên xe';
     bikeEl.setAttribute('aria-label', on ? 'Xuống xe đạp' : 'Lên xe đạp');
   }
 
@@ -1291,7 +1291,8 @@ var G = window.G || (window.G = {});
     applyYaw();
     var cy = Math.cos(YAW), sy = Math.sin(YAW);
     var hd0 = R3ON ? 6.4 * zoomK + 0.4 : 8.4 * zoomK + 0.6, vh0 = R3ON ? 3.3 * zoomK - 0.2 : 5.2 * zoomK - 0.7;
-    if (DTK > 0) { hd0 += (6.9 * zoomK + 0.4 - hd0) * DTK; vh0 += (2.1 * zoomK - vh0) * DTK; }   // phố 3D hẳn: nhìn ngang hơn để thấy nhà cao tầng
+    if (ST && ST.id === 'campus_en') { hd0 *= 1.26; vh0 *= 1.58; }
+    else if (DTK > 0) { hd0 += (6.9 * zoomK + 0.4 - hd0) * DTK; vh0 += (2.1 * zoomK - vh0) * DTK; }   // phố 3D hẳn: nhìn ngang hơn để thấy nhà cao tầng
     var Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
     var lx = FX - sy * 0.6, lz = FZ - cy * 0.6, k = snap ? 1 : 1 - Math.exp(-dt * 6);
     // Đón nhẹ phía trước theo vận tốc thật, bỏ qua lúc chuyển khu hoặc lên xe.

@@ -203,17 +203,18 @@ var G = window.G || (window.G = {});
     station: { m: 'm/building-n.glb', k: 1.15, tint: 0xdfe8ee }
   };
   R3.building = function (d, b) {
-    var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
+    var wing = b.id === 'facultyA' || b.id === 'facultyB';
+    var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[wing ? 'school' : b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
     var w = B.w || (b.s || 260) * A.U * B.k;
     var university = d.id === 'campus_en' && b.id === 'school';
-    var front = HQ && university ? 'h/house-troyes.glb' : HQ && d.id === 'home_en' && b.id === 'home' ? 'h/townhouse-nyc.glb' : B.m;
-    house(d, b.x, b.y, front, university ? 4.4 : front !== B.m ? 2.65 : w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, front === B.m ? B.tint : null, B.ry, B.glass);
-    if (university) {
+    var front = HQ && wing ? (b.id === 'facultyA' ? 'h/corner-york.glb' : 'h/corner-mons.glb') : HQ && university ? 'h/house-troyes.glb' : HQ && d.id === 'home_en' && b.id === 'home' ? 'h/townhouse-nyc.glb' : B.m;
+    house(d, b.x, b.y, front, university ? 7.65 : wing ? 4.38 : front !== B.m ? 2.65 : w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, front === B.m ? B.tint : null, B.ry, B.glass);
+    if (university || wing) {
       var crest = new THREE.TextureLoader().load(G.assetUrl('h_badge.webp'));
       crest.encoding = THREE.sRGBEncoding;
       var sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: crest, transparent: true, depthWrite: false }));
-      sign.scale.set(0.55, 0.55, 1);
-      sign.position.set((d.ox + b.x) * A.U, 2.28, (d.oy + b.y) * A.U + 0.06); A.SC.add(sign);
+      sign.scale.set(0.74, 0.74, 1);
+      sign.position.set((d.ox + b.x) * A.U, university ? 3.12 : 2.25, (d.oy + b.y) * A.U + 0.06); A.SC.add(sign);
     }
     A.plate(b.name, d.ox + b.x, d.oy + b.y + 26, { a: 1 });
     if (B.parasol) [-0.32, 0.32].forEach(function (f) {   // bàn ô trước quán
@@ -425,11 +426,15 @@ var G = window.G || (window.G = {});
       e.bx = (d.ox + o.x) * A.U; e.bz = (d.oy + o.y) * A.U; e.bh = 2.4; A.NPCW.push(e);
       return true;
     }
-    var n = G.NPCS[o.npc]; if (!n || !R3.people() || o.stall) return false;
+    var n = G.NPCS[o.npc]; if (!n || !R3.people()) return false;
+    if (o.stall) {
+      var stall = holder(d.ox + o.x + 62, d.oy + o.y - 12, 0);
+      glb('f/stall-green.glb', function (model) { prep(model); fit(model, { w: 1.48 }); stall.add(model); });
+    }
     var DIRY = { down: 0, up: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 };
     var c = char(look(o.guide || o.npc), d.ox + o.x, d.oy + o.y, { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 });
     c.yaw = c.want = c.want0 = DIRY[o.dir] || 0; c.npc = true; c.base0 = NPC_ACT[o.npc] || 'idle';
-    A.plate(n.name, d.ox + o.x, d.oy + o.y + 22, { a: 1 });
+    A.plate(o.stall || n.name, d.ox + o.x, d.oy + o.y + 22, { a: 1 });
     e.bx = c.x; e.bz = c.z; e.bh = 1.62; A.NPCW.push(e);
     return true;
   };
@@ -1103,9 +1108,9 @@ var G = window.G || (window.G = {});
     VR.clips[m] = out;
     return out;
   }
-  function char(L, gx, gy, pk) {
-    var c = { g: holder(gx, gy, 0), x: gx * A.U, z: gy * A.U, yaw: 0, want: 0, act: null, acts: {}, sp: 0, blinkT: 1 + Math.random() * 3, L: L };
-    c.blob = A.blob(0.24); c.blob.position.set(c.x, 0.012, c.z);
+  function char(L, gx, gy, pk, indoor) {
+    var c = { g: indoor ? new THREE.Group() : holder(gx, gy, 0), x: indoor ? 0 : gx * A.U, z: indoor ? 0 : gy * A.U, yaw: 0, want: 0, act: null, acts: {}, sp: 0, blinkT: 1 + Math.random() * 3, L: L };
+    c.blob = indoor ? new THREE.Group() : A.blob(0.24); c.blob.position.set(c.x, 0.012, c.z);
     vrmBase(L.m, function (v) {
       var k = skClone(v.scene), o = k.o;
       o.rotation.y = Math.PI;   // VRM 0.x nhìn về -z: quay lại cho mặt nhìn +z như người khác
@@ -1124,7 +1129,7 @@ var G = window.G || (window.G = {});
       c.mix.update(Math.random() * 2);
       play(c, c.moving ? 'walk' : c.base0 || 'idle');
     });
-    CHARS.push(c);
+    if (!indoor) CHARS.push(c);
     return c;
   }
   function play(c, k) {
@@ -1214,6 +1219,69 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- xem trước nhân vật ở màn tạo nhân vật: một canvas riêng, vuốt để xoay, đứng theo động tác chờ ---------- */
+  // Một cảnh trực giao dùng chung cho người trong nhà. Vẽ theo thứ tự sâu của bàn ghế.
+  var roomView;
+  R3.roomFrame = function () {
+    if (!window.THREE || !window.WebGLRenderingContext) return null;
+    if (!roomView) {
+      var rr = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      rr.outputEncoding = THREE.sRGBEncoding;
+      var sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 8, 0, -8, 0.1, 40);
+      cam.position.z = 16;
+      sc.add(new THREE.HemisphereLight(0xfff6ec, 0x657698, 0.98));
+      var sun = new THREE.DirectionalLight(0xffead3, 0.88); sun.position.set(-2, 4, 3); sc.add(sun);
+      var cast = {}, slots = [], last = 0, sheet = document.createElement('canvas'), size = 192;
+      function frame() {
+        var now = performance.now(), dt = Math.min(0.08, (now - last) / 1000);
+        if (dt < 0.033) return;
+        last = now;
+        var rows = Math.max(1, Math.ceil(slots.length / 4));
+        if (sheet.height !== rows * size) {
+          sheet.width = size * 4; sheet.height = rows * size; rr.setSize(sheet.width, sheet.height, false);
+          cam.bottom = -2 * rows; cam.updateProjectionMatrix();
+        }
+        slots.forEach(function (c) {
+          c.g.visible = !!c.used;
+          c.used = false;
+          if (!c.g.visible || !c.mix) return;
+          play(c, c.move ? 'walk' : 'idle');
+          c.mix.update(dt);
+          var delta = c.want - c.yaw;
+          c.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 16));
+          c.g.rotation.y = c.yaw;
+          if (c.sit) {
+            c.legs[0].rotation.x = c.legs[2].rotation.x = -1.42;
+            c.legs[1].rotation.x = c.legs[3].rotation.x = 1.42;
+          }
+        });
+        rr.render(sc, cam);
+        var ink = sheet.getContext('2d'); ink.clearRect(0, 0, sheet.width, sheet.height); ink.drawImage(rr.domElement, 0, 0);
+      }
+      function put(ctx, key, x, y, height, dir, moving, sit, idx) {
+        var c = cast[key], user = key === 'me', look = user ? JSON.stringify(G.S.ngoai) : '';
+        if (!c || c.look !== look) {
+          var n = c ? c.slot : slots.length;
+          if (c) sc.remove(c.pivot);
+          var L = user && G.S.ngoai ? R3.avLook(G.S.ngoai) : user ? LOOK.me_m : LOOK[key] || WALK_LOOK[(idx || 0) % WALK_LOOK.length];
+          c = char(L, 0, 0, null, true); c.slot = n; c.look = look;
+          c.pivot = new THREE.Group(); c.pivot.position.set(1 + n % 4 * 2, -1.73 - Math.floor(n / 4) * 2, 0);
+          c.pivot.rotation.x = 0.29; c.pivot.add(c.g); sc.add(c.pivot);
+          cast[key] = slots[n] = c;
+        }
+        c.used = true; c.move = moving; c.sit = sit;
+        c.want = dir === 'up' ? Math.PI : dir === 'left' ? -1.57 : dir === 'right' ? 1.57 : 0;
+        if (!c.started || sit) { c.yaw = c.want; c.started = true; }
+        var w = height * 1.68, sy = Math.floor(c.slot / 4) * size;
+        if (sy >= sheet.height) return;
+        ctx.save();
+        if (sit) { ctx.beginPath(); ctx.rect(x - w / 2, y - w, w, w + 5); ctx.clip(); }
+        ctx.drawImage(sheet, c.slot % 4 * size, sy, size, size, x - w / 2, y - w * 0.865 + (sit ? height * 0.27 : 0), w, w);
+        ctx.restore();
+      }
+      roomView = { frame: frame, put: put };
+    }
+    roomView.frame(); return roomView.put;
+  };
   R3.preview = function (cv, onReady) {
     var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
     r.outputEncoding = THREE.sRGBEncoding; r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));

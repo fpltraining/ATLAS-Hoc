@@ -1,7 +1,7 @@
 /* Đại học H · hoạt động ngoài giờ. Xu chỉ dùng trong game, không đổi thành XP. */
 var G = window.G || (window.G = {});
 (function () {
-  var el = G.el, pane, box, hud, sound, tab, serial = 0;
+  var el = G.el, pane, box, hud, sound, tab, leap, serial = 0;
   function button(title, action, primary) {
     return el('button.h-action' + (primary ? '.primary' : ''), { type: 'button', onclick: action }, title);
   }
@@ -10,7 +10,7 @@ var G = window.G || (window.G = {});
     return root.campus || (root.campus = { coins: 0, owned: {}, shifts: 0 });
   }
   function refreshMusic() {
-    sound.textContent = G.musicOn() ? '♫ Bật' : '♫ Tắt';
+    sound.textContent = G.musicOn() ? '♫ Nhạc bật' : '♫ Bật nhạc';
     sound.setAttribute('aria-pressed', String(G.musicOn()));
   }
   G.campusHud = function (kind) {
@@ -21,10 +21,15 @@ var G = window.G || (window.G = {});
       });
       sound.setAttribute('aria-label', 'Nhạc khi đi phố');
       hud = el('div.h-tools', button('Đời sống', function () { G.openCampus('work'); }),
-        button('Nhảy · J', G.jump), sound);
+        sound);
+      leap = button('Nhảy', G.jump);
+      leap.id = 'h-jump'; leap.title = 'Nhảy (phím cách)';
+      leap.addEventListener('touchstart', function (e) { e.preventDefault(); G.jump(); }, { passive: false });
+      document.getElementById('play').appendChild(leap);
       document.getElementById('play').appendChild(hud);
     }
     hud.hidden = kind !== 'city' && kind !== 'hall';
+    leap.hidden = hud.hidden && kind !== 'classroom';
     refreshMusic();
   };
   function open(which) {

@@ -158,6 +158,7 @@ var G = window.G || (window.G = {});
     if (b.life && G.LIFE[b.life]) { doorSfx(); G.openKidTalk(G.LIFE[b.life].npc); return true; }
     return false;
   }
+  var campusEntry;
   function useBuilding(b) {
     if (kidOn() && kidBuilding(b)) return;
     if (b.shuttle) { startShuttle(b.shuttle); return; }
@@ -174,7 +175,7 @@ var G = window.G || (window.G = {});
     }
     if (b.home) { doorSfx(); G.openHome(); return; }
     if (b.go && /hall/.test(b.go.scene) && needTest()) { doorSfx(); bellSfx(); G.openSchoolTest(); return; }
-    if (b.go) { doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint()); }
+    if (b.go) { if (sceneId === 'campus_en') campusEntry = b.id; doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint()); }
     else G.kaiSay(b.soon);
   }
 
@@ -257,6 +258,7 @@ var G = window.G || (window.G = {});
     doorSfx();
     if (to.back) { var o = G._outside || { scene: 'city_en' }; G.enterScene(o.scene, o.x ? { x: o.x, y: o.y, dir: 'down' } : null); return; }
     if (to.building) {
+      if (to.scene === 'campus_en' && campusEntry) to = { scene: to.scene, building: campusEntry };
       var bs = G.SCENES[to.scene].buildings;
       for (var i = 0; i < bs.length; i++) if (bs[i].id === to.building) { G.enterScene(to.scene, { x: bs[i].x, y: bs[i].y + 70, dir: 'down' }); return; }
     }
@@ -661,10 +663,15 @@ var G = window.G || (window.G = {});
   /* một chỗ ngồi: người (nếu có) rồi tới ghế */
   function imgWH(n) { var a = G.asset(n); return a.ok ? { w: a.img.naturalWidth || a.img.width, h: a.img.naturalHeight || a.img.height } : null; }
   function drawSitImg(n, x, seatY, H) { var d = imgWH(n); if (!d) return; var w = H * d.w / d.h; G.drawAsset(ctx, n, x - w / 2, seatY + 6 - H, w, H); }
+  var human3;
   function drawSeatItem(o) {
     var S = seatsHere(), s = o.s, k = s.k || 1, off = s === (S && S.list[S.me]) ? chairOff : 0;
     var ch = CH * k, foot = s.y + off, seatY = foot - ch * 0.4, who = o.who;
-    if (who === 'me' && seatedNow) {
+    if (human3) {
+      if (who === 'me' && seatedNow) human3(ctx, 'me', s.x, seatY, 133 * k, 'up', false, true);
+      else if (who === 'kai' && kaiSeated) human3(ctx, 'kai', s.x, seatY, 112 * k, 'up', false, true);
+      else if (o.mate) human3(ctx, 'mate' + o.mi, s.x, seatY, 128 * k, 'up', false, true, o.mi);
+    } else if (who === 'me' && seatedNow) {
       var w0 = G.S.nhanVat || 'han', base = w0 === 'kai' ? 'kai' : 'player_' + w0;
       if (w0 !== 'custom' && hasImg(base + '_sit.png')) drawSitImg(base + '_sit.png', s.x, seatY, (w0 === 'kai' ? 100 : 112) * k);
       else {   // chưa có hình ngồi riêng: hình đứng nhìn sau, lưng ghế che phần dưới
@@ -1208,6 +1215,7 @@ var G = window.G || (window.G = {});
   }
   function drawTownie(p) {
     shadow(p.x, p.y, 20);
+    if (human3) { var i3 = town.indexOf(p); human3(ctx, 'walker' + i3, p.x, p.y, 137, p.dir, p.moving, false, i3); if (p.sayT > 0 && p.say) bubble(p.x, p.y - 146, p.say[0], Math.min(1, p.sayT * 2)); return; }
     var base = 'person_' + p.set, d = p.dir === 'right' ? 'left' : p.dir, nm = base + '_' + d + '.png';
     if (!G.asset(nm).ok) nm = base + '_down.png';
     var S = 112, u = null, sw = 0, up = /_up\.png$/.test(nm), rain = raining();
@@ -1512,6 +1520,7 @@ var G = window.G || (window.G = {});
     var PP = people(); for (var pk = 0; pk < PP.length; pk++) items.push({ y: PP[pk].y, draw: drawPerson, o: PP[pk] });
     if (scene.gates) for (var gk = 0; gk < scene.gates.length; gk++) items.push({ y: scene.gates[gk].y, draw: drawGate, o: scene.gates[gk] });
     if (!seatedNow) items.push({ y: P.y, draw: function () { ctx.save(); ctx.translate(0, -64 * G.jumpLift); drawPlayer(); ctx.restore(); } });
+    human3 = G.R3 && G.R3.roomFrame && G.W3D && G.W3D.can() ? G.R3.roomFrame() : null;
     items.sort(function (a, b) { return a.y - b.y; });
     for (var j = 0; j < items.length; j++) items[j].draw(items[j].o);
     if (scene.buildings) for (var bl = 0; bl < scene.buildings.length; bl++) drawBuildingLabel(scene.buildings[bl]);
@@ -1728,7 +1737,8 @@ var G = window.G || (window.G = {});
     shadow(o.x, py, 20);
     var u = raining() && !o.stall ? (im ? holdAt(im, o.x - 62, py + 4 - 124, 124, false, 0, false) : avatarHold(n.av, o.x, py + 4, 104, dir, null)) : null;
     if (u) umbrella(u, (o.x >> 3) % 6, 0, 'pole');
-    if (o.pmov) G.walkSprite(ctx, 'walk_' + o.npc, o.x, py + 4, 124, o.pdir, o.pt * STEP_RATE, true);   // đang đi dạo: khung bước nhìn ngang
+    if (human3) human3(ctx, o.npc, o.x, py, 142, o.pmov ? o.pdir : dir, o.pmov, false);
+    else if (o.pmov) G.walkSprite(ctx, 'walk_' + o.npc, o.x, py + 4, 124, o.pdir, o.pt * STEP_RATE, true);   // đang đi dạo: khung bước nhìn ngang
     else if (!o.stall && G.hasWalk('walk_' + o.npc, 'down')) G.walkSprite(ctx, 'walk_' + o.npc, o.x, py + 4, 124, o.pmov ? o.pdir : dir, 0, false);   // có bộ khung bước đủ 3 hướng: đứng cũng dùng hình đó (không đế giấy), quay mặt về phía người chơi
     else if (im) G.hopDraw(ctx, function (c, X, Y, S) { G.drawAsset(c, im, X, Y, S, S); }, o.x, py + 4, 124, 0, false);
     else G.drawAvatar(ctx, n.av, o.x, py + 4, 104, dir, 0, false);
@@ -1747,6 +1757,7 @@ var G = window.G || (window.G = {});
   function personOf(life) { var PP = people(); for (var i = 0; i < PP.length; i++) if (PP[i].life === life) return PP[i]; return null; }
 
   function drawPlayer() {
+    if (human3) { shadow(P.x, P.y, 24); human3(ctx, 'me', P.x, P.y, 148, P.dir, P.moving, false); return; }
     // bóng dưới chân co giãn theo nhịp bước
     var sh = P.moving ? 1 - Math.abs(Math.sin(P.t * 14)) * 0.12 : 1;
     if (G.S.nhanVat === 'custom' && G.S.avatar) {
@@ -1791,6 +1802,7 @@ var G = window.G || (window.G = {});
     if (u) umbrella(u, 0, sw, 'top', dir !== 'up');
   }
   function drawKai() {
+    if (human3) { human3(ctx, 'kai', K.x, K.y, 108, K.dir, K.moving, false); return; }
     var dir = K.dir || 'down';
     shadow(K.x, K.y, 16);
     // có hình riêng từng hướng (kai_up / kai_left) thì dùng; chưa có thì lật hình mặt trước theo hướng đi
@@ -1806,7 +1818,8 @@ var G = window.G || (window.G = {});
     var tx = TX(), ty = TY();
     shadow(tx, ty, 34);
     var im = npcImg(n);
-    if (im) G.hopDraw(ctx, function (c, X, Y, S) { G.drawAsset(c, im, X, Y, S, S); }, tx, ty, 170, 0, false);
+    if (human3) human3(ctx, id, tx, ty, 160, 'down', false, false);
+    else if (im) G.hopDraw(ctx, function (c, X, Y, S) { G.drawAsset(c, im, X, Y, S, S); }, tx, ty, 170, 0, false);
     else if (n.av) G.drawAvatar(ctx, n.av, tx, ty + 4, 150, 'down', 0, false);
     var ly = scene.lay ? ty - 186 : ty + 8;   // tiệm có ảnh: quầy che phía dưới nên tên đặt trên đầu
     ctx.fillStyle = 'rgba(27,33,64,.85)';
@@ -1994,10 +2007,10 @@ var G = window.G || (window.G = {});
     window.addEventListener('keydown', function (e) {
       if (document.querySelector('.h-dialog[open]') || document.getElementById('panel').className.indexOf('open') >= 0 || !running) return;
       var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key;   // bật Caps Lock / giữ Shift vẫn đi được
-      if (k === 'j' && !e.repeat) { e.preventDefault(); G.jump(); }
+      if (e.code === 'Space' || k === ' ' || k === 'j') { e.preventDefault(); if (!e.repeat) G.jump(); return; }
       if (MAP[k]) { keys[MAP[k]] = true; e.preventDefault(); }
       if (mode3d && (k === 'q' || k === 'e')) G.W3D.orbit(k === 'q' ? 0.15 : -0.15, 0);   // xoay góc nhìn
-      if ((e.key === 'Enter' || e.key === ' ') && near) { e.preventDefault(); near.act(); }
+      if (e.key === 'Enter' && near) { e.preventDefault(); near.act(); }
     });
     window.addEventListener('keyup', function (e) { var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key; if (MAP[k]) keys[MAP[k]] = false; });
     window.addEventListener('blur', function () { for (var q in keys) if (keys.hasOwnProperty(q)) keys[q] = false; });   // đổi cửa sổ khi đang giữ phím: thôi đi
