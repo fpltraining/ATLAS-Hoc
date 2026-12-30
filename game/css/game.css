@@ -2109,3 +2109,12 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
  #play .act{max-width:53vw;bottom:calc(155px + env(safe-area-inset-bottom))}
  #play .joy{left:12px;bottom:max(18px,env(safe-area-inset-bottom))}
 }
+/* Nhường khoảng nhìn cho bảng và tên phòng khi ở trong trường */
+#play.in-school #hud-xp{display:flex;width:56px;height:54px;padding:5px;justify-content:center;overflow:visible}
+#play.in-school #hud-xp>:not(.hq-chest){display:none}
+#play.in-school #quest{max-width:min(45vw,390px);left:12px;transform:none;font-size:12px}
+#play.in-school #kai{max-width:min(46vw,370px)}
+@media(min-width:800px){
+ #play.in-school #quest{top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:36vw}
+}
+#play .tilt3d{-webkit-backdrop-filter:none;backdrop-filter:none}

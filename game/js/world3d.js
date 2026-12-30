@@ -1249,7 +1249,8 @@ var G = window.G || (window.G = {});
     var fps = ftN / ftT, pr = PR; ftT = 0; ftN = 0; FPS = fps;
     if (fps < 40) {
       goodN = 0; downAt = now;
-      if (PR > 0.85) pr = Math.max(0.85, PR - 0.15);
+      var minPR = Math.min(PRMAX, G.R3 && G.R3.hq() ? 1.15 : 0.85);
+      if (PR > minPR) pr = Math.max(minPR, PR - 0.15);
       else if (QT < QT_MAX) setTier(QT + 1, true);
     } else if (fps > 56 && now - downAt > 12000) {   // vừa hạ thì chờ 12 giây mới nâng lại: khỏi nhảy nét / mờ qua lại liên tục (màn nhìn như lắc)
       if (PR < PRMAX) pr = Math.min(PRMAX, PR + 0.1);
@@ -1332,7 +1333,7 @@ var G = window.G || (window.G = {});
     if (s) s.style.display = on ? 'block' : 'none';
     if (gl) gl.style.display = on ? 'block' : 'none';
     if (tl) tl.style.display = on ? 'block' : 'none';
-    var pl = document.getElementById('play'); if (pl) pl.className = on ? 'w3d' : '';
+    var pl = document.getElementById('play'); if (pl) pl.classList.toggle('w3d', !!on);
     if (on) { snap = true; resize(); }
     else if (G.ambSet) G.ambSet('shuttle', 0);
     camBtn();

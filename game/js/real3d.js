@@ -202,6 +202,33 @@ var G = window.G || (window.G = {});
     metro: { m: 'm/building-f.glb', k: 0.95, tint: 0xf0c890 },
     station: { m: 'm/building-n.glb', k: 1.15, tint: 0xdfe8ee }
   };
+  var schoolGates = [];
+  function campusPortal(d,b) {
+    var entry=holder(d.ox+b.x,d.oy+b.y,0), cube=new THREE.BoxGeometry(1,1,1), materials={};
+    function part(root,x,y,z,w,h,depth,color) {
+      var mat=materials[color] || (materials[color]=new THREE.MeshStandardMaterial({color:color,roughness:.63}));
+      var o=new THREE.Mesh(cube,mat); o.position.set(x,y,z);o.scale.set(w,h,depth);
+      o.castShadow=o.receiveShadow=true;root.add(o);
+    }
+    var stone=0xe1cba4, iron=0x183438, brass=0xdaa757;
+    part(entry,0,1.17,.082,2.1,2.34,.11,0x17232b);
+    part(entry,0,2.29,.29,2.96,.26,.68,stone);
+    part(entry,0,2.47,.31,3.11,.1,.77,iron);
+    part(entry,0,2.38,.31,3.12,.043,.78,brass);
+    part(entry,0,.016,.4,3.03,.032,.87,0xa18c76);
+    [-1,1].forEach(function(side) {
+      var leaf=new THREE.Group();entry.add(leaf);
+      leaf.position.x=side*.525;
+      schoolGates.push({root:entry,leaf:leaf,side:side});
+      part(entry,side*1.22,1.1,.26,.29,2.2,.45,stone);
+      part(entry,side*1.22,.16,.28,.41,.32,.51,iron);
+      part(entry,side*1.22,2.02,.28,.4,.17,.51,brass);
+      part(leaf,0,1.08,.169,1.05,2.16,.048,iron);
+      part(leaf,0,1.21,.202,.93,1.72,.03,0x476066);
+      part(leaf,0,1.8,.224,1,.043,.035,iron);
+      part(leaf,-side*.38,1,.262,.033,.56,.052,brass);
+    });
+  }
   R3.building = function (d, b) {
     var wing = b.id === 'facultyA' || b.id === 'facultyB';
     var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[wing ? 'school' : b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
@@ -210,6 +237,7 @@ var G = window.G || (window.G = {});
     var front = HQ && wing ? (b.id === 'facultyA' ? 'h/corner-york.glb' : 'h/corner-mons.glb') : HQ && university ? 'h/house-troyes.glb' : HQ && d.id === 'home_en' && b.id === 'home' ? 'h/townhouse-nyc.glb' : B.m;
     house(d, b.x, b.y, front, university ? 7.65 : wing ? 4.38 : front !== B.m ? 2.65 : w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, front === B.m ? B.tint : null, B.ry, B.glass);
     if (university || wing) {
+      campusPortal(d,b);
       var crest = new THREE.TextureLoader().load(G.assetUrl('h_badge.webp'));
       crest.encoding = THREE.sRGBEncoding;
       var sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: crest, transparent: true, depthWrite: false }));
@@ -1282,6 +1310,67 @@ var G = window.G || (window.G = {});
     }
     roomView.frame(); return roomView.put;
   };
+  R3.student = function(id,idx) {
+    var l = id === 'me' ? (G.S.ngoai ? R3.avLook(G.S.ngoai) : LOOK.me_m) : LOOK[id] || WALK_LOOK[idx%WALK_LOOK.length];
+    if(id==='nora' || id==='wang') l=R3.avLook({g:'f',toc:id==='nora'?'a':'sh',ao:'d',quan:'d',giay:'b',mauAo: id==='nora'?0x346862:0x943e32,mat:'vui'});
+    if(l.m==='b' && id!=='me') l={m:'a',top:l.top||0x508478,hair:0x523629};
+    var c = char(l,0,0,null,true);
+    c.g.scale.setScalar(1.31);
+    return c;
+  };
+  function directBone(c, i, end, x, y, z) {
+    var b=c.legs[i], to=c.legs[end];
+    if (!b || !to) return;
+    var from=to.getWorldPosition(new THREE.Vector3()).sub(b.getWorldPosition(new THREE.Vector3()));
+    aim(b,from,new THREE.Vector3(x,y,z).applyQuaternion(c.g.quaternion));
+  }
+  R3.studyPose = function(c,dir,moving,sat,raise,dt,me) {
+    c.want=dir==='up'?Math.PI:dir==='right'?Math.PI/2:dir==='left'?-Math.PI/2:0;
+    if (!c.begun) { c.yaw=c.want; c.begun=true; }
+    if(c.point) c.want=-1.04*c.point;
+    turn(c,dt);
+    if(!c.mix)return;
+    if(c.rest) c.legs.forEach(function(b,i){if(b)b.quaternion.copy(c.rest[i]);});
+    play(c,moving?'walk':'idle');
+    c.mix.update(dt);
+    if(!c.shadowSet && c.o.visible) {
+      c.shadowSet=true;
+      c.o.traverse(function(m){if(m.isMesh)m.castShadow=true;});
+    }
+    if(!c.rest)c.rest=c.legs.map(function(b){return b && b.quaternion.clone();});
+    c.legs.forEach(function(b,i){if(b)c.rest[i].copy(b.quaternion);});
+    var v=c.seatK===undefined?(sat?1:0):c.seatK;
+    c.seatK=v+=(Number(!!sat)-v)*(1-Math.exp(-dt*11));
+    c.g.position.y=me?(G.jumpLift*.81-G.jumpBend*.12):0;
+    c.g.updateMatrixWorld(true);
+    if(v>.01) {
+      var hips=c.legs[7].getWorldPosition(new THREE.Vector3());
+      c.g.position.y+=(.554-hips.y)*v;
+      c.legs[6].rotateX(.09*v);
+      var k=Math.max(0,Math.min(1,raise)); k=k*k*(3-2*k);
+      c.g.updateMatrixWorld(true);
+      for(var j=0;j<2;j++){
+        var sign=j?1:-1, f=j?k:0, arm=8+j*3;
+        directBone(c,j*2,j*2+1,sign*.055,-1+v*.91,v);
+        directBone(c,j*2+1,j+4,sign*.025,-1,.14);
+        directBone(c,arm,arm+1,sign*(.19+f*.21),-.78+1.55*f,.48+.28*Math.sin(f*Math.PI)-f*.2);
+        directBone(c,arm+1,arm+2,-sign*.18,-.24+1.22*f,1-.91*f);
+        if(f>0) c.legs[arm+2].rotateZ(-.13*f);
+      }
+      c.legs[15].rotateY(.105*k);
+    } else if(c.point) {
+      var reach=c.point;
+      directBone(c,11,12,-.2-.71*reach,-1+1.27*reach,.12-.93*reach);
+      directBone(c,12,13,-.1-.51*reach,-.76+1.46*reach,.36-1.14*reach);
+      c.legs[14].rotateY(-reach*.25);
+      c.legs[15].rotateY(reach*.48);
+    } else if(me && G.jumpLift) {
+      c.legs[0].rotateX(-.53*G.jumpLift); c.legs[1].rotateX(.83*G.jumpLift);
+      c.legs[3].rotateX(.5*G.jumpLift); c.legs[8].rotateX(.42*G.jumpLift); c.legs[11].rotateX(-.62*G.jumpLift);
+    }
+    c.g.updateMatrixWorld(true);
+    if(c.sb) for(var i=0;i<c.sb.length;i++) c.sb[i].update(dt);
+  };
   R3.preview = function (cv, onReady) {
     var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
     r.outputEncoding = THREE.sRGBEncoding; r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -1736,6 +1825,11 @@ var G = window.G || (window.G = {});
 
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
+    if(P3 && P3.g) schoolGates.forEach(function(gate){
+      var dx=P3.g.position.x-gate.root.position.x,dz=P3.g.position.z-gate.root.position.z;
+      var pos=(dx*dx+dz*dz<1.94?1.46:.525)*gate.side;
+      gate.leaf.position.x+=(pos-gate.leaf.position.x)*(1-Math.exp(-dt*9));
+    });
     T += dt;
     for (var gi = 0; gi < GROUNDS.length; gi++) GROUNDS[gi].uTime.value = T;   // gợn nước trên mặt sông
     var nt = A.night ? A.night() : 0;   // ban đêm: cửa sổ phố cao tầng sáng đèn

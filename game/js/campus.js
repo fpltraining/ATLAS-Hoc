@@ -183,6 +183,7 @@ var G = window.G || (window.G = {});
   // Nhiệm vụ đi học đi qua trường. Các mục ôn lại sau khi đã làm nhiệm vụ vẫn dùng được.
   var lesson = G.openLesson;
   G.openLesson = function (id) {
+    if (G.enterChineseRoom && G.enterChineseRoom(id)) return;
     if (!G.atSchool() && !G.today().viec.bai && !(G.isKid && G.isKid())) {
       G.schoolTrip(); return;
     }

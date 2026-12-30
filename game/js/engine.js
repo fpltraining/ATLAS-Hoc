@@ -46,6 +46,7 @@ var G = window.G || (window.G = {});
   /* lớp chặn theo ảnh nền (data/walkmask.js): giải mã một lần thành mảng 0/1 theo ô */
   var MASKS = {};
   function maskOf(sc) {
+    if (indoor3 && (sc.kind === 'hall' || sc.kind === 'classroom')) return null;
     var src = G.WALKMASK && sc.bg && G.WALKMASK[sc.bg === 'h_hall.webp' ? 'interior_en_hall.png' : sc.bg === 'h_class.webp' ? 'classroom_en_v2.webp' : sc.bg];
     if (!src) return null;
     if (MASKS[sc.bg]) return MASKS[sc.bg];
@@ -54,9 +55,51 @@ var G = window.G || (window.G = {});
     return (MASKS[sc.bg] = { c: src.c, w: w, h: rows.length, a: cells });
   }
   var mask = null;
+  var indoor3 = false, passage;
+  function crossDoor(x,y,fn) {
+    if (passage) return;
+    if (!(indoor3 || mode3d)) { fn(); return; }
+    target=null; pending=null; path=[];
+    passage={x:P.x,y:P.y,dx:x-P.x,dy:y-P.y,t:0,done:fn};
+    P.dir='up';
+  }
+  function prepChinese() {
+    var h=G.SCENES.zh_hall, room=G.SCENES.classroom_zh, en=G.SCENES.classroom_en;
+    h.exit.to={scene:'center_zh',building:'school'};
+    h.doors='H_CHINESE';
+    G.H_CHINESE=['Căn bản','HSK 1–2','Học tiếp','HSK 3–4','HSK 5'].map(function(title,i){
+      return {label:title,x:264+i*252,sy:371,level:[1,2,0,3,4][i]};
+    });
+    room.walk=en.walk; room.blocks=en.blocks; room.teacher=en.teacher;
+    room.exit.x=775;room.exit.y=765;
+    G.SEATS.classroom_zh=G.SEATS.classroom_en;
+  }
+  G.enterChineseRoom=function(id) {
+    if(!running || sceneId!=='zh_hall' || !/^zh-/.test(id))return false;
+    if(!G.zhRoomOpen(id)) {G.kaiSay('Hãy hoàn thành bài trước để mở phòng này.');return true;}
+    G.closeLesson();
+    function enter() {
+      if(sceneId!=='zh_hall'||!running)return;
+      var info=G.ROOMS[id], who=info && info.teacher;
+      G.ROOM_TEACHER[id]=who && G.NPCS[who]?who:'wang';
+      G.currentRoom=id;
+      doorSfx();G.enterScene('classroom_zh',{x:768,y:762,dir:'up'});
+    }
+    if (G.ZH_CERTS && G.ZH_CERTS[id]) enter();
+    else G.zhLoadRoom(id,function(err){if(err){G.kaiSay('Chưa tải được bài, hãy thử lại nhé.');return;} enter();});
+    return true;
+  };
   G.enterScene = function (id, at) {
+    passage=null;
+    if(id==='zh_hall'||id==='classroom_zh')prepChinese();
+    if (G.schoolView) G.schoolView.hide();
+    handT=3.3;handWho=-1;handLeft=0;
     scene = G.SCENES[id]; sceneId = id;
     jumpTime = 0; G.jumpLift = G.jumpBend = 0; G.campusHud(scene.kind);
+    indoor3 = !!(G.schoolView && G.R3 && G.R3.people() && G.W3D.can() && (scene.kind === 'hall' || scene.kind === 'classroom'));
+    document.getElementById('play').classList.toggle('in-school',indoor3);
+    if (indoor3 && scene.city==='zh') scene.bg = scene.kind==='hall' ? 'h_hall.webp' : 'h_zh.webp';
+    var mini=document.getElementById('radar'); if(mini)mini.style.display=indoor3?'none':'';
     mask = maskOf(scene);
     mode3d = !!(scene.kind === 'city' && G.W3D && G.WORLD3D && G.WORLD3D[id] && G.W3D.enabled() && G.W3D.init());
     if (G.W3D && G.W3D.ready) G.W3D.show(mode3d);
@@ -164,6 +207,10 @@ var G = window.G || (window.G = {});
     if (b.shuttle) { startShuttle(b.shuttle); return; }
     if (b.ride) { G.sfx('door'); G.openRide(b.ride, b.toward); return; }
     if (b.fly) { G.sfx('door'); G.openFlight(scene.city, b.fly); return; }
+    if (b.panel === 'openZhHall' && mode3d && G.R3 && G.R3.people()) {
+      crossDoor(b.x,b.y+6,function(){ doorSfx(); G.enterScene('zh_hall',{x:768,y:927,dir:'up'}); });
+      return;
+    }
     if (b.panel && G[b.panel]) { doorSfx(); G[b.panel](); return; }   // Trường Lạc trấn: Học viện Hán ngữ mở bảng phòng học
     if (b.life) {
       var L = G.LIFE[b.life];
@@ -175,24 +222,38 @@ var G = window.G || (window.G = {});
     }
     if (b.home) { doorSfx(); G.openHome(); return; }
     if (b.go && /hall/.test(b.go.scene) && needTest()) { doorSfx(); bellSfx(); G.openSchoolTest(); return; }
-    if (b.go) { if (sceneId === 'campus_en') campusEntry = b.id; doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint()); }
+    if (b.go) {
+      var enter=function(){doorSfx(); G.enterScene(b.go.scene === 'en_hall' ? G.hallOfFloor(G.enFloorNow()) : b.go.scene, { x: b.go.x, y: b.go.y, dir: 'up' }); G.kaiSay(hallHint());};
+      if(sceneId==='campus_en'){campusEntry=b.id;crossDoor(b.x,b.y+6,enter);}
+      else enter();
+    }
     else G.kaiSay(b.soon);
   }
 
   var lastDoor = 0;
   function useDoor(idx) {
     var door = doorsHere()[idx];
+    if(sceneId==='zh_hall'){
+      lastDoor=idx;
+      var nl=G.zhNextLesson();
+      if(door.level || !nl)G.openZhHall(door.level || 1);
+      else crossDoor(door.x,door.sy-48,function(){G.enterChineseRoom(nl.id);});
+      return;
+    }
     if (!G.roomOpen(idx, doorsHere())) {
       var pv = G.ROOMS[doorsHere()[idx - 1].room];
       G.sfx('wrong'); G.kaiSay('Cửa ' + door.label + ' còn khoá. ' + (pv && pv.group ? 'Qua hết ' + pv.group.length + ' buổi của phòng ' + pv.label + ' (mỗi buổi kiểm tra từ 8/10) để mở nhé.' : 'Qua bài kiểm tra phòng trước (từ 8/10) để mở nhé.')); return;
     }
     if (!G.ROOMS[door.room]) { G.kaiSay('Phòng ' + door.label + ' sẽ có trong bản cập nhật sau.'); return; }
     lastDoor = idx;
+    var ds=G.doorStand(door);
+    crossDoor(ds.x,ds.y-50,function(){
     G.currentRoom = door.room;
     doorSfx(); bellSfx();
     G.enterScene(scene.classroom, { x: 768, y: 930, dir: 'up' });
     var t = G.NPCS[G.ROOM_TEACHER[door.room]];
     G.kaiSay('Đi lên gặp ' + t.name + ' rồi bấm "Nói chuyện" để bắt đầu học.');
+    });
   }
 
   /* bước vào tiệm (khu riêng), nhớ chỗ đứng ngoài phố để ra lại đúng chỗ */
@@ -324,6 +385,10 @@ var G = window.G || (window.G = {});
       var mx = (x / mask.c) | 0, my = (y / mask.c) | 0;
       if (mx >= 0 && my >= 0 && mx < mask.w && my < mask.h && mask.a[my * mask.w + mx]) return true;
     }
+    if(indoor3 && scene.kind==='hall'){
+      var portal=G.doorStand(doorsHere()[0]);
+      if(y<portal.y-44 && Math.abs(x-portal.x)<115 && portal.y>500)return true;
+    }
     if (scene.blocks) for (var bk = 0; bk < scene.blocks.length; bk++) { var B = scene.blocks[bk]; if (x > B[0] && x < B[2] && y > B[1] && y < B[3]) return true; }   // đồ đạc trong ảnh nội thất
     if ((scene.kind === 'classroom' || scene.kind === 'shop') && Math.abs(x - TX()) < 60 && Math.abs(y - TY() + 20) < 36) return true; // giáo viên
     return false;
@@ -346,11 +411,18 @@ var G = window.G || (window.G = {});
 
   var jumpTime = 0;
   G.jump = function () {
-    if (!running || jumpTime || riding || seat || seatAnim || (mode3d && G.R3 && G.R3.bikeOn()) || document.querySelector('.panel.open,.modal')) return;
+    if (!running || passage || jumpTime || riding || seat || seatAnim || (mode3d && G.R3 && G.R3.bikeOn()) || document.querySelector('.panel.open,.modal')) return;
     jumpTime = 0.68;
   };
   function update(dt) {
     if (document.querySelector('.h-dialog[open]')) { P.moving = false; return; }
+    if(passage){
+      var a=passage;
+      a.t=Math.min(1,a.t+dt/.51);P.x=a.x+a.dx*a.t;P.y=a.y+a.dy*a.t;
+      P.moving=true;P.t+=dt;fade=Math.max(0,(a.t-.66)/.34);
+      if(a.t>=1){passage=null;P.moving=false;fade=0;a.done();}
+      return;
+    }
     jumpTime = Math.max(0, jumpTime - dt);
     var phase = Math.min(1, Math.max(0, (0.6 - jumpTime) / 0.54));
     G.jumpLift = 4 * phase * (1 - phase);
@@ -467,6 +539,7 @@ var G = window.G || (window.G = {});
         if (y > br[0] - 8 && y < br[1] + 8) { var ch = riverChan(y); if (x > ch[0] - 26 && x < ch[1] + 26) return 'wood'; }
       }
     }
+    if(indoor3) return scene.kind === 'hall' ? 'stone' : 'wood';
     var m = bgSample(scene.bg); if (!m) return 'stone';
     var px = clamp(Math.floor(x / scene.w * m.w), 0, m.w - 1), py = clamp(Math.floor(y / scene.h * m.h), 0, m.h - 1), j = (py * m.w + px) * 4;
     var r = m.d[j], g = m.d[j + 1], b2 = m.d[j + 2];
@@ -628,7 +701,7 @@ var G = window.G || (window.G = {});
     var S = seatsHere();
     handT -= dt;   // bạn cùng lớp thỉnh thoảng giơ tay phát biểu
     if (handLeft > 0) { handLeft -= dt; if (handLeft <= 0) handWho = -1; }
-    if (S && S.mates && handT <= 0) { handT = 6 + Math.random() * 8; var mi = Math.floor(Math.random() * S.mates.length); if (hasImg('student_' + S.mates[mi].n + '_hand.png')) { handWho = mi; handLeft = 2.2; } }
+    if (S && S.mates && handT <= 0) { handT = 6 + Math.random() * 8; var mi = Math.floor(Math.random() * S.mates.length); if (indoor3 || hasImg('student_' + S.mates[mi].n + '_hand.png')) { handWho = mi; handLeft = 2.2; } }
     if (!seatAnim || !S) return;
     var A = seatAnim, me = S.list[S.me], sx = me.x, sy = me.y;
     A.t += dt; target = null; path = [];
@@ -933,6 +1006,11 @@ var G = window.G || (window.G = {});
     return null;
   }
   function goal() {
+    if(sceneId==='zh_hall')return {text:'Học viện Hán ngữ · Vào lớp ở cửa giữa',label:'Vào phòng Học tiếp',x:768,y:371,h:245};
+    if(sceneId==='classroom_zh' && G.currentRoom){
+      var tn=G.NPCS[G.ROOM_TEACHER[G.currentRoom]||'wang'].name;
+      return {text:'Vào chỗ học · '+G.zhShort(G.currentRoom),label:'Nói chuyện với '+tn,x:TX(),y:TY()+40,h:160};
+    }
     if (scene.city === 'zh' && G.ZH_CITY && G.ZH_CITY.indexOf(sceneId) >= 0) return zhGoal();
     if (needTest()) return testGoal();
     if (kidOn() && scene.kind !== 'hall' && scene.kind !== 'classroom') return kidGoal();
@@ -1049,7 +1127,7 @@ var G = window.G || (window.G = {});
   };
   G.atSchool = function () {
     if (!running || !scene || scene.city !== G.lang()) return false;
-    if (scene.city !== 'zh') return scene.kind === 'classroom' && !!G.currentRoom;
+    if (scene.city !== 'zh' || scene.kind==='classroom' || scene.kind==='hall' || (mode3d && G.R3 && G.R3.people())) return scene.kind === 'classroom' && !!G.currentRoom;
     return (scene.buildings || []).some(function (b) {
       return b.id === 'school' && Math.hypot(P.x - b.x, P.y - b.y - 18) <= 115;
     });
@@ -1057,7 +1135,7 @@ var G = window.G || (window.G = {});
   G.schoolTrip = function () {
     G.closeLesson();
     if (!running) { G.schoolPending = true; G.goCity(G.lang()); return; }
-    if (G.atSchool() && scene.city === 'zh') { G.openZhHall(); return; }
+    if (G.atSchool() && scene.city === 'zh' && scene.kind==='city') { G.openZhHall(); return; }
     if (scene.kind === 'city' && mode3d) {
       var school = G.navPlaces().filter(function (p) { return p.kind === 'school'; })[0];
       if (school && school.scene !== sceneId && G.navTo(school)) return;
@@ -1150,7 +1228,7 @@ var G = window.G || (window.G = {});
      Nhân vật ghép từ lớp hình (tóc, áo rời) bị lệch nên không dùng cho người đi đường nữa; chưa có hình thì phố vắng người. */
   function spawnTown() {
     town = [];
-    var sets = (G.TOWNIE_SETS || []).filter(function (s) { return G.asset('person_' + s + '_down.png').ok; });
+    var sets = indoor3 ? [1,2,3,4] : (G.TOWNIE_SETS || []).filter(function (s) { return G.asset('person_' + s + '_down.png').ok; });
     if ((scene.kind !== 'city' && scene.kind !== 'hall') || !sets.length || mode3d) return;   // bản 3D có người đi đường riêng (đi xuyên các khu)
     var n = Math.min(sets.length, scene.kind === 'hall' ? 4 : sceneId === 'home_en' ? 3 : 6), pick = G.shuffle(sets.slice());
     for (var i = 0; i < n; i++) {
@@ -1496,6 +1574,16 @@ var G = window.G || (window.G = {});
   /* ---------- vẽ ---------- */
   function draw() {
     if (mode3d) { draw3d(); return; }
+    if (indoor3 && W && H) {
+      updateQuest(); hudWeather();
+      var room = G.currentRoom || '', info = G.ROOMS[room] || {};
+      G.schoolView.draw({id:sceneId,sc:scene,p:P,room:room,title:info.title || info.label,teacher:G.ROOM_TEACHER[room],
+        town:town,people:people(),doors:doorsHere(),seats:seatsHere(),sat:seatedNow,offset:chairOff,hand:handWho,left:handLeft},W,H);
+      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+
+      if(fade>0){ctx.fillStyle='rgba(27,33,64,'+fade+')';ctx.fillRect(0,0,W,H);}
+      return;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#1b2140';
     ctx.fillRect(0, 0, W, H);
@@ -1855,7 +1943,9 @@ var G = window.G || (window.G = {});
 
   function tapAt(cx, cy) {
     if (mode3d) { tap3d(cx, cy); return; }
-    var w = toWorld(cx, cy); navStop();
+    if(passage)return;
+    var rect=cv.getBoundingClientRect();
+    var w = indoor3 ? G.schoolView.point(cx-rect.left, cy-rect.top, W, H) : toWorld(cx, cy); navStop();
     if (seat) {   // đang ngồi: chạm cô giáo / thầy giáo thì học tiếp, chạm chỗ khác thì đứng dậy đi tới đó
       if (G.currentRoom && Math.abs(w.x - TX()) < 120 && w.y < TY() + 60 && w.y > TY() - 260) { G.openLesson(G.currentRoom); return; }
       G.standUp();
