@@ -421,6 +421,7 @@ var G = window.G || (window.G = {});
       : (hill ? '"We can\'t climb the mountains." Không leo núi được đâu, mình quay về phố học tiếp nhé!' : '"It\'s too foggy." Phía trước toàn sương mù, mình quay về phố học tiếp nhé!'));
   }
   G.countryNow = function () { return outNow; };
+  G.sceneNow = function () { return sceneId; };   // nhạc nền chọn bài theo nơi (music.js)
 
   /* ---------- bước chân: 2,2 bước/giây theo nhịp đi; mặt đất lấy theo màu bản đồ dưới chân (xanh = cỏ, còn lại = đá),
      trên cầu qua sông = gỗ, trong nhà = sàn gỗ ---------- */
@@ -462,7 +463,7 @@ var G = window.G || (window.G = {});
   /* ---------- tiếng nền theo khu, giờ và thời tiết (5 lần mỗi giây) ----------
      ngoài phố: chim buổi sáng, phố ban ngày, dế ban đêm, gió khi mây đen kéo tới, mưa nhỏ / mưa to, sông chảy khi lại gần,
      sân trường giờ học; trong nhà: lớp học, quán cà phê, chợ, tiếng mưa vọng vào nhỏ */
-  var AMBK = ['birds', 'city', 'crickets', 'wind', 'rain', 'rainHeavy', 'river', 'classroom', 'cafe', 'market', 'playground'], ambT = 0, ambV = {};
+  var AMBK = ['birds', 'city', 'crickets', 'wind', 'rain', 'rainHeavy', 'river', 'classroom', 'cafe', 'market', 'playground', 'crowd'], ambT = 0, ambV = {};
   function riverNear() {
     if (!G.RIVER || !G.WORLD3D || !G.WORLD3D[sceneId] || !G.WORLD3D[G.RIVER.id]) return sceneId === (G.RIVER && G.RIVER.id) ? 0.6 : 0;
     var a = G.WORLD3D[sceneId], r = G.WORLD3D[G.RIVER.id], x = a.ox + P.x - r.ox, y = a.oy + P.y - r.oy;
@@ -489,10 +490,13 @@ var G = window.G || (window.G = {});
         ambV.wind = 0.55 * Math.min(1, w.gather * 1.2 + rain * 0.45 + (w.kind === 'cloudy' ? 0.12 : 0));
         ambV.rain = 0.5 * light * (1 - heavy * 0.6); ambV.rainHeavy = 0.55 * heavy;
         ambV.river = 0.65 * riverNear();
+        // người đi đường, người dân quanh mình nói chuyện rì rầm (bản 3D đếm người trong 9 m, G.R3.crowd); mưa thì vãn người
+        var crowd = G.R3 && G.R3.crowd ? G.R3.crowd() : 0;
+        ambV.crowd = hr >= 7 && hr < 21 ? Math.min(0.3, crowd * 0.06) * (1 - rain * 0.6) : 0;
         ambV.playground = sceneId === 'campus_en' && hr >= 7 && hr < 17 && rain < 0.1 ? 0.22 : 0;
         if (scene.amb) for (var ak in scene.amb) if (scene.amb.hasOwnProperty(ak) && (ak !== 'playground' || (hr >= 7 && hr < 17 && rain < 0.1))) ambV[ak] = Math.max(ambV[ak] || 0, scene.amb[ak]);
         if (outNow > 0) {   // ra đồng cỏ: tiếng phố, chợ, kênh nhỏ dần theo đường đi; chim, gió đồng rõ hơn
-          var away = clamp(1 - outNow / 900, 0, 1), FADEK = ['city', 'river', 'playground', 'market', 'cafe'];
+          var away = clamp(1 - outNow / 900, 0, 1), FADEK = ['city', 'river', 'playground', 'market', 'cafe', 'crowd'];
           for (i = 0; i < FADEK.length; i++) ambV[FADEK[i]] = (ambV[FADEK[i]] || 0) * away;
           ambV.birds = Math.max(ambV.birds, 0.32 * (1 - away) * (hr >= 5 && hr < 18.6 ? 1 : 0) * (1 - Math.min(1, rain * 2)));
           ambV.wind = Math.max(ambV.wind, 0.16 * (1 - away));

@@ -382,6 +382,7 @@ var G = window.G || (window.G = {});
       G.switchRow('bell', 'Âm thanh', 'Tiếng bấm, tiếng đúng sai, tiếng ăn mừng', G.S.caiDat.amThanh !== false, function (on) { G.S.caiDat.amThanh = on; G.save(); }),
       G.setReal3d ? G.switchRow('map', 'Thành phố 3D thật (bản thử)', 'Brightford và Trường Lạc trấn dựng bằng mô hình 3D: người 3D, nhà, cây, xe chạy, đạp xe. Máy yếu thì tắt.', G.real3dOn(), function (on) { G.setReal3d(on); }) : null,
       G.switchRow('piano', 'Nhạc nền', 'Nhạc nhẹ khi đi trong thành phố', G.musicOn(), function (on) { G.setMusic(on); }),
+      G.el('button.tg-row', { onclick: function () { G.openPhone('music'); } }, G.ic3('radio'), G.el('span.tg-txt', G.el('b', 'Chọn đài nhạc'), G.el('span', (G.MUSIC_STATIONS[G.musicStation()] || {}).n + ' · piano, guitar mộc, lo-fi, jazz, Á Đông')), G.el('span.tg-go', '›')),
       G.canListen ? G.switchRow('mic', 'Dùng micro khi luyện nói', 'Máy nghe bạn nói và chấm điểm phát âm', G.micOn(), function (on) { G.setMic(on); }) : null,
       G.track ? G.switchRow('chart', 'Gửi số liệu ẩn danh', 'Giúp sửa lỗi và làm bài tốt hơn. Không gửi tên, email hay câu bạn nói.', G.S.caiDat.soLieu !== false, function (on) { G.S.caiDat.soLieu = on; G.save(); }) : null));
     // tốc độ giọng đọc cho cả app: chậm / thường / nhanh (nghe nhanh dần để quen tốc độ người thật)
