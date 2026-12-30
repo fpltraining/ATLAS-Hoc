@@ -134,8 +134,10 @@ var G = window.G || (window.G = {});
     pos.needsUpdate = true; gm.computeVertexNormals(); return gm;
   }
   /* tấm giấy đứng: chân tại (gx, gy) px toàn thành phố, cỡ s px, foot = tỉ lệ chân trong khung hình */
+  var PAPER = {};   // đếm tấm giấy còn dựng (W3.state().paper): soát chỗ chưa có mô hình 3D
   function card(n, gx, gy, s, foot, opt) {
     opt = opt || {};
+    PAPER[n] = (PAPER[n] || 0) + 1;
     var Uc = opt.obj ? UO : U;   // opt.obj: đồ cỡ người, giữ cỡ thật khi bản đồ phóng to
     var g = new THREE.Group(), m = new THREE.Mesh(opt.fold === 'tree' ? FOLD_T : opt.fold === 'b' ? FOLD_B : PLANE, opt.own ? mat(n).clone() : mat(n));
     m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = dmat(n);
@@ -1413,7 +1415,7 @@ var G = window.G || (window.G = {});
       country: W3.countryN || 0, country3d: W3.country3d || 0, far: FARS.length, farShown: FARS.filter(function (f) { return f.g.visible; }).length,
       fx: FX / U, fz: FZ / U, shuttle: SH ? { x: Math.round(SH.x), y: Math.round(SH.y), phase: SH.phase, face: SH.face } : null,
       birdFlip: BIRDS.map(function (b) { return b.g ? '3d' + (b.dir > 0 ? '>' : '<') : (b.sp.material.map === b.tf ? 'flip' : 'norm') + (b.dir > 0 ? '>' : '<') + b.k; }),
-      r3: R3ON ? G.R3.state() : null,
+      r3: R3ON ? G.R3.state() : null, paper: PAPER,
       player: P3 && P3.base === 'r3' ? { map: 'r3', y: 0 } : P3 ? { map: P3.g.userData.mesh.material.map.image ? P3.g.userData.mesh.material.map.image.src.split('/').pop().split('?')[0] : '', y: +P3.g.position.y.toFixed(4) } : null };
   };
   W3.debugTime = function (dt) { T += dt; };
