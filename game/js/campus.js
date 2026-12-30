@@ -42,6 +42,70 @@ var G = window.G || (window.G = {});
     sound.textContent = G.musicOn() ? '♫ Nhạc bật' : '♫ Bật nhạc';
     sound.setAttribute('aria-pressed', String(G.musicOn()));
   }
+  // Friendship reflects distinct conversations, including ones completed before the phone existed.
+  function contacts(){
+    var lang=G.lang(),here=G.phoneLocation(),routes={},people={},list=[];
+    var sheet=el('dialog.h-dialog.hp-friends',{'aria-label':'Bạn bè'});
+    function close(){sheet.close();}
+    function back(){close();phone();}
+    var header=el('div.hp-head',button('‹ Điện thoại',back),el('b','Bạn bè'),button('Đóng',close));
+    sheet.appendChild(header);
+    if(here.city)G.navPlaces().forEach(function(p){
+      if(!p.life)return;
+      var prev=routes[p.life];
+      if(!prev||p.kind==='talk'||p.kind==='store')routes[p.life]=p;
+    });
+    Object.keys(G.LIFE).forEach(function(id){
+      var l=G.LIFE[id],n=G.NPCS[l.npc];
+      if(!n||l.lang!==lang||!l.talks.length)return;
+      var f=people[l.npc];
+      if(!f){
+        f=people[l.npc]={name:n.name,role:n.role,done:0,total:0,places:[],nearby:false};
+        list.push(f);
+      }
+      var save=(G.S.doiSong||{})[id],done=0,next='';
+      var locked=!!(l.unlock&&!G.roomPassed(l.unlock));
+      l.talks.forEach(function(t,i){
+        if(save&&save.xong&&save.xong[i])done++;
+        else if(!locked&&!next&&G.lifeTalkOpen(id,i))next=t.title||t.name||'Tình huống '+(i+1);
+      });
+      var route=routes[id],local=route&&route.scene===G.navScene();
+      if(local&&!locked)f.nearby=true;
+      f.done+=done;f.total+=l.talks.length;
+      f.places.push({title:l.title,done:done,count:l.talks.length,route:route,next:next,
+        lock:locked?(l.unlockText||'Cần hoàn thành '+((G.ROOMS[l.unlock]||{}).label||l.unlock)):''});
+    });
+    list.sort(function(a,b){return b.done-a.done||Number(b.nearby)-Number(a.nearby)||a.name.localeCompare(b.name);});
+    var note=el('div.hp-fnote','Mỗi tình huống hoàn thành lần đầu giúp hai người thân hơn. '+(here.city?'Chọn một người để tìm đường.':'Ra phố để dùng chỉ đường.'));
+    var search=el('input',{type:'search',placeholder:'Tìm tên hoặc địa điểm','aria-label':'Tìm bạn'});
+    var body=el('div.hp-list');
+    function fold(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
+    function show(){
+      var key=fold(search.value.trim());
+      body.textContent='';
+      list.forEach(function(f){
+        if(key&&fold([f.name,f.role].concat(f.places.map(function(p){return p.title;})).join(' ')).indexOf(key)<0)return;
+        var degree=!f.done?'Chưa quen':f.done===f.total?'Thân thiết':f.done===1?'Mới quen':'Thân quen';
+        var entry=el('details.hp-contact',el('summary',
+          el('span',el('b',f.name),el('small',f.role||f.places[0].title)),
+          el('span',el('b',degree+' · '+f.done+'/'+f.total),el('progress',{value:String(f.done),max:String(f.total),'aria-label':'Tình huống đã xong'}))));
+        f.places.forEach(function(p){
+          var label=p.lock||(p.next?'Tiếp theo · '+p.next:p.done===p.count?'Đã hoàn thành':'Học tiếp để mở thêm tình huống');
+          var location=p.route?G.SCENES[p.route.scene].title:'';
+          var row=el('div.hp-meet',el('span',el('b',p.title),el('small',label),location?el('small',location):null));
+          if(p.route&&!p.lock)row.appendChild(button('Tìm đường',function(){close();G.navTo(p.route);},true));
+          entry.appendChild(row);
+        });
+        if(key)entry.open=true;
+        body.appendChild(entry);
+      });
+      if(!body.childNodes.length)body.appendChild(el('p','Không tìm thấy người phù hợp.'));
+    }
+    search.addEventListener('input',show);
+    sheet.appendChild(note);sheet.appendChild(search);sheet.appendChild(body);
+    sheet.addEventListener('close',function(){sheet.remove();});
+    document.body.appendChild(sheet);show();sheet.showModal();
+  }
   function phone(){
     var here=G.phoneLocation(),lesson=G.nextLesson(),zh=G.lang()==='zh';
     var panel=el('dialog.h-dialog.h-phone',{'aria-label':'Điện thoại sinh viên'});
@@ -81,6 +145,7 @@ var G = window.G || (window.G = {});
         actions.appendChild(link(b.textContent,function(){b.click();}));
       });
     }
+    actions.appendChild(link('Bạn bè',contacts));
     actions.appendChild(link('Túi đồ',function(){open('bag');}));
     var audio=button(sound.textContent,function(){sound.click();audio.textContent=sound.textContent;});
     actions.appendChild(audio);

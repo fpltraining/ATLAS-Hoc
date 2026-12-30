@@ -1454,14 +1454,14 @@ var G = window.G || (window.G = {});
       var sc = G.SCENES[id];
       (sc.buildings || []).forEach(function (b) {
         if (b.ride || b.shuttle) return;
-        out.push({ scene: id, x: b.x, y: b.y + 18, name: b.home ? (G.lang && G.lang() === 'zh' ? 'Nhà mình 我家' : 'Nhà mình') : b.name, venue:b.venue,kind: b.home ? 'home' : b.id, label: b.home ? null : 'Vào ' + b.name });
+        out.push({ life:b.life,scene: id, x: b.x, y: b.y + 18, name: b.home ? (G.lang && G.lang() === 'zh' ? 'Nhà mình 我家' : 'Nhà mình') : b.name, venue:b.venue,kind: b.home ? 'home' : b.id, label: b.home ? null : 'Vào ' + b.name });
       });
       ((G.PEOPLE && G.PEOPLE[id]) || []).forEach(function (o) {
         if (guideOff(o)) return;
         var pn = G.NPCS[o.npc]; if (!pn) return;
         var shop = G.SHOPS && G.SHOPS[o.life], L = G.LIFE && G.LIFE[o.life];
-        if (shop) out.push({ scene: id, x: o.x, y: o.y + 40, name: shop.title, kind: 'store', label: 'Vào ' + shop.title });
-        else out.push({ scene: id, x: o.x, y: o.y + 40, name: pn.name + (L && L.title && !o.guide ? ' · ' + L.title : ''), kind: o.guide ? 'guide' : 'talk', label: 'Nói chuyện với ' + pn.name });
+        if (shop) out.push({ life:o.guide?null:o.life,scene: id, x: o.x, y: o.y + 40, name: shop.title, kind: 'store', label: 'Vào ' + shop.title });
+        else out.push({ life:o.guide?null:o.life,scene: id, x: o.x, y: o.y + 40, name: pn.name + (L && L.title && !o.guide ? ' · ' + L.title : ''), kind: o.guide ? 'guide' : 'talk', label: 'Nói chuyện với ' + pn.name });
       });
     });
     var district=mode3d&&G.country()&&G.country().schoolStreet;
