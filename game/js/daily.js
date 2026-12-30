@@ -50,6 +50,7 @@ var G = window.G || (window.G = {});
 
   /* đánh dấu xong một việc hôm nay */
   G.markTask = function (id) {
+    if (id === 'bai' && !G.atSchool()) return;
     var d = today();
     if (d.viec[id]) return;
     d.viec[id] = G.vnNow().slice(11, 16);
@@ -144,7 +145,7 @@ var G = window.G || (window.G = {});
     if (id === 'be' || ((id === 'beOn' || id === 'beNoi') && G.kidLearned().length < 4)) { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); return; }
     if (id === 'beOn') { G.openKidReview(); return; }
     if (id === 'beNoi') { G.openKidSpeak(); return; }
-    if (id === 'bai') { var nl = G.nextLesson && G.nextLesson(); if (nl && G.openLesson) G.openLesson(nl.id); else G.toast('Đã học hết các phòng đang mở. Ôn lại một phòng bất kỳ ở trường nhé.'); }
+    if (id === 'bai') { var nl = G.nextLesson && G.nextLesson(); if (nl) G.schoolTrip(); else G.toast('Đã học hết các phòng đang mở. Ôn lại một phòng bất kỳ ở trường nhé.'); }
     else if (id === 'doc') G.openReader();
     else if (id === 'noi' && G.lang() === 'zh') { if (G.zhSpeakQuest) G.zhSpeakQuest(); }
     else if (id === 'viet') { if (G.openWriteToday) G.openWriteToday(); }

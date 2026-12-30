@@ -66,6 +66,7 @@ var G = window.G || (window.G = {});
     var v = G.S.viTri, sv = v && G.SCENES[v.canh];
     if (sv && sv.city === id && sv.kind !== 'classroom' && (!zh || G.WORLD3D[v.canh])) G.enterScene(v.canh, { x: v.x, y: v.y, dir: 'down' });
     else G.enterScene(zh ? 'oldtown_zh' : 'home_en');
+    if (G.schoolPending) { G.schoolPending = false; G.schoolTrip(); return; }
     var sc = G.S.viTri.canh;
     G.kaiSay(sc === 'home_en' ? 'Chào ' + G.playerName() + '! Đi học thôi: đi bộ theo đường mòn bên phải, qua cầu ở Bờ sông sang Trung tâm rồi xuống trường. Muốn nhanh thì gọi xe đưa đón ở góc dưới.'
       : sc === 'city_en' ? 'Trường Anh ngữ ở Khuôn viên phía dưới: đi theo đường giữa xuống là tới. Về nhà: đi bộ sang trái qua cầu, hoặc đi xe buýt, xe đưa đón.'
@@ -269,7 +270,7 @@ var G = window.G || (window.G = {});
     }, true);
     document.getElementById('quest').onclick = function (e) {
       var nl = G.questNow && G.questNow() && e && e.target && e.target.closest && e.target.closest('.q-go') ? G.nextLesson() : null;
-      if (nl) { G.openLesson(nl.id); return; }   // Học ngay: không cần đi bộ tới trường
+      if (nl) { G.schoolTrip(); return; }
       G.goQuest();
     };
     G.initRank(); G.importOldProgress(); setTimeout(G.checkAchievements, 1500);
@@ -335,7 +336,7 @@ var G = window.G || (window.G = {});
     G.openPlacement(function () {
       if (G.isKid && G.isKid()) { var kn = G.kidNext && G.kidNext(); if (kn) G.openKidSession(kn.id); else if (G.openKid) G.openKid(); return; }
       var nl = G.nextLesson && G.nextLesson();
-      if (nl && G.openLesson && !G.S.phong[nl.id]) { G.openLesson(nl.id); G.toast('Lớp của bạn: ' + nl.label + '. Học xong rồi ra phố đi dạo nhé.'); }
+      if (nl && G.openLesson && !G.S.phong[nl.id]) { G.schoolTrip(); }
     }, { first: true, school: true });
   };
   function flow() {

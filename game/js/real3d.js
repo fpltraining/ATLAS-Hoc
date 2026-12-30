@@ -181,6 +181,8 @@ var G = window.G || (window.G = {});
     hospital: { m: 'm/building-n.glb', k: 1, tint: 0xd8f0e4, park: 'c/ambulance.glb' },
     school: { m: 'm/building-j.glb', k: 0.95, tint: 0xf0d394 },
     // khu dựng 3D hẳn (dt): chợ là nhà phố có mái hiên, sân bay đang xây là khối nhà rộng
+    busstop: { m: 'zh/busstop.glb', k: 0.8, glass: 0.6 },   // bến xe buýt, trạm xe đưa đón: mái che có vách lưới (cùng mô hình bến xe Khu mới)
+    shuttle: { m: 'zh/busstop.glb', k: 1.05, glass: 0.6, tint: 0xf6dc8a },
     market: { m: 'w/building-c.glb', k: 1, tint: 0xf2c58a, dt: 1 },
     airport: { m: 'w/low-detail-building-wide-b.glb', k: 1.15, tint: 0xdfe6ea, dt: 1 }
   };
@@ -203,8 +205,16 @@ var G = window.G || (window.G = {});
   R3.building = function (d, b) {
     var B = (d.s.city === 'zh' ? BLD_ZH : BLD)[b.id]; if (!B || (B.dt && !G.downtownOn(d.id))) return false;
     var w = B.w || (b.s || 260) * A.U * B.k;
-    var front = HQ && d.id === 'home_en' && b.id === 'home' ? 'h/townhouse-nyc.glb' : B.m;
-    house(d, b.x, b.y, front, front !== B.m ? 2.65 : w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, B.tint, B.ry, B.glass);
+    var university = d.id === 'campus_en' && b.id === 'school';
+    var front = HQ && university ? 'h/house-troyes.glb' : HQ && d.id === 'home_en' && b.id === 'home' ? 'h/townhouse-nyc.glb' : B.m;
+    house(d, b.x, b.y, front, university ? 4.4 : front !== B.m ? 2.65 : w, { kind: 'b', id: d.id, x: b.x, y: b.y + 18 }, front === B.m ? B.tint : null, B.ry, B.glass);
+    if (university) {
+      var crest = new THREE.TextureLoader().load(G.assetUrl('h_badge.webp'));
+      crest.encoding = THREE.sRGBEncoding;
+      var sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: crest, transparent: true, depthWrite: false }));
+      sign.scale.set(0.55, 0.55, 1);
+      sign.position.set((d.ox + b.x) * A.U, 2.28, (d.oy + b.y) * A.U + 0.06); A.SC.add(sign);
+    }
     A.plate(b.name, d.ox + b.x, d.oy + b.y + 26, { a: 1 });
     if (B.parasol) [-0.32, 0.32].forEach(function (f) {   // bàn ô trước quán
       var h = holder(d.ox + b.x + f * w / A.U, d.oy + b.y + 70, 0);
@@ -250,8 +260,53 @@ var G = window.G || (window.G = {});
     pc_zh_bamboo: { m: 'zh/bamboo.glb', h: 1.15, sway: 0.9 },
     pc_zh_plum: { m: 'zh/plum.glb', h: 0.95, sway: 0.5, tint: 0xf4b0c0 }
   };
+  /* vật làm cảnh còn lại (anh Han 30/12/2026: "bỏ nốt các tấm giấy"): mô hình CC BY trong kho Objaverse (assets3d/p/, giảm lưới bằng Blender,
+     ghi nguồn ở vendor/CREDITS.md), đồ Kenney (CC0). Cỡ là cỡ thật (đơn vị 3D, người cao 1,6 m = 1,22): h cao, w rộng nhất, wx bề ngang.
+     ry xoay chỗ đặt, rq xoay mô hình trước khi đo cỡ, tint nhuộm, y nâng / hạ; bikes: số xe đạp đỗ; red: thay đèn hộp bằng đèn lồng đỏ; stools: ghế đẩu quanh bàn cờ; light: sáng khi tối */
+  var PAPER3 = {
+    basketball_hoop: { f: 'p/hoop.glb', h: 2.9, ry: Math.PI / 2 },
+    bike_rack: { f: 'p/rack.glb', h: 0.62, bikes: 2 },
+    zh_bikes: { bikes: 3 },
+    school_gate: { f: 'p/gate_school.glb', wx: 4.6, tint: 0xead2a2 },
+    zh_well: { f: 'p/well.glb', h: 1.75 },
+    zh_boat: { f: 'pi/boat-row-small.glb', wa: 2.1, y: -0.06, tint: 0xc9a27a },
+    zh_lantern_post: { f: 'p/lanternpost.glb', h: 2.3, red: 1, light: 2.0 },
+    lamp: { f: 'f/lantern.glb', h: 2.4, light: 2.2 },
+    zh_foodcart: { f: 'p/foodcart.glb', h: 1.6 },
+    zh_gate: { f: 'p/paifang.glb', ps: 1, own: 1, rq: Math.PI / 2 },   // bề ngang mô hình nằm theo trục z: xoay trước khi đo cỡ
+    zh_chess: { f: 'p/chess.glb', w: 0.72, stools: 1 },
+    zh_lion: { f: 'p/lion.glb', h: 1.25 }
+  };
+  var BIKE_TINT = [0xf2c14e, 0xf08c4a, 0xe86a5a];
+  function paper3(d, p) {
+    var M = PAPER3[(/pc_([a-z_]+)\.png/.exec(p.img) || [])[1]]; if (!M) return false;
+    var gx = d.ox + p.x, gy = d.oy + p.y, h = holder(gx, gy, M.ry || 0);
+    if (M.f) glb(M.f, function (q) {
+      var red = null;
+      if (M.rq) { var gq = new THREE.Group(); q.rotation.y = M.rq; gq.add(q); q = gq; }
+      if (M.red) q.traverse(function (m) { if (m.isMesh && !red && /^lantern$/i.test(m.material.name || '')) red = m; });   // đèn hộp của cột: đổi sang đèn lồng đỏ
+      prep(q, M.own || M.tint, M.tint);
+      fit(q, M.h ? { h: M.h } : M.wx ? { wx: M.ps ? p.s * A.U : M.wx } : M.ps ? { wx: p.s * A.U } : { w: M.wa || M.w });
+      if (M.y) q.position.y += M.y;
+      h.add(q);
+      if (red) {
+        h.updateMatrixWorld(true); var rb = new THREE.Box3().setFromObject(red); red.visible = false;
+        glb('p/lantern.glb', function (l) { prep(l); fit(l, { h: (rb.max.y - rb.min.y) * 1.9 }); var lb = new THREE.Box3().setFromObject(l); l.position.set((rb.min.x + rb.max.x) / 2 - h.position.x, rb.max.y - lb.max.y + 0.05, (rb.min.z + rb.max.z) / 2 - h.position.z); h.add(l); });
+      }
+    });
+    if (M.light) A.lamp(gx * A.U, M.light, gy * A.U, d);
+    if (M.bikes) for (var i = 0; i < M.bikes; i++) (function (i) {   // xe đạp đỗ cạnh nhau, đầu xe quay ra đường (mô hình tĩnh, không xương)
+      var off = (i - (M.bikes - 1) / 2) * 0.55;
+      glb('p/bike.glb', function (b) { prep(b, BIKE_TINT[i % 3], BIKE_TINT[i % 3]); fit(b, { w: 1.4 }); b.position.x += off; b.position.z += M.f ? 0.25 : 0; h.add(b); });
+    })(i);
+    if (M.stools) [[-0.62, 0], [0.62, 0]].forEach(function (o) {   // hai ghế đẩu hai bên bàn cờ
+      glb('f/stall-stool.glb', function (t) { prep(t); fit(t, { h: 0.36 }); t.position.x += o[0]; t.position.z += o[1]; h.add(t); });
+    });
+    return true;
+  }
   R3.prop = function (d, p) {
     if (G.downtownOn(d.id)) return cityProp(d, p);
+    if (paper3(d, p)) return true;
     var m = null, o = {}, Z = TREE_ZH[(/(pc_zh_[a-z]+)/.exec(p.img) || [])[1]];
     if (Z) {
       var hz = holder(d.ox + p.x, d.oy + p.y, (p.x * 7 + p.y * 3) % 6.28);   // xoay mỗi cây một hướng
@@ -574,6 +629,7 @@ var G = window.G || (window.G = {});
       C.blocks.forEach(function (b) {
         var far = /low-detail/.test(b.m), tint = b.sub ? 0 : CITY_TINT[Math.floor(b.tint * CITY_TINT.length)], lit = far || b.sub ? 0 : b.lit;
         var bm = HQ && !far && !b.sub && /^w\//.test(b.m) ? REAL_FILL[Math.floor(b.tint * 997) % REAL_FILL.length] : b.m;
+        if (HQ && !far && b.sub && b.tint < 0.48) bm = b.tint < 0.24 ? 'h/house-troyes.glb' : 'h/timber-bourges.glb';
         if (bm !== b.m) { tint = 0; lit = 0; }
         var hasL = !far && LL[bm] && LL[bm].indexOf(1) >= 0;
         glb(bm, function (o) {
@@ -649,7 +705,7 @@ var G = window.G || (window.G = {});
   /* đồ đường phố trong khu dựng 3D hẳn: cây 3D, bụi (cây nhỏ thấp), đèn đường, đèn giao thông, chậu cây, hàng rào.
      Vật làm cảnh riêng của từng khu chưa có mô hình (đài phun nước, ki-ốt, thuyền, lau sậy, cổng trường, cột cờ, rổ bóng rổ, bãi xe đạp)
      giữ tấm giấy vẽ tay; đồ lặt vặt (ghế, thùng rác, đá, nấm, hòm thư, biển gỗ, xe đẩy…) thì bỏ (không chặn đường) */
-  var KEEP_PAPER = /school_gate|basketball|bike_rack/;
+  var KEEP_PAPER = /^$/;   // 30/12/2026: cổng trường, rổ bóng rổ, bãi xe đạp đã có mô hình (PAPER3)
   /* tên tấm giấy (pc_…) → mô hình: w rộng theo cỡ tấm giấy, h cao (ps: theo cỡ tấm giấy, không thì đơn vị 3D), own giữ màu gốc */
   var PROP3 = {
     fountain: { f: 'f/fountain-round-detail.glb', w: 0.85, own: 1 }, kiosk: { f: 'f/stall-red.glb', w: 0.85 }, news_stand: { f: 'f/stall-green.glb', w: 0.8 },
@@ -663,6 +719,7 @@ var G = window.G || (window.G = {});
       var bush = /bush/.test(p.img), h0 = holder(gx, gy, 0), ht = bush ? p.s * A.U * 0.55 : p.s * A.U * 1.15;
       // Dùng cây nhẹ đã có trong game cho hai bên phố, giữ gốc tại đúng điểm va chạm.
       var blossom = HQ && /orange|maple|white/.test(p.img);
+      if (d.id === 'campus_en') ht *= 0.68;
       var tree = blossom ? 'zh/plum_lod.glb' : HQ && !bush ? 'zh/willow_lod.glb' : bush ? 's/tree-small.glb' : 's/tree-large.glb';
       h0.rotation.y = (p.x * 0.49 + p.y * 0.13) % 6.28;
       glb(tree, function (q) {
@@ -701,6 +758,7 @@ var G = window.G || (window.G = {});
       glb(M.f, function (q) { prep(q, M.own || M.tint, M.tint); fit(q, M.h ? { h: M.h * (M.ps ? p.s * A.U : 1) } : { w: M.wa || M.w * p.s * A.U }); if (M.y) q.position.y += M.y; hm.add(q); });   // wa: dài tuyệt đối (thuyền ~3 m)
       return true;
     }
+    if (paper3(d, p)) return true;
     if (KEEP_PAPER.test(p.img)) return false;
     p.r3gone = 1;   // không có mô hình: bỏ hẳn (engine.js blockedIn không chặn)
     return true;
@@ -1132,7 +1190,18 @@ var G = window.G || (window.G = {});
     dt = Math.min(c.acc, 0.25); c.acc = 0;
     if (c.q0) for (var j = 0; j < c.legs.length; j++) if (c.legs[j]) c.legs[j].quaternion.copy(c.q0[j]);   // bỏ độ xoay đạp xe của khung trước
     c.mix.update(dt);
-    if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else c.q0 = null;
+    if (c.me && !c.bike && (G.jumpLift || G.jumpBend)) {
+      // Gập chân khi lấy đà, vung tay theo quỹ đạo và hấp thụ lực khi đáp.
+      var lift = G.jumpLift || 0, knee = lift * 0.48 + (G.jumpBend || 0) * 0.65;
+      c.q0 = c.legs.map(function (b) { return b && b.quaternion.clone(); });
+      for (var s = 0; s < 2; s++) {
+        var leg = c.legs[s * 2], shin = c.legs[s * 2 + 1], arm = c.legs[8 + 3 * s];
+        if (leg) leg.rotateX(knee * (s ? 0.65 : 0.92));
+        if (shin) shin.rotateX(-knee * 1.25);
+        if (arm) arm.rotateZ((s ? 1 : -1) * lift * 0.55);
+      }
+    }
+    if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else if (!(c.me && (G.jumpLift || G.jumpBend))) c.q0 = null;
     if (!near) return;
     c.g.updateMatrixWorld(true);
     for (var i = 0; i < c.sb.length; i++) c.sb[i].update(dt);
@@ -1264,6 +1333,15 @@ var G = window.G || (window.G = {});
     return { m: base, hair: N.mauToc || 0, top: N.mauAo || 0, bottom: N.mauQuan || 0, shoes: N.mauGiay || 0, eye: N.mauMat || 0,
       av: { g: N.g, toc: own(N.toc), ao: own(N.ao), quan: own(N.quan), giay: own(N.giay), mu: N.mu || '', mauMu: N.mauMu || 0, mat: N.mat || 'binh' } };
   };
+  R3.retire = function (c) {
+    var i = CHARS.indexOf(c);
+    if (i >= 0) CHARS.splice(i, 1);
+    if (c.mix) c.mix.stopAllAction();
+    if (ME === c) ME = null;
+  };
+  R3.nearWalker = function () {
+    return ME && WALK.some(function (c) { return Math.hypot(c.x - ME.x, c.z - ME.z) < 1.8; });
+  };
   R3.player = function () {
     if (G.setBikeK) G.setBikeK(1);   // dựng lại nhân vật (đổi khu, đổi nhân vật): xuống xe
     var who = (G.S && G.S.nhanVat) || 'han';
@@ -1280,7 +1358,11 @@ var G = window.G || (window.G = {});
     else if (!moving && edir && edir !== c.edir) { var q = DIRV[edir] || DIRV.down; c.want = Math.atan2(q[0], q[1]); }
     c.edir = edir;
     c.x = px; c.z = pz; c.moving = moving;
-    c.g.position.set(px, 0, pz); c.blob.position.set(px, 0.012, pz);
+    var lift = G.jumpLift || 0;
+    c.g.position.set(px, 0.74 * lift - 0.075 * (G.jumpBend || 0), pz);
+    c.blob.position.set(px, 0.012, pz);
+    if (!c.shadowSize) c.shadowSize = c.blob.scale.clone();
+    c.blob.scale.copy(c.shadowSize).multiplyScalar(1 - lift * 0.35);
     c.g.visible = c.blob.visible = !hidden;
     if (c.mix) {   // tốc độ đi khớp bước chân: đi bộ ~1,1 đơn vị/giây, chạy bộ ~2,3, chạy nhanh ~3,6
       var k = c.bike ? 'drive' : !moving ? 'idle' : c.sp > (c.act === 'run' ? 2.9 : 3.2) ? 'run' : c.sp > (c.act === 'walk' ? 1.9 : 1.65) ? 'jog' : 'walk';
@@ -1437,21 +1519,45 @@ var G = window.G || (window.G = {});
   R3.walkers = function (d, n) {
     for (var i = 0; i < (n || 3); i++) {
       var WL = d.s.city === 'zh' ? WALK_LOOK_ZH : WALK_LOOK;
-      var sp = A.freeSpot(d), c = char(WL[(WALK.length + i) % WL.length], sp.x / A.U, sp.z / A.U, null);
-      c.d = d; c.wait = Math.random() * 2; c.speed = 0.95 + Math.random() * 0.25; WALK.push(c);
+      var student = d.id === 'campus_en', outfit = WL[WALK.length % WL.length];
+      if (student) {
+        var girl = i % 2 === 0;
+        outfit = R3.avLook({ g: girl ? 'f' : 'm', toc: ['a','hm','b','c','sh','sk','d','hm'][i % 8],
+          ao: girl ? (i % 4 ? 'd' : 'sh') : (i % 4 === 1 ? 'bm' : 'hm'), quan: girl ? 'd' : 'bm',
+          giay: girl ? 'b' : 'sk', mat: i % 3 ? 'vui' : 'binh' });
+      }
+      var sp = A.freeSpot(d), c = char(outfit, sp.x / A.U, sp.z / A.U, null);
+      c.student = student; c.routeIndex = i; c.d = d; c.wait = Math.random() * 2; c.speed = 0.95 + Math.random() * 0.25; WALK.push(c);
       if (Math.random() < 0.3) c.base0 = 'phone';
     }
   };
   function updateWalk(dt, FX, FZ) {
+    var stops = [[320, 598], [620, 630], [790, 198], [960, 500], [1120, 692], [780, 800]];
     WALK.forEach(function (w) {
       var pdx = FX - w.x, pdz = FZ - w.z, near = pdx * pdx + pdz * pdz < 1.6;
       if (w.wait > 0 || near) { w.wait -= dt; w.moving = false; if (near) w.want = Math.atan2(pdx, pdz); }
       else {
-        if (!w.goal) { var g = A.freeSpot(w.d), gx = g.x - w.x, gz = g.z - w.z, gl = Math.sqrt(gx * gx + gz * gz); if (gl > 5) { g.x = w.x + gx / gl * 5; g.z = w.z + gz / gl * 5; } w.goal = g; }
+        if (!w.goal) { var g = A.freeSpot(w.d);
+          if (w.student && !w.detour) {
+            var pt = stops[w.routeIndex++ % stops.length];
+            g = { x: (w.d.ox + pt[0] + Math.random() * 72 - 36) * A.U, z: (w.d.oy + pt[1] + Math.random() * 60 - 30) * A.U };
+          }
+          w.detour = false;
+          var gx = g.x - w.x, gz = g.z - w.z, gl = Math.sqrt(gx * gx + gz * gz); if (gl > 5) { g.x = w.x + gx / gl * 5; g.z = w.z + gz / gl * 5; } w.goal = g; }
         var ex = w.goal.x - w.x, ez = w.goal.z - w.z, el = Math.sqrt(ex * ex + ez * ez);
-        if (el < 0.08) { w.goal = null; w.wait = 1 + Math.random() * 3; w.moving = false; }
-        else if (!A.tryMove(w, ex / el, ez / el, Math.min(el, w.speed * dt))) { w.goal = null; w.wait = 0.3; w.moving = false; }
-        else { w.moving = true; w.want = Math.atan2(ex, ez); }
+                  var ax = ex / (el || 1), az = ez / (el || 1);
+          for (var i = 0; i < WALK.length; i++) {
+            var other = WALK[i]; if (other === w || other.d !== w.d) continue;
+            var rx = other.x - w.x, rz = other.z - w.z, gap = Math.hypot(rx, rz);
+            if (gap < 1.05 && ax * rx + az * rz > 0) {
+              var push = (1.05 - gap) * 1.45, old = ax;
+              ax += az * push - rx * push; az -= old * push + rz * push;
+            }
+          }
+          var len = Math.hypot(ax, az) || 1;
+          if (el < 0.08) { w.goal = null; w.wait = 1 + Math.random() * 3; w.moving = false; }
+        else if (!A.tryMove(w, ax / len, az / len, Math.min(el, w.speed * dt))) { w.detour = true; w.goal = null; w.wait = 0.3; w.moving = false; }
+        else { w.moving = true; w.want = Math.atan2(ax, az); }
       }
       w.g.position.set(w.x, 0, w.z); w.blob.position.set(w.x, 0.012, w.z);
       play(w, w.moving ? 'walk' : w.base0 || 'idle');

@@ -134,8 +134,10 @@ var G = window.G || (window.G = {});
     pos.needsUpdate = true; gm.computeVertexNormals(); return gm;
   }
   /* tấm giấy đứng: chân tại (gx, gy) px toàn thành phố, cỡ s px, foot = tỉ lệ chân trong khung hình */
+  var PAPER = {};   // đếm tấm giấy còn dựng (W3.state().paper): soát chỗ chưa có mô hình 3D
   function card(n, gx, gy, s, foot, opt) {
     opt = opt || {};
+    PAPER[n] = (PAPER[n] || 0) + 1;
     var Uc = opt.obj ? UO : U;   // opt.obj: đồ cỡ người, giữ cỡ thật khi bản đồ phóng to
     var g = new THREE.Group(), m = new THREE.Mesh(opt.fold === 'tree' ? FOLD_T : opt.fold === 'b' ? FOLD_B : PLANE, opt.own ? mat(n).clone() : mat(n));
     m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = dmat(n);
@@ -517,7 +519,7 @@ var G = window.G || (window.G = {});
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
       var r3p = R3ON && G.R3.people() && G.R3.on(d), n = r3p || W3.city === 'zh' ? 0 : d.id === 'home_en' ? 4 : 6;
-      if (r3p) G.R3.walkers(d, d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
+      if (r3p) G.R3.walkers(d, d.id === 'campus_en' ? 8 : d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
         w.d = d; w.wait = Math.random() * 2; w.sp = 1.0 + Math.random() * 0.35; w.t = Math.random() * 3; w.talkCd = 6 + Math.random() * 14; w.sayT = 0;
@@ -950,7 +952,9 @@ var G = window.G || (window.G = {});
   var avCanvas = null, avTex = null, avMesh = null;
   function ensurePlayer(who) {
     var base = R3ON && G.R3.people() ? 'r3' : who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
-    if (P3 && P3.base === base) return;
+    if (P3 && P3.base === base && !G.outfitChanged) return;
+    G.outfitChanged = false;
+    if (P3 && P3.base === 'r3') G.R3.retire(P3);
     if (P3) { SC.remove(P3.g); SC.remove(P3.blob); if (P3.um) SC.remove(P3.um); }
     if (base === 'r3') P3 = G.R3.player();   // thành phố 3D thật: nhân vật của mình là người VRoid; Kai vẫn là tấm giấy đi theo
     else if (base === 'custom') {   // nhân vật tự tạo: ghép lớp hình lên một tấm canvas, cập nhật mỗi khung
@@ -1368,6 +1372,7 @@ var G = window.G || (window.G = {});
     var d = G.WORLD3D[st.id];
     if (SH && SH.phase !== 'come') { FX = SH.x * U; FZ = SH.y * U; } else { FX = (d.ox + st.P.x) * U; FZ = (d.oy + st.P.y) * U; }
     drawPlayer(st);
+    if (P3 && P3.base !== 'r3') P3.g.position.y += G.jumpLift * 0.7;
     updateNpcs(dt, st); if (R3ON) G.R3.frame(dt, FX, FZ, P3, YAW, K3 && K3.g.visible ? TOWN.concat([K3]) : TOWN); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
     var wind = 1 + wxNow.gather * 2 + wxNow.rain * 1.4;   // gió mạnh trước cơn mưa: cây lắc nhiều hơn
     for (var i = 0; i < SWAY.length; i++) { var sw = SWAY[i]; sw.g.rotation.z = (Math.sin(T * 1.3 * sw.k * Math.min(1.8, wind) + sw.ph) * 0.025 + Math.sin(T * 0.37 + sw.ph) * 0.012) * wind; }
@@ -1431,7 +1436,7 @@ var G = window.G || (window.G = {});
       country: W3.countryN || 0, country3d: W3.country3d || 0, far: FARS.length, farShown: FARS.filter(function (f) { return f.g.visible; }).length,
       fx: FX / U, fz: FZ / U, shuttle: SH ? { x: Math.round(SH.x), y: Math.round(SH.y), phase: SH.phase, face: SH.face } : null,
       birdFlip: BIRDS.map(function (b) { return b.g ? '3d' + (b.dir > 0 ? '>' : '<') : (b.sp.material.map === b.tf ? 'flip' : 'norm') + (b.dir > 0 ? '>' : '<') + b.k; }),
-      r3: R3ON ? G.R3.state() : null,
+      r3: R3ON ? G.R3.state() : null, paper: PAPER,
       player: P3 && P3.base === 'r3' ? { map: 'r3', y: 0 } : P3 ? { map: P3.g.userData.mesh.material.map.image ? P3.g.userData.mesh.material.map.image.src.split('/').pop().split('?')[0] : '', y: +P3.g.position.y.toFixed(4) } : null };
   };
   W3.debugTime = function (dt) { T += dt; };

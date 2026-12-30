@@ -63,7 +63,7 @@ var G = window.G || (window.G = {});
     if (G.ROOMS[roomId] && G.ROOMS[roomId].group) { openGroup(G.ROOMS[roomId]); return; }
     R = G.ROOMS[roomId];
     lang = R.lang;
-    panel.className = 'panel open';
+    panel.className = 'panel open h-study ' + (lang === 'zh' ? 'h-zh' : 'h-en');
     document.getElementById('panel-title').textContent = R.title;
     G.markStudy();
     if (G.sfxFile) G.sfxFile('sfx_page_turn', 0.4);   // mở sách vào bài
@@ -77,11 +77,12 @@ var G = window.G || (window.G = {});
   /* phòng nhiều buổi (Tầng 1 · Nền tảng): danh sách buổi, buổi đang học tô xanh, buổi chưa mở có khoá */
   function openGroup(g) {
     R = g; lang = 'en';
-    panel.className = 'panel open';
+    panel.className = 'panel open h-study h-en';
     document.getElementById('panel-title').textContent = g.title;
     document.getElementById('panel-py').style.display = 'none';
     body.innerHTML = ''; lastStep = -1; G.viewIn(body);
     var cur = G.curSession(g.id);
+    body.appendChild(banner(g.group.length + ' buổi học', g.group.filter(G.roomPassed).length, g.group.length));
     body.appendChild(teacherLine(g.intro[1], null));
     body.appendChild(G.el('div.tline.small', G.el('div.tbubble.en', G.el('div', g.intro[0]), speakBtn(g.intro[0]))));
     body.appendChild(G.el('div.ses-list', g.group.map(function (sid, k) {
@@ -113,10 +114,18 @@ var G = window.G || (window.G = {});
   }
 
   /* màn đầu: lời giáo viên + 3 bước */
+  function banner(title, done, total) {
+    var zh = lang === 'zh';
+    return G.el('div.h-class-banner',
+      G.el('span', zh ? 'HỌC VIỆN HÁN NGỮ   /   汉语' : 'ĐẠI HỌC H   /   ENGLISH'),
+      G.el('strong', title), G.el('progress', { max: Math.max(1, total), value: done, 'aria-label': 'Tiến độ bài học' }),
+      G.el('small', done + ' / ' + total + (R.group ? ' buổi đã qua' : ' bước đã xong')));
+  }
   function showHome() {
     var p = G.S.phong[R.id], d = st(), snd = R.sound !== undefined;
     body.innerHTML = ''; lastStep = -1; G.viewIn(body);
     if (R.parent) body.appendChild(G.el('button.btn.back-ses', { onclick: function () { G.openLesson(R.parent); } }, '‹ Các buổi của phòng ' + G.ROOMS[R.parent].label));
+    body.appendChild(banner(R.items.length + (lang === 'zh' ? ' từ và mẫu câu' : ' mục luyện tập'), G.roomPassed(R.id) ? 3 : d.luyenXong ? 2 : d.hocXong ? 1 : 0, 3));
     body.appendChild(teacherLine(R.intro[1], null));
     body.appendChild(G.el('div.tline.small', G.el('div.tbubble.en', G.el('div', R.intro[0]), pyEl(R.introPy), speakBtn(R.intro[0]))));
     say(R.intro[0]);
@@ -164,6 +173,7 @@ var G = window.G || (window.G = {});
     if (i === R.items.length - 1 && !st().hocXong) keep('hocXong', G.vnNow());
     body.innerHTML = ''; body.scrollTop = 0;
     body.appendChild(head(0, 'Thẻ ' + (i + 1) + '/' + R.items.length + ' · bấm loa để nghe, nói to theo'));
+    body.appendChild(G.el('progress.h-cards', { max: R.items.length, value: i + 1, 'aria-label': 'Tiến độ thẻ' }));
     var card = G.el('div.wcard',
       G.el('div.wbig', T(it), speakBtn(T(it))),
       pyEl(it.py),

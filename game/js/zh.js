@@ -181,6 +181,7 @@ var G = window.G || (window.G = {});
   G.openZhHall = function () {
     G.zhLoadDict(); G.zhWarm();
     var body = panelOpen('Học viện Hán ngữ 汉语学院'), cur = G.zhFloorNow(), nl = G.zhNextLesson(), t = G.NPCS && G.NPCS.wang;
+    document.getElementById('panel').classList.add('h-study', 'h-zh');
     body.appendChild(G.el('div.zh-hall-top', t ? G.imgEl(t.img, 'zh-hall-t') : null,
       G.el('div', G.el('b', '你好！欢迎来到汉语学院。'), G.el('div.py', 'Nǐ hǎo! Huānyíng lái dào Hànyǔ xuéyuàn.'),
         G.el('div.small.faint', 'Chào mừng tới Học viện Hán ngữ. Phòng mở lần lượt: qua phòng trước (đúng từ 8/10) là mở phòng sau. Cuối mỗi tầng có bài thi chứng chỉ.'))));

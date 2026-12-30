@@ -152,6 +152,7 @@ var G = window.G || (window.G = {});
       G.el('div.lb-brand', G.el('img.lobby-title', { src: G.assetUrl('h_badge.webp'), alt: 'Đại học H' }),
         G.el('div.lb-greet', G.el('b', G.playerName()), G.el('span', zh ? 'Tiếng Trung' : 'Tiếng Anh'))),
       G.el('div.lb-side',
+        G.el('button.btn.sm.ghost.lb-sbtn.h-hub', { onclick: function () { G.openCampus('rank'); } }, 'Hạng'),
         G.el('button.btn.sm.ghost.lb-sbtn', { onclick: function () { G.openCreator(G.goLobby); } }, 'Tủ đồ'),
         [['me', 'Hồ sơ'], ['set', 'Cài đặt']].map(function (t) {
         var b = G.el('button.btn.sm.ghost.lb-sbtn' + (G._lobbyTab === t[0] ? '.on' : ''), { 'aria-pressed': G._lobbyTab === t[0] ? 'true' : 'false', onclick: function () { showTab(G._lobbyTab === t[0] ? 'home' : t[0]); } }, t[1]);

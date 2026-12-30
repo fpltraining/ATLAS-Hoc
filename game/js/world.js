@@ -167,8 +167,8 @@ G.SCENES = {
   },
   en_hall: {
     city: 'en', doors: 'EN_HALL_DOORS', classroom: 'classroom_en', floor: 2,
-    title: 'Trường Anh ngữ · Tầng 2 A1',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 2 A1',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     // thang máy (lên / xuống tầng) ở phía phải hành lang
@@ -176,24 +176,24 @@ G.SCENES = {
   },
   en_hall_1: {
     city: 'en', doors: 'EN_F1_DOORS', classroom: 'classroom_en', floor: 1,
-    title: 'Trường Anh ngữ · Tầng 1 Nền tảng',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 1 Nền tảng',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     gates: [{ x: 1330, y: 525, side: 'right', label: 'Đi thang máy', sign: 'Thang máy', tag: { x: 1425, y: 212 }, to: { floors: true } }]   // cửa thang máy có sẵn trong ảnh (tường phải)
   },
   en_hall_3: {
     city: 'en', doors: 'EN_F3_DOORS', classroom: 'classroom_en', floor: 3,
-    title: 'Trường Anh ngữ · Tầng 3 A2 – B1',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 3 A2 – B1',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     gates: [{ x: 1330, y: 525, side: 'right', label: 'Đi thang máy', sign: 'Thang máy', tag: { x: 1425, y: 212 }, to: { floors: true } }]
   },
   en_hall_4: {
     city: 'en', doors: 'EN_F4_DOORS', classroom: 'classroom_en', floor: 4,
-    title: 'Trường Anh ngữ · Tầng 4 B1 – B2',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 4 B1 – B2',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     gates: [{ x: 1330, y: 525, side: 'right', label: 'Đi thang máy', sign: 'Thang máy', tag: { x: 1425, y: 212 }, to: { floors: true } }]
@@ -202,7 +202,7 @@ G.SCENES = {
     city: 'en',
     title: 'Lớp học',
     // lớp học vẽ mới (classroom_en_v2): 6 bàn, cửa sổ phía trên, tường trước có cửa ra vào; ghế là hình rời (G.SEATS)
-    bg: 'classroom_en_v2.webp', w: 1536, h: 1024, kind: 'classroom',
+    bg: 'h_class.webp', w: 1536, h: 1024, kind: 'classroom',
     walk: { x0: 100, y0: 192, x1: 1440, y1: 772 },
     teacher: { x: 775, y: 240 },
     exit: { x: 775, y: 765, label: 'Ra hành lang', to: { scene: 'en_hall', door: true } },

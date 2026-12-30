@@ -199,7 +199,7 @@ var G = window.G || (window.G = {});
     }
     function finish() {
       if (dress(N.ao)) delete N.quan;
-      G.S.ngoai = N;
+      G.S.ngoai = N; G.outfitChanged = true;
       if (!pending && pv && pv.shot) { try { G.avPicSave(N, pv.shot('full', 320), pv.shot('face', 192)); } catch (e) {} }
       if (!G.S.nhanVat || G.S.nhanVat === 'custom') G.S.nhanVat = 'han';   // máy không có 3D: hình 2D có sẵn
       G.S.ten = (nameIn.value || '').replace(/^\s+|\s+$/g, '') || (N.g === 'm' ? 'Han' : 'Minh');
