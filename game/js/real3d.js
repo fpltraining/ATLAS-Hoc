@@ -163,7 +163,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- dựng khu ---------- */
   R3.init = function (api) {
-    A = api; garage={}; lot=null;
+    A = api; garage={}; lot=null; sight.value=new THREE.Vector4();
     loader = new THREE.GLTFLoader();
     A.R.toneMapping = HQ ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     if (HQ) A.R.toneMappingExposure = 1.25;
@@ -432,13 +432,48 @@ var G = window.G || (window.G = {});
     });
     return true;
   }
+  // Cut a feathered sight line through foreground foliage only. Use the live
+  // view matrix so the opening follows camera turns, including instanced trees.
+  var sight={value:null};
+  function sightMaterial(mt){
+    if(mt.userData.sight)return;
+    mt.userData.sight=true;
+    var prev=mt.onBeforeCompile,base=mt.customProgramCacheKey();
+    mt.customProgramCacheKey=function(){return base+"-foliage-view";};
+    mt.onBeforeCompile=function(sh,renderer){
+      prev.call(this,sh,renderer);
+      sh.uniforms.hSight=sight;
+      var varying='varying vec4 hRay;\n';
+      sh.vertexShader='uniform vec4 hSight;\n'+varying+sh.vertexShader.replace('#include <project_vertex>',[
+        '#include <project_vertex>',
+        'vec3 focusEye=(viewMatrix*vec4(hSight.xyz,1.0)).xyz;',
+        'float ratio=mvPosition.z/min(-0.01,focusEye.z);',
+        'hRay=vec4((mvPosition.xy-focusEye.xy*ratio)*vec2(hSight.w,0.78),mvPosition.z-focusEye.z,ratio);'
+      ].join('\n'));
+      sh.fragmentShader=varying+sh.fragmentShader.replace('#include <clipping_planes_fragment>',[
+        '#include <clipping_planes_fragment>',
+        'if(hRay.z>0.05){',
+        '  float r=max(0.03,hRay.w);',
+        '  float d=dot(hRay.xy,hRay.xy)/(r*r);',
+        '  float edge=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))));',
+        '  if(d<1.0+1.4*edge)discard;',
+        '}'
+      ].join('\n'));
+    };
+    mt.needsUpdate=true;
+  }
+  function foliage(root){
+    root.traverse(function(m){
+      if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(sightMaterial);
+    });
+  }
   R3.prop = function (d, p) {
     if (G.downtownOn(d.id)) return cityProp(d, p);
     if (paper3(d, p)) return true;
     var m = null, o = {}, Z = TREE_ZH[(/(pc_zh_[a-z]+)/.exec(p.img) || [])[1]];
     if (Z) {
       var hz = holder(d.ox + p.x, d.oy + p.y, (p.x * 7 + p.y * 3) % 6.28);   // xoay mỗi cây một hướng
-      glb(Z.m, function (q) { prep(q, Z.tint, Z.tint); fit(q, { h: p.s * A.U * Z.h }); hz.add(q); });
+      glb(Z.m, function (q) { prep(q, Z.tint, Z.tint); foliage(q); fit(q, { h: p.s * A.U * Z.h }); hz.add(q); });
       TREES.push({ h: hz, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: Z.sway });
       return true;
     }
@@ -446,7 +481,7 @@ var G = window.G || (window.G = {});
     else if (/fence/.test(p.img)) { m = 's/fence-1x3.glb'; o.w = p.s * A.U; }
     if (!m) return false;
     var h = holder(d.ox + p.x, d.oy + p.y, 0);
-    glb(m, function (q) { prep(q); fit(q, o); h.add(q); });
+    glb(m, function (q) { prep(q); if(o.h)foliage(q); fit(q, o); h.add(q); });
     if (o.h) TREES.push({ h: h, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: p.s >= 240 ? 0.7 : 1 });   // cây đung đưa theo gió (R3.frame)
     return true;
   };
@@ -488,7 +523,7 @@ var G = window.G || (window.G = {});
           if (!o.isMesh) return;
           var g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);   // lưới về hệ chuẩn: gốc ở 0, cao 1
           (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
-            if (M0.sway) windMat(mt, M0.sway);
+            if (M0.sway) {windMat(mt, M0.sway);sightMaterial(mt);}
           });
           var im = new THREE.InstancedMesh(g, o.material, list.length);
           im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.count = 0;
@@ -503,23 +538,17 @@ var G = window.G || (window.G = {});
     });
     return n;
   };
-  /* mỗi 0,12 giây: chỉ vẽ cây trong tầm sương (xa hơn thì bỏ hẳn khỏi lệnh vẽ, đỡ cho máy yếu),
-     cây chắn đoạn mình → camera thì bỏ ra để không che người */
+  // Cull distant instances at a lower rate; foreground cutouts run every frame.
   function countryFrame(dt, FX, FZ, wind) {
     WIND_T.value = T; WIND_A.value = wind * 1.6;
     if ((CIT += dt) < 0.12 || !CG.length || !A.CAM) return; CIT = 0;
     if (!M4) M4 = new THREE.Matrix4();
-    var cp = A.CAM.position, vx = cp.x - FX, vz = cp.z - FZ, vl = vx * vx + vz * vz || 1;
     var far = (A.SC.fog && A.SC.fog.far ? A.SC.fog.far : 90) + 6, far2 = far * far;
     for (var g = 0; g < CG.length; g++) {
       var grp = CG[g], n = 0;
       for (var i = 0; i < grp.items.length; i++) {
         var e = grp.items[i], dx = e.x - FX, dz = e.z - FZ;
         if (dx * dx + dz * dz > far2) continue;
-        if (e.tree) {
-          var t = (dx * vx + dz * vz) / vl;
-          if (t > 0.05 && t < 1.05) { var qx = vx * t - dx, qz = vz * t - dz, r = e.s * 0.32 + 0.25; if (qx * qx + qz * qz < r * r) continue; }
-        }
         M4.fromArray(e.e);
         for (var k = 0; k < grp.parts.length; k++) grp.parts[k].setMatrixAt(n, M4);
         n++;
@@ -961,7 +990,7 @@ var G = window.G || (window.G = {});
       var tree = blossom ? 'zh/plum_lod.glb' : HQ && !bush ? 'zh/willow_lod.glb' : bush ? 's/tree-small.glb' : 's/tree-large.glb';
       h0.rotation.y = (p.x * 0.49 + p.y * 0.13) % 6.28;
       glb(tree, function (q) {
-        prep(q, blossom, blossom ? 0xffced6 : null);
+        prep(q, blossom, blossom ? 0xffced6 : null);foliage(q);
         fit(q, { h: blossom && bush ? 1.24 : ht }); h0.add(q);
       });
       TREES.push({ h: h0, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: bush ? 0.4 : 0.8 });
@@ -2580,6 +2609,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
+    sight.value.set(FX,.93+(G.jumpLift||0)*.72,FZ,ME&&ME.bike?(ME.bike.car ? .51:.83):1.12);
     if(willowTime)willowTime.value+=dt;
     var current=vehicleKey();
     if(current!==selectedKey){
