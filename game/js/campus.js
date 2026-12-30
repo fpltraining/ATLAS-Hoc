@@ -135,7 +135,7 @@ var G = window.G || (window.G = {});
       el('strong',lesson?'Tầng '+lesson.floor+' · '+lesson.label:'Đã học hết các phòng hiện có'));
     if(lesson&&lesson.teacher)card.appendChild(el('span',lesson.teacher));
     var actions=el('div.hp-actions');
-    if(lesson&&(here.city||here.hall||['flat','library','canteen','court'].indexOf(here.venue)>=0)){
+    if(lesson&&(here.city||here.hall||['flat','library','canteen','court','dorm'].indexOf(here.venue)>=0)){
       actions.appendChild(link('Đến lớp',G.schoolTrip,true));
     }
     if(here.city)actions.appendChild(link('Bản đồ',function(){G.openCityMap();}));
@@ -222,6 +222,12 @@ var G = window.G || (window.G = {});
     ['Cơm cá','Fish and rice','鱼肉饭',10,0xe69570]
   ];
   ['en','zh'].forEach(function(lang){
+    G.SCENES['dorm_'+lang]={
+      kind:'venue',venue:'dorm',city:lang,title:lang==='zh'?'Ký túc xá · 宿舍 101':'Ký túc xá · Room 101',
+      w:1536,h:1024,bg:'h_hall.webp',walk:{x0:95,x1:1430,y0:175,y1:950},
+      spawn:{x:768,y:781,dir:'up'},exit:{x:768,y:932,label:'Về sảnh tầng 1',to:{dorm:true}},
+      blocks:[[92,42,568,302],[961,42,1440,302],[616,40,921,190],[117,402,502,598],[1027,402,1412,598]]
+    };
     G.SCENES['court_'+lang]={
       kind:'venue',venue:'court',city:lang,title:lang==='zh'?'CLB bóng rổ · 篮球馆':'CLB bóng rổ · Basketball',
       w:1536,h:1024,bg:'h_hall.webp',walk:{x0:95,x1:1430,y0:196,y1:950},

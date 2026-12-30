@@ -11,6 +11,13 @@ var G = window.G || (window.G = {});
     var hour=t<38?8+4*t/38:t<73?12+1.5*(t-38)/35:t<90?13.5+3.5*(t-73)/17:t<150?17+(t-90)/20:t<190?20+(t-150)/4:6+(t-190)/25;
     return {t:t,day:Math.floor(elapsed/240),hour:hour%24};
   };
+  // Only advance the local simulation. Lessons and daily rewards use real time.
+  G.restToMorning=function(){
+    var t=G.schoolClock(performance.now()).t;
+    if(t<78||t>=190)return false;
+    epoch-=(190-t)*1000;
+    return true;
+  };
   G.commuteTimes=function(i){
     return {arrive:5.2+i*2.68,depart:90+(i?i-1:6)*2.68};
   };

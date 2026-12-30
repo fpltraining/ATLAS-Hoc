@@ -2243,3 +2243,10 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 .hp-meet button{flex-shrink:0;font-size:13px}
 .hp-meet small:last-child{color:#ffda9b}
 @media(max-height:500px){.hp-friends{padding:9px 14px}.hp-friends[open]{gap:5px}.hp-contact summary,.hp-meet{padding:8px}.hp-friends .h-action{min-height:36px;padding:6px 12px}}
+
+.dorm-rest{padding:20px;width:min(450px,94vw);font-size:14px}
+.dorm-rest h2{font-size:19px;margin:0;color:#9de6d8}
+.dorm-rest p{line-height:1.55}
+.dorm-rest div{display:flex;gap:7px;flex-wrap:wrap}
+.dorm-rest .h-action:first-child{background:#ffcd79;color:#142033}
+@media(min-width:661px) and (max-width:800px){.hall-nav button{font-size:11px;padding:10px 6px}}
