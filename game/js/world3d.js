@@ -377,7 +377,9 @@ var G = window.G || (window.G = {});
      luôn đứng, mờ dần theo sương xa; cây che người thì mờ đi như cây trong phố (đi bộ ra đồng cỏ được, anh Han 25/11/2026) */
   function buildCountry() {
     var C = G.country && G.country(); W3.countryN = 0; if (!C) return;
+    W3.country3d = R3ON && G.R3.country ? G.R3.country(C.items) : 0;   // bật 3D thật: cây, bụi, đá là mô hình 3D vẽ hàng loạt (real3d.js)
     C.items.forEach(function (it) {
+      if (it.r3) return;
       var tree = it.fold === 'tree', g = card(it.img, it.x, it.y, it.s, 0.96, { fold: it.fold, pop: false, own: tree });
       if (tree) FADE.push(g);
     });
@@ -1408,7 +1410,7 @@ var G = window.G || (window.G = {});
   W3.state = function () {
     var up = 0; for (var q = 0; q < POPS.length; q++) if (POPS[q].a > 0.9) up++;
     return { dome: DOME ? { vis: DOME.visible, img: DOME.material.uniforms.img.value, wt: DOME.material.uniforms.wt.value.toArray(), sc: DOME.scale.x } : null, pops: POPS.length, up: up, walkers: TOWN.length, cars: CARS.length, birds: BIRDS.length, clouds: CLOUDS.length, light: LIGHT, night: night, zoom: zoomK,
-      country: W3.countryN || 0, far: FARS.length, farShown: FARS.filter(function (f) { return f.g.visible; }).length,
+      country: W3.countryN || 0, country3d: W3.country3d || 0, far: FARS.length, farShown: FARS.filter(function (f) { return f.g.visible; }).length,
       fx: FX / U, fz: FZ / U, shuttle: SH ? { x: Math.round(SH.x), y: Math.round(SH.y), phase: SH.phase, face: SH.face } : null,
       birdFlip: BIRDS.map(function (b) { return b.g ? '3d' + (b.dir > 0 ? '>' : '<') : (b.sp.material.map === b.tf ? 'flip' : 'norm') + (b.dir > 0 ? '>' : '<') + b.k; }),
       r3: R3ON ? G.R3.state() : null,

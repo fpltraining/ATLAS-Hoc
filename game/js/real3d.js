@@ -28,8 +28,9 @@ var G = window.G || (window.G = {});
     if (!own && MAT[key]) return MAT[key];
     // tự sáng một phần như tấm giấy (world3d.js carCard): bóng đổ nhẹ, màu không xỉn xám; bảng màu đã chỉnh sang tông giấy kem (tools/art/grade3d.py)
     // alphaTest, side giữ theo mô hình: song cửa chạm trổ của nhà Trung Hoa (assets3d/zh) là ảnh cắt, mái đua có mặt một lớp
+    // lá cây, hoa xuất từ Blender dạng BLEND (trong suốt, không ngưỡng cắt): cắt theo ảnh, không thì thành ô vuông đen
     var n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, skinning: !!skin, side: m.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide,
-      alphaTest: m.alphaTest || 0, emissive: skin ? 0x000000 : 0x3e3a35, emissiveMap: skin ? null : m.map || null, vertexColors: !!m.vertexColors });
+      alphaTest: m.alphaTest || (m.transparent && m.map ? 0.5 : 0), emissive: skin ? 0x000000 : 0x3e3a35, emissiveMap: skin ? null : m.map || null, vertexColors: !!m.vertexColors });
     n.userData.blend = !!m.transparent;   // mô hình đánh dấu trong suốt (glTF BLEND): house() dùng cho vách kính
     aoEmissive(n);
     if (!own) MAT[key] = n;
@@ -230,6 +231,83 @@ var G = window.G || (window.G = {});
     if (o.h) TREES.push({ h: h, ph: (p.x * 0.013 + p.y * 0.007) % 6.28, k: p.s >= 240 ? 0.7 : 1 });   // cây đung đưa theo gió (R3.frame)
     return true;
   };
+  /* cây, bụi, đá ngoài đồng cỏ (anh Han 30/12/2026: cây bản địa 3D, nhẹ cho iPad, iPhone): dựng như game engine,
+     mỗi loại một lưới vẽ nhiều chỗ (InstancedMesh, ít lệnh vẽ), mô hình nhẹ (liễu giảm lưới bằng Blender, mai ngoài đồng là cây hoa nhỏ),
+     gió lay trong shader (ngọn đung đưa, gốc đứng yên), không đổ bóng; cây chắn giữa camera và mình thì ẩn.
+     Bố cục, va chạm vẫn là G.country (world.js). h / w: cao / rộng theo cỡ tấm giấy */
+  var CTRY = {   // ngoài đồng toàn cây bản địa: liễu, mai, trúc (tấm giấy cây tròn, cây nhỏ, bụi cũng thành liễu / trúc)
+    'pc_zh_willow.png': { m: 'zh/willow_lod.glb', h: 1.05, sway: 1 },
+    'pc_tree_green.png': { m: 'zh/willow_lod.glb', h: 1.0, sway: 1 },
+    'pc_zh_plum.png': { m: 'zh/plum_lod.glb', h: 0.95, sway: 0.6, tint: 0xf4b0c0 },
+    'pc_zh_bamboo.png': { m: 'zh/bamboo.glb', h: 1.15, sway: 1.2 },
+    'pc_tree_small.png': { m: 'zh/bamboo.glb', h: 1.1, sway: 1.2 },
+    'pc_bush_white.png': { m: 'zh/bamboo.glb', h: 0.6, sway: 0.8 },
+    'pc_rock_moss.png': { m: 'zh/rock_b.glb', w: 0.75, tint: 0xb4c49a },   // đá quét ảnh thật Poly Haven (CC0), giảm còn 900 tam giác
+    'pc_rock.png': { m: 'zh/rock_a.glb', w: 0.8 }
+  };
+  var CG = [], CIT = 0, WIND_T = { value: 0 }, WIND_A = { value: 0 }, M4 = null;
+  function windMat(mt, amp) {   // ngọn lay theo gió: lưới đã chuẩn cao 1 (position.y 0…1), lệch nhịp theo chỗ đứng
+    var prev = mt.onBeforeCompile, key = mt.customProgramCacheKey;
+    mt.onBeforeCompile = function (sh) {
+      if (prev) prev(sh);
+      sh.uniforms.uWT = WIND_T; sh.uniforms.uWA = WIND_A; sh.uniforms.uWK = { value: amp };
+      sh.vertexShader = 'uniform float uWT;\nuniform float uWA;\nuniform float uWK;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nfloat wh = clamp(position.y, 0.0, 1.2); wh *= wh;\nfloat wp = 0.0;\n#ifdef USE_INSTANCING\nwp = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.45;\n#endif\n' +
+        'transformed.x += (sin(uWT * 1.1 + wp) + 0.35 * sin(uWT * 2.7 + wp * 2.0)) * uWA * uWK * wh;\ntransformed.z += sin(uWT * 0.8 + wp * 1.7) * uWA * uWK * 0.5 * wh;');
+    };
+    mt.customProgramCacheKey = function () { return 'cl-wind' + (key ? key.call(mt) : ''); };
+  }
+  R3.country = function (items) {
+    var by = {}, n = 0;
+    items.forEach(function (it) { var M = CTRY[it.img]; if (!M) return; it.r3 = 1; n++; (by[M.m + (M.tint || '')] || (by[M.m + (M.tint || '')] = [])).push(it); });
+    Object.keys(by).forEach(function (key) {
+      var list = by[key], M0 = CTRY[list[0].img];
+      glb(M0.m, function (q) {
+        prep(q, true, M0.tint); fit(q, M0.w ? { w: 1 } : { h: 1 }); q.updateMatrixWorld(true);
+        var grp = { parts: [], items: [] };
+        q.traverse(function (o) {
+          if (!o.isMesh) return;
+          var g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);   // lưới về hệ chuẩn: gốc ở 0, cao 1
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+            if (M0.sway) windMat(mt, M0.sway);
+          });
+          var im = new THREE.InstancedMesh(g, o.material, list.length);
+          im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.count = 0;
+          A.SC.add(im); grp.parts.push(im);
+        });
+        list.forEach(function (it) {
+          var M = CTRY[it.img], s = it.s * A.U * (M.w || M.h), ry = (it.x * 7.1 + it.y * 3.3) % 6.28, c = Math.cos(ry), sn = Math.sin(ry);
+          grp.items.push({ x: it.x * A.U, z: it.y * A.U, s: s, tree: !!M.sway, e: [c * s, 0, -sn * s, 0, 0, s, 0, 0, sn * s, 0, c * s, 0, it.x * A.U, 0, it.y * A.U, 1] });
+        });
+        CG.push(grp); CIT = 1;
+      });
+    });
+    return n;
+  };
+  /* mỗi 0,12 giây: chỉ vẽ cây trong tầm sương (xa hơn thì bỏ hẳn khỏi lệnh vẽ, đỡ cho máy yếu),
+     cây chắn đoạn mình → camera thì bỏ ra để không che người */
+  function countryFrame(dt, FX, FZ, wind) {
+    WIND_T.value = T; WIND_A.value = wind * 1.6;
+    if ((CIT += dt) < 0.12 || !CG.length || !A.CAM) return; CIT = 0;
+    if (!M4) M4 = new THREE.Matrix4();
+    var cp = A.CAM.position, vx = cp.x - FX, vz = cp.z - FZ, vl = vx * vx + vz * vz || 1;
+    var far = (A.SC.fog && A.SC.fog.far ? A.SC.fog.far : 90) + 6, far2 = far * far;
+    for (var g = 0; g < CG.length; g++) {
+      var grp = CG[g], n = 0;
+      for (var i = 0; i < grp.items.length; i++) {
+        var e = grp.items[i], dx = e.x - FX, dz = e.z - FZ;
+        if (dx * dx + dz * dz > far2) continue;
+        if (e.tree) {
+          var t = (dx * vx + dz * vz) / vl;
+          if (t > 0.05 && t < 1.05) { var qx = vx * t - dx, qz = vz * t - dz, r = e.s * 0.32 + 0.25; if (qx * qx + qz * qz < r * r) continue; }
+        }
+        M4.fromArray(e.e);
+        for (var k = 0; k < grp.parts.length; k++) grp.parts[k].setMatrixAt(n, M4);
+        n++;
+      }
+      for (var k2 = 0; k2 < grp.parts.length; k2++) { grp.parts[k2].count = n; grp.parts[k2].instanceMatrix.needsUpdate = true; }
+    }
+  }
   /* người dân đứng ở nơi nói chuyện; quán có hình toà nhà (phòng gym, các tiệm Phố mua sắm) thì dựng nhà 3D, mỗi tiệm một màu */
   var SHOP = {
     'pc_gym.png': { m: 's/building-type-t.glb', k: 1 },
@@ -1427,6 +1505,7 @@ var G = window.G || (window.G = {});
       tr.h.rotation.z = (Math.sin(T * 1.1 + tr.ph) + 0.35 * Math.sin(T * 2.7 + tr.ph * 2)) * wind * tr.k;
       tr.h.rotation.x = Math.sin(T * 0.8 + tr.ph * 1.7) * wind * 0.5 * tr.k;
     }
+    countryFrame(dt, FX, FZ, wind);
     viewUpdate(); lodCells(dt);
     var peds = WALK.concat(more || []); if (P3 && P3.g.visible) peds.push(P3);
     updateWalk(dt, FX, FZ);
