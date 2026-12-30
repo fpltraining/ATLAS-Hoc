@@ -290,6 +290,14 @@ var G = window.G || (window.G = {});
       inscription('TẦNG '+floor+'    /    '+(zh?'汉 语 学 院':'ENGLISH')+'    ·    H'+G.studyLevel(),7.75,1.72,z+.22,4.42,.27,'#173f3e','#e4c689');
       [4.1,7.75,11.4].forEach(function(x,i){ desk(x,3.52,i); desk(x,6.14,i+1); });
       state.seats.list.forEach(function(s,i){chair(s,i===state.seats.me);});
+      // Faculty desk and a chair facing the class.
+      box(5.82,.785,2.23,1.35,.08,.59,oak);
+      [-1,1].forEach(function(side){box(5.82+side*.57,.38,2.23,.075,.76,.51,wood);});
+      box(5.82,.44,1.57,.51,.09,.46,green);
+      box(5.82,.22,1.57,.08,.44,.08,steel);
+      box(5.82,.035,1.57,.46,.06,.44,steel);
+      box(5.82,.697,1.35,.51,.51,.065,green);
+      box(5.58,.85,2.22,.35,.047,.25,0xfff1dc);
       // Listening stations, reference books, microphones and reading lamps.
       [4.1,7.75,11.4].forEach(function(cx){
         [3.52,6.14].forEach(function(cz){
@@ -339,17 +347,123 @@ var G = window.G || (window.G = {});
     light.shadow.bias=-.00022; light.shadow.normalBias=.017;
     target=new T.Vector3();
   }
-  function actor(id,x,z,dir,moving,sit,hand,idx,dt) {
+  function actor(id,x,z,dir,moving,sit,hand,idx,dt,look) {
     var c=cast[id];
     if(!c) {
-      c=cast[id]=G.R3.student(id,Math.max(0,idx)); scene.add(c.g);
+      c=cast[id]=G.R3.student(look||id,Math.max(0,idx)); scene.add(c.g);
     }
     if(id==='me' && c.outfit===undefined)c.outfit=JSON.stringify(G.S.ngoai);
     c.g.visible=true; c.point=idx===-1?Math.pow(Math.max(0,Math.sin(lecture*.64)),2):0; c.g.position.set(x,0,z);
     G.R3.studyPose(c,dir,moving,sit,hand,dt,id==='me');
+    return c;
+  }
+  // One clock across both sides of a classroom door. No changes to lesson progress.
+  var startTime, periodLabel, lastPeriod;
+  function pathAt(points,f) {
+    var dist=[],total=0;
+    for(var i=1;i<points.length;i++){
+      var a=points[i-1],b=points[i];
+      total+=Math.hypot(b[0]-a[0],b[1]-a[1]);dist.push(total);
+    }
+    var d=Math.min(1,Math.max(0,f))*total,j=0;
+    while(j<dist.length-1 && d>dist[j])j++;
+    var prev=dist[j-1]||0,k=(d-prev)/(dist[j]-prev||1);
+    var p=points[j],q=points[j+1],dx=q[0]-p[0],dz=q[1]-p[1];
+    return [p[0]+dx*k,p[1]+dz*k,Math.abs(dx)>Math.abs(dz)?(dx>0?'right':'left'):(dz>0?'down':'up')];
+  }
+  function schoolDay(s,now,dt,busy) {
+    if(startTime==null)startTime=now;
+    var elapsed=(now-startTime)/1000,t=elapsed%120,cycle=Math.floor(elapsed/120);
+    var phase=t<34?0:t<78?1:2,sec=Math.ceil([34,78,120][phase]-t);
+    if(!periodLabel){
+      periodLabel=document.createElement('div');periodLabel.className='school-period';
+      canvas.parentNode.appendChild(periodLabel);
+    }
+    periodLabel.hidden=false;
+    var label=['Đến lớp','Giờ học','Tan học'][phase]+' · '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
+    if(periodLabel.textContent!==label)periodLabel.textContent=label;
+    if(lastPeriod!=null && phase!==lastPeriod && phase && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
+    lastPeriod=phase;
+    var lift={door:0},floor=+s.floor||1, seats=G.SEATS.classroom_en;
+    var door=hall && (doors.find(function(d){return d.open;})||doors[0]);
+    var teacher=hall?(door && G.ROOM_TEACHER[s.doors[door.i].room]):s.teacher;
+    teacher=teacher||(zh?'wang':'nora');
+    function walk(id,look,i,pts,f){
+      var p=pathAt(pts,f);
+      return actor(id,p[0],p[1],p[2],true,false,0,i,dt,look);
+    }
+    function ease(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
+    // Relative time starts at the landing. Reverse the journey for arrivals.
+    function transport(id,look,i,u,byLift,out,level){
+      if(u<0||u>5.2||busy)return;
+      if(byLift){
+        lift.door=ease(u/.85)*ease((4.9-u)/.96);
+        var f=Math.min(1,Math.max(0,(u-.86)/1.53));
+        var c=actor(id,14.14,4.52-2.27*f,out&&u<2.46?'up':'down',f>0&&f<1,false,0,i,dt,look);
+        if(out && u>2.85 && u<3.95)G.R3.pressLift(c,{t:u-2.85,duration:1.1,level:level});
+        if(out && u>3.36){lift.lit=true;lift.level=level;}
+      }else{
+        out=!out;
+        var progress=12*(out?5.2-u:u)/5.2;
+        var step=Math.max(0,Math.min(11,progress-.5));
+        var body=actor(id,1.16,6.895-.245*(out?11-step:step),out?'down':'up',true,false,0,i,dt,look);
+        G.R3.stairPose(body,{t:1,progress:progress,down:out});
+      }
+    }
+    if(hall){
+      doors.forEach(function(d){d.traffic=false;});
+      // Ground-floor passengers travelling to other departments.
+      if(floor===1){
+        [true,false].forEach(function(elevator,n){
+          var stamp=elapsed-n*6;if(stamp<0)return;
+          var trip=Math.floor(stamp/27),u=stamp%27,staff=(trip+n)%2===0;
+          var id='transfer'+(zh?'zh':'en')+n+Number(staff),look=staff?(zh?'chen':'li'):seats.mates[n].n;
+          var pts=elevator?[[8.3,11.7],[8.3,6.85],[14.14,5.5],[14.14,4.52]]:[[7,11.7],[7,7.5],[1.16,7.35],[1.16,6.895]];
+          if(u<7)walk(id,look,n,pts,u/7);
+          else if(u<12.2)transport(id,look,n,u-7,elevator,true,2+trip%4);
+          else if(u>=14.8 && u<20)transport(id,look,n,20-u,elevator,false,1);
+          else if(u>=20)walk(id,look,n,pts.reverse(),(u-20)/7);
+        });
+      }
+      if(!door)return lift;
+    }
+    for(var i=0;i<=seats.mates.length;i++){
+      var mate=seats.mates[i-1],look=i?mate.n:teacher,id='roster-'+look+'-'+i;
+      var enter=10.2+i*2.68,leave=78+(i?i-1:6)*2.68,exit=leave+7;
+      var out=t>=exit;
+      if(hall){
+        var delta=out?t-exit:enter-t;
+        if(delta<0)continue;
+        var elevator=(i+cycle)%2===0,lane=6.18+.26*(i%3);
+        var origin=floor===1?[7.1+.53*(i%3),11.65]:elevator?[14.14,4.52]:[1.16,6.895];
+        var pts=[origin,[floor>1&&!elevator?2.25:origin[0],lane],[door.x,lane],[door.x,door.z-.28]];
+        if(delta<=5){
+          if(delta<1.35)door.traffic=true;
+          walk(id,look,i,out?pts.reverse():pts,out?delta/5:1-delta/5);
+        }else if(floor>1)transport(id,look,i,delta-5,elevator,out,1);
+      }else if(t>=enter && t<exit){
+        var seat=mate&&seats.list[mate.i],x=i?seat.x/100:s.sc.teacher.x/100,z=i?seat.y/100-.32:s.sc.teacher.y/100;
+        var aisle=x<7.4?5.9:9.55;
+        var route=[[7.68,10.94],[7.68,8.47],[aisle,8.47],[aisle,z+(i?.45:0)],[x,z+(i?.45:0)],[x,z]];
+        if(!i)route.pop();
+        if(t<enter+7)walk(id,look,i,route,(t-enter)/7);
+        else if(!i && t>=51 && t<67){
+          var faculty=[[x,z],[6.84,2.35],[6.84,1.57],[5.82,1.57]];
+          if(t<53.5)walk(id,look,i,faculty,(t-51)/2.5);
+          else if(t>=64.5)walk(id,look,i,faculty.reverse(),(t-64.5)/2.5);
+          else actor(id,5.82,1.57,'down',false,t>54&&t<63.9,0,0,dt,look);
+        }
+        else if(t>=leave)walk(id,look,i,route.reverse(),(t-leave)/7);
+        else{
+          var raise=i && phase===1 && s.hand===i-1?Math.min(1,s.left/.42,(2.2-s.left)/.46):0;
+          actor(id,x,z,i?'up':'down',false,!!i&&t<leave-.58,raise,!i&&phase===1?-1:i,dt,look);
+        }
+      }
+    }
+    return lift;
   }
   G.schoolView={
-    hide:function(){ if(canvas)canvas.style.display='none'; key=null; },
+    hide:function(){ if(periodLabel)periodLabel.hidden=true; if(canvas)canvas.style.display='none'; key=null; },
     point:function(x,y,w,h){
       var ray=new T.Raycaster(), hit=new T.Vector3();
       ray.setFromCamera({x:x*2/w-1,y:1-y*2/h},camera);
@@ -387,26 +501,23 @@ var G = window.G || (window.G = {});
       if(slide)slide.position.z=s.offset/100;
       actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat,0,0,dt);
       var ride=s.transit && s.transit.lift?s.transit:null,steps=s.transit && s.transit.stairs?s.transit:null;
+      var traffic=!s.sc.venue && schoolDay(s,now,dt,ride||steps);
+      if(!traffic && periodLabel)periodLabel.hidden=true;
       if(hall){
+        var cabin=ride||traffic;
         if(steps)G.R3.stairPose(cast.me,steps);
         if(ride && ride.phase==='press')G.R3.pressLift(cast.me,ride);
-        callLight.visible=!!(ride && ride.lit && ride.phase!=='exit' && ride.phase!=='shut');
-        if(callLight.visible)callLight.position.set(14.831,.85+.087*ride.level,2.396);
+        callLight.visible=!!(cabin && cabin.lit && cabin.phase!=='exit' && cabin.phase!=='shut');
+        if(callLight.visible)callLight.position.set(14.831,.85+.087*cabin.level,2.396);
         liftLeaves.forEach(function(o){
-          o.node.position.x=14.14+o.sign*(.369+.731*(ride?ride.door:0));
+          o.node.position.x=14.14+o.sign*(.369+.731*(cabin?cabin.door:0));
         });
       }
       s.town.forEach(function(p,i){actor('guest'+i,p.x/100,p.y/100,p.dir,p.moving,false,0,i,dt);});
       s.people.forEach(function(p,i){actor(p.npc,p.x/100,p.y/100,p.pdir||p.dir,p.pmov,false,0,i,dt);});
-      if(s.sc.venue){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}else if(!hall) {
-        lecture+=dt;
-        actor(s.teacher||'nora',s.sc.teacher.x/100,s.sc.teacher.y/100,'down',false,false,0,-1,dt);
-        s.seats.mates.forEach(function(m,i){
-          var pos=s.seats.list[m.i];
-          actor(m.n,pos.x/100,pos.y/100-.32,'up',false,true,s.hand===i?Math.min(1,s.left/.42,(2.2-s.left)/.46):0,i,dt);
-        });
-      }
-      doors.forEach(function(d){var a=d.open && Math.hypot(d.x-x,d.z-z)<1.14?1.19:0;d.g.rotation.y+=(a-d.g.rotation.y)*(1-Math.exp(-dt*7));});
+      if(s.sc.venue){actor(s.sc.venue==='shop'?'mai':'tom',7.68,2.7,'down',false,false,0,0,dt);}
+      if(!hall)lecture+=dt;
+      doors.forEach(function(d){var a=d.traffic || d.open && Math.hypot(d.x-x,d.z-z)<1.14?1.19:0;d.g.rotation.y+=(a-d.g.rotation.y)*(1-Math.exp(-dt*7));});
       var k=fresh?1:1-Math.exp(-dt*7.5), wide=Math.min(1.38,Math.max(1,1.16/camera.aspect));
       var cx=Math.max(2.1,Math.min(13.3,x))*.8+7.68*.2;
       if(camera.aspect<1)cx=x;

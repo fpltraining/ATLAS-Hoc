@@ -296,7 +296,7 @@ var G = window.G || (window.G = {});
     doorSfx(); bellSfx();
     G.enterScene(scene.classroom, { x: 768, y: 930, dir: 'up' });
     var t = G.NPCS[G.ROOM_TEACHER[door.room]];
-    G.kaiSay('Đi lên gặp ' + t.name + ' rồi bấm "Nói chuyện" để bắt đầu học.');
+    G.kaiSay(indoor3?'Bấm “Đi” để vào chỗ học, kể cả khi lớp đã tan.':'Đi lên gặp ' + t.name + ' rồi bấm "Nói chuyện" để bắt đầu học.');
     });
   }
 
@@ -1272,7 +1272,7 @@ var G = window.G || (window.G = {});
       var here = G.currentRoom, hn = G.NPCS[G.ROOM_TEACHER[here]];
       if (nr && here !== nr.door.room) return { text: 'Phòng này đã qua. Ra hành lang, sang phòng ' + nr.door.label, x: scene.exit.x, y: scene.exit.y, h: 120, label: scene.exit.label };
       var p = G.S.phong[here], hg = G.ROOMS[here] && G.ROOMS[here].group ? G.ROOMS[G.curSession(here)] : null;
-      return { text: 'Gặp ' + hn.name + ' · ' + (hg ? 'Buổi ' + hg.n + ': Học → Luyện → Kiểm tra' : p ? 'Kiểm tra lại để đạt từ 8/10' : 'Học → Luyện → Kiểm tra'), x: TX(), y: TY() + 40, h: 220, label: 'Nói chuyện với ' + hn.name };
+      return { text: (indoor3?'Lớp ':'Gặp ') + hn.name + ' · ' + (hg ? 'Buổi ' + hg.n + ': Học → Luyện → Kiểm tra' : p ? 'Kiểm tra lại để đạt từ 8/10' : 'Học → Luyện → Kiểm tra'), x: TX(), y: TY() + 40, h: 220, label: 'Nói chuyện với ' + hn.name };
     }
     if (scene.kind === 'shop') return { text: 'Gặp ' + G.NPCS[scene.npc].name + ' và chọn một tình huống', x: talkPt().x, y: talkPt().y, h: scene.lay ? talkPt().y - scene.lay.front[1] - 40 : 220, label: 'Nói chuyện với ' + G.NPCS[scene.npc].name };
     return null;
@@ -1443,7 +1443,7 @@ var G = window.G || (window.G = {});
     town = [];
     var sets = indoor3 ? [1,2,3,4,5,6] : (G.TOWNIE_SETS || []).filter(function (s) { return G.asset('person_' + s + '_down.png').ok; });
     if ((scene.kind !== 'city' && scene.kind !== 'hall') || !sets.length || mode3d) return;   // bản 3D có người đi đường riêng (đi xuyên các khu)
-    var n = Math.min(sets.length, scene.kind === 'hall' ? 6 : sceneId === 'home_en' ? 3 : 6), pick = G.shuffle(sets.slice());
+    var n = Math.min(sets.length, scene.kind === 'hall' ? 1 : sceneId === 'home_en' ? 3 : 6), pick = G.shuffle(sets.slice());
     for (var i = 0; i < n; i++) {
       var sp = freeSpot(), tg = freeSpot();
       town.push({ set: pick[i], x: sp.x, y: sp.y, tx: tg.x, ty: tg.y, dir: 'down', t: Math.random() * 6, sp: 105 + Math.random() * 30, wait: Math.random() * 2, path: [], say: null, sayT: 0, talkCd: 5 + Math.random() * 15 });
