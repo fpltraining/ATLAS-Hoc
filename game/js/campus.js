@@ -39,7 +39,7 @@ var G = window.G || (window.G = {});
     return w;
   }
   function refreshMusic() {
-    sound.textContent = G.musicOn() ? '♫ Nhạc bật' : '♫ Bật nhạc';
+    sound.textContent = G.musicOn() ? (G.mixLevel('music')?'♫ Nhạc bật':'♫ Nhạc 0%') : '♫ Bật nhạc';
     sound.setAttribute('aria-pressed', String(G.musicOn()));
   }
   // Friendship reflects distinct conversations, including ones completed before the phone existed.
@@ -106,6 +106,31 @@ var G = window.G || (window.G = {});
     sheet.addEventListener('close',function(){sheet.remove();});
     document.body.appendChild(sheet);show();sheet.showModal();
   }
+  function mixer(){
+    var dlg=el('dialog.h-dialog.h-mixer',{'aria-label':'Âm lượng'});
+    function close(){dlg.close();}
+    dlg.appendChild(el('div.hp-head',button('‹ Điện thoại',function(){close();phone();}),el('b','Âm lượng'),button('Đóng',close)));
+    var hint=el('p'),toggle=button('',function(){
+      if(G.musicOn()&&!G.mixLevel('music')){G.setMusic(false);refreshMusic();}
+      else sound.click();
+      refresh();
+    });
+    function refresh(){
+      toggle.textContent=G.musicOn()?'Tắt nhạc':'Bật nhạc';
+      hint.textContent=G.S.caiDat.amThanh===false?'Âm thanh đang tắt trong Cài đặt.':'Âm lượng trên máy này. Khi có giọng đọc, nhạc và tiếng nền tự giảm.';
+    }
+    refresh();dlg.appendChild(hint);
+    [['music','Nhạc nền'],['ambience','Môi trường']].forEach(function(row){
+      var value=el('b'),slider=el('input',{type:'range',min:0,max:100,step:1,'aria-label':row[1]});
+      slider.value=Math.round(G.mixLevel(row[0])*100);
+      value.textContent=slider.value+'%';
+      slider.oninput=function(){value.textContent=slider.value+'%';G.setMixLevel(row[0],Number(slider.value));refreshMusic();};
+      dlg.appendChild(el('label',el('span',row[1]),slider,value));
+    });
+    dlg.appendChild(toggle);
+    dlg.addEventListener('close',function(){dlg.remove();});
+    document.body.appendChild(dlg);dlg.showModal();
+  }
   function phone(){
     var here=G.phoneLocation(),lesson=G.nextLesson(),zh=G.lang()==='zh';
     var panel=el('dialog.h-dialog.h-phone',{'aria-label':'Điện thoại sinh viên'});
@@ -152,7 +177,7 @@ var G = window.G || (window.G = {});
     actions.appendChild(link('Bạn bè',contacts));
     actions.appendChild(link('Túi đồ',function(){open('bag');}));
     var audio=button(sound.textContent,function(){sound.click();audio.textContent=sound.textContent;});
-    actions.appendChild(audio);
+    actions.appendChild(audio);actions.appendChild(link('Âm lượng',mixer));
     var side=el('div.hp-side',el('div.hp-place',el('small','VỊ TRÍ HIỆN TẠI'),el('b',here.name)),card,actions);
     panel.appendChild(head);panel.appendChild(el('div.hp-body',schedule,side));
     document.body.appendChild(panel);update();
@@ -164,6 +189,7 @@ var G = window.G || (window.G = {});
     if (!hud) {
       sound = button('', function () {
         if (G.S.caiDat.amThanh === false) { G.toast('Hãy bật âm thanh trong Cài đặt trước.'); return; }
+        if(G.musicOn()&&!G.mixLevel('music')){mixer();return;}
         G.setMusic(!G.musicOn()); refreshMusic();
       });
       sound.setAttribute('aria-label', 'Nhạc khi đi phố');

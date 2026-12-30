@@ -10,6 +10,21 @@ var G = window.G || (window.G = {});
   var el = new Audio(), gain = null, routed = false, cur = '', level = 0, loading = '', blobs = {}, turn = 0;
   el.preload = 'none';
 
+  // Per-device mix. The global sound switch and automatic voice ducking still apply.
+  var mix={music:100,ambience:100};
+  Object.keys(mix).forEach(function(key){
+    try{
+      var stored=localStorage.getItem('connectlife.mix.'+key);
+      if(stored!==null&&isFinite(+stored))mix[key]=Math.max(0,Math.min(100,+stored));
+    }catch(ignore){}
+  });
+  G.mixLevel=function(key){return mix[key]/100;};
+  G.setMixLevel=function(key,n){
+    if(!Object.prototype.hasOwnProperty.call(mix,key)||!isFinite(n))return;
+    mix[key]=Math.round(Math.max(0,Math.min(100,n)));
+    try{localStorage.setItem('connectlife.mix.'+key,String(mix[key]));}catch(ignore){}
+    if(key==='music')tick();
+  };
   function enabled() {
     var cd = (G.S && G.S.caiDat) || {};
     return cd.nhac !== false && cd.amThanh !== false;
@@ -70,8 +85,8 @@ var G = window.G || (window.G = {});
   });
 
   function tick() {
-    var want = enabled() && !quietNow();
-    var target = want ? (G.voiceBusy && G.voiceBusy() ? DUCK : VOL) : 0;
+    var want = enabled() && mix.music>0 && !quietNow();
+    var target = want ? (G.voiceBusy && G.voiceBusy() ? DUCK : VOL)*G.mixLevel('music') : 0;
     if (want) {
       var pl = playlist();
       if (!cur || (el.paused && pl.indexOf(cur) < 0)) load(pl[0]);   // đổi bản khi buổi / thời tiết đổi, lúc đang dừng

@@ -809,6 +809,7 @@ var G = window.G || (window.G = {});
     if (dt) { dtS = dtS ? dtS + (dt - dtS) * 0.3 : dt; if (Math.abs(dt - dtS) < dtS * 1.5) dt = dtS; }
     last = ts; lastDt = dt;
     update(dt);
+    ambience(dt);
     draw();
     requestAnimationFrame(loop);
   }
@@ -893,7 +894,6 @@ var G = window.G || (window.G = {});
     else if (seat) { K.moving = false; K.dir = 'up'; } else kaiFollow(dt);
 
     countryTick(dt);
-    ambience(dt);
     // chỗ tương tác gần nhất → nút hành động
     if(posing&&(P.moving||jumpTime))endPose();
     if(bedside&&(P.moving||jumpTime))getUp();
@@ -980,6 +980,20 @@ var G = window.G || (window.G = {});
     var d = Math.sqrt(dx * dx + dy * dy), k = clamp(1 - d / 620, 0, 1);
     return k * k;
   }
+  function waterfrontSound(){
+    var base=mode3d&&G.WORLD3D[sceneId],street=base&&G.country().schoolStreet;
+    if(!street)return;
+    var x=(P.x+base.ox-street.edge)*street.dir,z=P.y+base.oy-street.y;
+    if(x<0||z<190)return;
+    var lake=clamp(1-(Math.hypot((x-480)/260,(z-660)/190)-1)*.94,0,1);
+    var sea=clamp(1-(Math.hypot((x-3270)/2060,(z-1210)/808)-1)*4.7,0,1);
+    var pulse=.5+.5*Math.sin(performance.now()*.00157);
+    ambV.river=Math.max(ambV.river,lake*.31,sea*(.36+.22*pulse));
+    ambV.wind=Math.max(ambV.wind,sea*(.18+.08*pulse));
+    ambV.city*=1-Math.max(lake,sea);
+    ambV.playground*=1-Math.max(lake,sea);
+    ambV.birds*=1-.72*sea;
+  }
   function ambience(dt) {
     if (!G.ambSet) return;
     ambT -= dt; if (ambT > 0) return; ambT = 0.2;
@@ -1007,15 +1021,32 @@ var G = window.G || (window.G = {});
           ambV.birds = Math.max(ambV.birds, 0.32 * (1 - away) * (hr >= 5 && hr < 18.6 ? 1 : 0) * (1 - Math.min(1, rain * 2)));
           ambV.wind = Math.max(ambV.wind, 0.16 * (1 - away));
         }
+        waterfrontSound();
       } else {
+        var clock=G.schoolClock(performance.now()),lunch=clock.t>=38&&clock.t<73;
+        var occupied=clock.t<120||clock.t>=190;
         ambV.rain = 0.12 * light; ambV.rainHeavy = 0.1 * heavy;   // trong nhà nghe mưa vọng vào
-        if (scene.kind === 'classroom') ambV.classroom = seat ? 0.22 : 0.32;
-        else if (scene.kind === 'hall') ambV.classroom = 0.1;
+        if(scene.venue==='canteen')ambV.cafe=lunch ? .38:occupied ? .12:.035;
+        else if(scene.venue==='shop')ambV.market=occupied ? .19:.06;
+        else if(scene.venue==='work')ambV.cafe=occupied ? .17:.05;
+        else if(scene.venue==='library')ambV.classroom=occupied ? .055:0;
+        else if(scene.venue==='court')ambV.playground=occupied ? .24:.04;
+        else if(scene.venue==='gala')ambV.classroom=posing ? .06:.16;
+        else if(scene.venue==='dorm'||scene.venue==='flat'){
+          if(clock.hour>=19||clock.hour<5)ambV.crickets=.11*(1-rain);
+          else if(clock.hour<10)ambV.birds=.16*(1-rain);
+        }
+        else if (scene.kind === 'classroom') ambV.classroom = occupied?(seat ? .22:.32):.04;
+        else if (scene.kind === 'hall') ambV.classroom = lunch ? .22 : occupied ? .1 : .025;
         else if (sceneId === 'cafe_en') ambV.cafe = 0.45;
         else if (sceneId === 'market_en') ambV.market = 0.45;
       }
     }
-    for (i = 0; i < AMBK.length; i++) G.ambSet(AMBK[i], ambV[AMBK[i]]);
+    var volume=(G.mixLevel?G.mixLevel('ambience'):1)*(G.voiceBusy&&G.voiceBusy() ? .24:1);
+    for(i=0;i<AMBK.length;i++){
+      ambV[AMBK[i]]*=volume;
+      G.ambSet(AMBK[i],ambV[AMBK[i]]);
+    }
   }
   G.ambNow = function () { return ambV; };
   function kaiFollow(dt) {
