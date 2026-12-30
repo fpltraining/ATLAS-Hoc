@@ -808,7 +808,7 @@ var G = window.G || (window.G = {});
   function tintMats(o, m, L) {
     var key = m + (L.hair || 1) + '_' + (L.top || 1) + '_' + (L.bottom || 1) + '_' + (L.shoes || 1) + '_' + (L.eye || 1);
     if (key === m + '1_1_1_1_1') return;
-    var cache = MCACHE[key] || (MCACHE[key] = {});
+    var cache = L.av ? {} : MCACHE[key] || (MCACHE[key] = {});
     o.traverse(function (x) {
       if (!x.isMesh) return;
       var arr = Array.isArray(x.material) ? x.material : [x.material];
@@ -884,7 +884,7 @@ var G = window.G || (window.G = {});
     function go() {
       var names = {}, base = {}, drop = [], kinds = {};
       o.traverse(function (x) { if (x.name && !names[x.name]) names[x.name] = x; });
-      ids.forEach(function (id) { kinds[id.split('_')[1]] = 1; });
+      ids.forEach(function (id) { if (!got[id] || got[id].fail) return; kinds[id.split('_')[1]] = 1; });
       if (kinds.top && R3.avDress(AV.ao)) kinds.bottom = 1;
       o.traverse(function (x) {
         if (!x.isMesh) return;
@@ -1084,7 +1084,7 @@ var G = window.G || (window.G = {});
     sc.add(new THREE.HemisphereLight(0xeaf4ff, 0x3a4a66, 0.85));
     var dl = new THREE.DirectionalLight(0xfff4e8, 0.9); dl.position.set(1.2, 2.4, 3); sc.add(dl);
     var rim = new THREE.DirectionalLight(0x7fe8ff, 0.55); rim.position.set(-2, 1.6, -2.5); sc.add(rim);
-    var cur = null, mix = null, sb = [], yaw = 0.35, want = 0.35, alive = true, last = 0, gen = 0, zoom = 0, blink = { t: 2, f: null, i: 0 };
+    var male = false, focus = 0, cur = null, mix = null, sb = [], yaw = 0.12, want = 0.12, alive = true, last = 0, gen = 0, zoom = 0, blink = { t: 2, f: null, i: 0 };
     function size() { var w = cv.clientWidth || 300, h = cv.clientHeight || 400; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     function set(L) {
       var my = ++gen;
@@ -1098,7 +1098,7 @@ var G = window.G || (window.G = {});
           tintMats(o, L.m + '_pv' + my, L);
           if (L.av) face({ o: o }, L.av);
           if (cur) holderG.remove(cur);
-          cur = o; o.visible = true;
+          male = L.m === 'c'; cur = o; o.visible = true;
           sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(newSb || []);
           mix = new THREE.AnimationMixer(o); var cl = clipsFor(v, L.m); if (cl.idle) mix.clipAction(cl.idle).play();
           blink.f = null; o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { blink.f = x; blink.i = x.morphTargetDictionary[nm]; } });
@@ -1118,8 +1118,12 @@ var G = window.G || (window.G = {});
       holderG.updateMatrixWorld(true);
       for (var i = 0; i < sb.length; i++) sb[i].update(dt);
       if (blink.f) { blink.t -= dt; var w = blink.t < 0 ? Math.max(0, 1 - Math.abs(blink.t + 0.07) / 0.07) : 0; if (blink.t < -0.14) blink.t = 2 + Math.random() * 3; blink.f.morphTargetInfluences[blink.i] = w; }
-      var z = zoom ? { y: 1.36, d: 2.4 / Math.min(1, Math.max(0.62, cam.aspect * 1.3)), ly: 1.3 } : { y: 0.9, d: 4.7 / Math.min(1, Math.max(0.62, cam.aspect * 1.3)), ly: 0.75 };
-      cam.position.set(0, z.y, z.d); cam.lookAt(0, z.ly, 0);
+      focus += (zoom - focus) * Math.min(1, dt * 10);
+      var center = male ? 0.91 : 0.81, target = male ? 1.47 : 1.29;
+      var dist = (male ? 5.05 : 4.55) * (1 - focus) + 2.32 * focus;
+      var height = center + (target - center) * focus;
+      cam.position.set(0, height + 0.09, dist / Math.min(1, cam.aspect * 1.85)); cam.lookAt(0, height, 0);
+
       r.render(sc, cam);
     }
     // vuốt ngang để xoay người
@@ -1139,15 +1143,15 @@ var G = window.G || (window.G = {});
         var y0 = holderG.rotation.y, a0 = cam.aspect;
         holderG.rotation.y = 0; holderG.updateMatrixWorld(true);
         r.setSize(S, S, false); cam.aspect = 1; cam.updateProjectionMatrix();
-        if (kind === 'face') { cam.position.set(0, 1.34, 1.35); cam.lookAt(0, 1.32, 0); }   // đầu ở 1/3 trên: bản đồ nhỏ cắt vùng này
-        else { cam.position.set(0, 0.82, 4.4); cam.lookAt(0, 0.8, 0); }
+        if (kind === 'face') { cam.position.set(0, male ? 1.53 : 1.34, 1.48); cam.lookAt(0, male ? 1.51 : 1.32, 0); }   // đầu ở 1/3 trên: bản đồ nhỏ cắt vùng này
+        else { cam.position.set(0, 0.92, male ? 4.65 : 4.2); cam.lookAt(0, male ? 0.91 : 0.81, 0); }
         r.render(sc, cam);
         var out = cv.toDataURL('image/webp', 0.85);
         if (out.indexOf('data:image/webp') !== 0) out = cv.toDataURL('image/png');
         holderG.rotation.y = y0; cam.aspect = a0; size();
         return out;
       },
-      dispose: function () { alive = false; try { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); } catch (e) {} }
+      dispose: function () { alive = false; gen++; if (R3.creator === api) R3.creator = null; try { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); } catch (e) {} }
     };
     return api;
   };
