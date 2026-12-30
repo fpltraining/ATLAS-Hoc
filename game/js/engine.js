@@ -1472,8 +1472,8 @@ var G = window.G || (window.G = {});
     items.sort(function (a, b) { return a.y - b.y; });
     for (var j = 0; j < items.length; j++) items[j].draw(items[j].o);
     if (scene.buildings) for (var bl = 0; bl < scene.buildings.length; bl++) drawBuildingLabel(scene.buildings[bl]);
-    // huy hiệu rank lơ lửng trên đầu nhân vật
-    if (G.drawHeadBadge && !seat) G.drawHeadBadge(ctx, P.x, P.y - (raining() ? 170 : 104), P.moving, Date.now() / 1000);   // huy hiệu tầng (trời mưa: nằm trên chiếc ô)
+    // huy hiệu trên đầu nhân vật: anh Han bỏ 29/12/2026 ("không đẹp"); huy hiệu vẫn xem ở Hồ sơ
+    if (G.HEAD_BADGE && G.drawHeadBadge && !seat) G.drawHeadBadge(ctx, P.x, P.y - (raining() ? 170 : 104), P.moving, Date.now() / 1000);   // huy hiệu tầng (trời mưa: nằm trên chiếc ô)
 
     if (scene.kind === 'hall') drawDoorPlates();
     updateQuest();
@@ -1519,7 +1519,7 @@ var G = window.G || (window.G = {});
       pr = G.W3D.project(null, w.x * 100, w.z * 100, 128); if (!pr || !pr.vis) continue;
       ctx.setTransform(dpr * pr.k * 1.1, 0, 0, dpr * pr.k * 1.1, dpr * pr.x, dpr * pr.y); bubble(0, 0, w.say[0], Math.min(1, w.sayT * 2));
     }
-    if (G.drawHeadBadge && !riding) {
+    if (G.HEAD_BADGE && G.drawHeadBadge && !riding) {   // tắt (xem trên)
       pr = G.W3D.project(sceneId, P.x, P.y, raining() ? 160 : 112);
       if (pr && pr.vis) { ctx.setTransform(dpr * pr.k, 0, 0, dpr * pr.k, dpr * pr.x, dpr * pr.y); G.drawHeadBadge(ctx, 0, 0, P.moving, Date.now() / 1000); }
     }

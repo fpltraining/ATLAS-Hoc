@@ -23,10 +23,10 @@ for (const city of (process.env.CITY ? [process.env.CITY] : ['en', 'zh'])) {
   bytes = 0;
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, serviceWorkers: 'block' });
   await ctx.route('**/*supabase.co/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  await ctx.addInitScript(() => {
-    localStorage.setItem('cl-real3d', '1');
+  await ctx.addInitScript((dep) => {
+    localStorage.setItem('cl-real3d', '1'); localStorage.setItem('cl-dep', dep);   // DEP=1: đo bản Hình đẹp
     localStorage.setItem('thegioi-save-v1', JSON.stringify({ v: 1, nhanVat: 'han', ten: 'A', xp: 0, micro: 'off', luuLuc: 5, caiDat: { hoiTK: 3, amThanh: false }, dauVao: { lv: 1, tv: 1, nghe: 1, doc: 1, gt: 1, noi: null, luc: '2026-11-20T09:00:00+07:00', dung: 12, tong: 20, ban: 2 } }));
-  });
+  }, process.env.DEP === '1' ? '1' : '0');
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const t0 = Date.now();
   await p.goto('http://127.0.0.1:' + server.address().port + '/game/');
