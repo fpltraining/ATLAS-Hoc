@@ -68,7 +68,8 @@ var G = window.G || (window.G = {});
     var ya = G.W3D && G.W3D.active && G.W3D.yaw ? G.W3D.yaw() : 0;
     if (RD.ya !== ya) { RD.ya = ya; RD.cv.style.transform = ya ? 'rotate(' + ya.toFixed(3) + 'rad)' : ''; }
     updateTemp();
-    var nm = (st.out > 0 ? 'Đồng cỏ ngoài phố' : st.scene.title || '') + (RD.far ? ' · cả khu' : '');   // ra đồng cỏ ngoài các tờ bản đồ
+    var zone=G.WORLD3D&&G.WORLD3D[st.id],coast=zone&&G.country()&&G.country().schoolStreet;
+    var nm = coast&&coast.location(zone.ox+st.P.x,zone.oy+st.P.y)||(st.out > 0 ? 'Đồng cỏ ngoài phố' : st.scene.title || '') + (RD.far ? ' · cả khu' : '');   // ra đồng cỏ ngoài các tờ bản đồ
     if (RD.name !== nm) { RD.name = nm; var ne = document.getElementById('radar-name'); if (ne) ne.textContent = nm; }
     var css = RD.cv.clientWidth; if (!css) return;
     var S = Math.round(css * st.dpr); if (RD.cv.width !== S) { RD.cv.width = S; RD.cv.height = S; }
@@ -101,6 +102,7 @@ var G = window.G || (window.G = {});
     }
     var img = M3 ? null : sceneImage(sc);
     if (img) g.drawImage(img, 0, 0, img.width, img.height, X(0), Y(0), sc.w * k, sc.h * k);
+    if(coast)drawCoast(g,coast,X(coast.edge-me.ox),Y(coast.y-me.oy),k);
     // nhà, tiệm, cổng: icon 3D
     var is = Math.max(14, S * 0.15);
     (sc.buildings || []).forEach(function (b) { ic(g, ICON[b.id] || 'office', X(b.x), Y(b.y - 70), is); });
@@ -150,6 +152,18 @@ var G = window.G || (window.G = {});
 
   /* ---------- Bản đồ thành phố: các khu ghép theo vị trí 3D, chạm một nơi (trên bản đồ hoặc trong danh sách) rồi "Đi tới",
      nhân vật tự đi (engine.js G.navTo); kéo cần điều khiển là dừng. Hướng N E S W tiếng Anh như bản đồ nhỏ. ---------- */
+  function drawCoast(g,coast,x,y,k){
+    if(!coast)return;
+    g.save();g.translate(x,y);g.scale(k*coast.dir,k);
+    g.beginPath();g.rect(0,-180,1740,2000);g.clip();
+    g.fillStyle='#76a17b';g.fillRect(0,-180,1740,2000);
+    g.fillStyle='#d3bc96';g.fillRect(0,85,1630,130);g.fillRect(823,215,105,950);
+    coast.homes.forEach(function(h){g.fillRect((h.x-coast.edge)*coast.dir-78,-135,156,150);});
+    g.fillStyle='#69bcce';g.beginPath();g.ellipse(480,660,260,190,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#ebcd91';g.beginPath();g.ellipse(3270,1210,2270,900,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#50a6c2';g.beginPath();g.ellipse(3270,1210,2060,808,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#d3bc96';g.fillRect(120,1080,1320,95);g.fillRect(415,889,515,82);g.restore();
+  }
   G.openCityMap = function (preferred) {
     var places = G.navPlaces(), here = G.navScene(), W3 = G.WORLD3D || {}, ids = [], sel = null, wrap, cv, g, fit, list, goBtn, info;
     places.forEach(function (p) { if (ids.indexOf(p.scene) < 0) ids.push(p.scene); });
@@ -161,6 +175,11 @@ var G = window.G || (window.G = {});
     if (W3[here]) { for (var tid in W3) if (W3.hasOwnProperty(tid) && G.SCENES[tid] && G.SCENES[tid].bg) tiles.push(tid); } else tiles.push(here);
     var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
     tiles.forEach(function (id) { var o = off(id), sc = G.SCENES[id]; X0 = Math.min(X0, o.ox); Y0 = Math.min(Y0, o.oy); X1 = Math.max(X1, o.ox + sc.w); Y1 = Math.max(Y1, o.oy + sc.h); });
+    var coast=W3[here]&&G.country()&&G.country().schoolStreet;
+    if(coast){
+      var tip=coast.edge+coast.dir*1740;
+      X0=Math.min(X0,tip);X1=Math.max(X1,tip);Y1=Math.max(Y1,coast.y+1650);
+    }
     var pos=G.debugState && G.debugState(),center=off(here);
     if(pos){
       X0=Math.min(X0,center.ox+pos.x-100);X1=Math.max(X1,center.ox+pos.x+100);
@@ -190,6 +209,7 @@ var G = window.G || (window.G = {});
       var M3 = W3[here] && G.map3dFor && G.map3dFor(here), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao
       if (a3 && a3.ok) g.drawImage(a3.img, ox + M3.x0 * k, oy + M3.y0 * k, (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
       else if(!M3) tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
+      if(coast)drawCoast(g,coast,ox+coast.edge*k,oy+coast.y*k,k);
       g.fillStyle='rgba(6,20,37,.44)';g.fillRect(0,0,Wp,Hp);
       var me=G.debugState(),mx=ox+(off(here).ox+me.x)*k,my=oy+(off(here).oy+me.y)*k;
       function dot(x,y,r,bg){

@@ -95,12 +95,15 @@ var G = window.G || (window.G = {});
     }
     if (!bikeEl) return;
     var on = !!(show && G.R3.bikeOn()), key = (show ? 1 : 0) + (on ? 2 : 0);
+    var ride=show&&G.personalVehicle&&G.personalVehicle(),car=ride&&ride[1]==='car';
+    key+='-'+(ride?ride[2]:'base');
     if (bikeEl._k === key) return;
     bikeEl._k = key;
     bikeEl.style.display = show ? 'flex' : 'none';
     bikeEl.classList.toggle('on', on);
-    bikeEl.lastChild.textContent = on ? 'Xuống xe' : 'Lên xe';
-    bikeEl.setAttribute('aria-label', on ? 'Xuống xe đạp' : 'Lên xe đạp');
+    bikeEl.firstChild.style.display=car?'none':'';
+    bikeEl.lastChild.textContent = on ? 'Xuống xe' : car?'Lên ô tô':'Lên xe';
+    bikeEl.setAttribute('aria-label', (on?'Xuống ':'Lên ')+(ride?ride[0]:'xe đạp'));
   }
 
   /* ---------- hình ---------- */

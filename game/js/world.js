@@ -25,7 +25,20 @@ var G = window.G || (window.G = {});
       homes.push({x:edge+dir*(155+plot*228),y:y+22,bike:plot>=4,plot:plot});
     });
     return {x:x,y:y,dir:dir,homes:homes,edge:edge,
-      reserved:function(px,py,pad){var a=(px-edge)*dir;return a>=-pad&&a<=1690+pad&&py>y-245-pad&&py<y+235+pad;}};
+      stops:[[330,114,'Phố Đại học H'],[482,931,'Hồ Sen'],[1250,1124,'Bãi biển · Cầu gỗ']],
+      location:function(px,py){
+        var a=(px-edge)*dir,b=py-y;
+        if(a<0||a>1750||b< -180||b>1850)return '';
+        return b<305?'Phố Đại học H':a>960?'Bãi biển':'Hồ Sen';
+      },
+      wet:function(px,py){
+        var a=(px-edge)*dir,b=py-y;
+        if(a<0||b<410)return false;
+        if(Math.hypot((a-480)/260,(b-660)/190)<1.04)return true;
+        if(b>=1090&&b<=1158&&a<=1420)return false;
+        return Math.hypot((a-3270)/2060,(b-1210)/808)<1.002;
+      },
+      reserved:function(px,py,pad){var a=(px-edge)*dir;return a>=-pad&&a<=(py>y+320-pad?5300:1690)+pad&&py>y-245-pad&&py<y+2140+pad;}};
   };
 })();
 
@@ -537,6 +550,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
   /* đồng cỏ: chặn khi quá mép đi được (tới vòng cảnh xa thì dừng) hoặc vướng gốc cây, bụi, đá */
   G.countryBlocked = function (gx, gy) {
     var C = G.country(); if (!C) return true;
+    if(C.schoolStreet && C.schoolStreet.wet(gx,gy))return true;
     if(C.schoolStreet && C.schoolStreet.homes.some(function(h){
       return Math.abs(gx-h.x)<82 && gy<h.y && gy>h.y-205;
     }))return true;

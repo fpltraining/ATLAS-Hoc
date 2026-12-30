@@ -2033,6 +2033,11 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 .h-note {color:#bcd0e9;line-height:1.5;font-size:14px}
 .h-order {font-size:26px;margin:12px 4px;color:#ffdc93}
 .h-paid {padding:13px;background:#104139;color:#92f1d3;border-radius:14px}
+.h-categories{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.h-categories .h-action{font-size:12px;min-height:36px;padding:6px 10px}
+.h-swatch{display:grid;place-items:center;width:100%;border-radius:12px;background:linear-gradient(135deg,#fff6e1,#ccdceb)}
+.h-swatch svg{max-width:100%}
+.h-item .h-action{margin-top:auto}
 .h-goods {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .h-item {flex-direction:column;margin:0;gap:6px;padding:8px;overflow:hidden;font-size:14px;text-align:center}
 .h-item img {height:118px;border-radius:12px;background:linear-gradient(145deg,#fff4dc,#cedcf2)}

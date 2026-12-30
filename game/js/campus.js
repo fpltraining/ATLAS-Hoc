@@ -56,6 +56,7 @@ var G = window.G || (window.G = {});
       if(box && box.open)box.close();
       G.visitVenue(which); return;
     }
+    if(tab!==which)section='';
     tab = which; serial++;
     if (!box) {
       box = el('dialog.h-dialog', { 'aria-label': 'Đại học H' });
@@ -138,8 +139,64 @@ var G = window.G || (window.G = {});
     ['Mũ nồi đỏ','mu','beret','beret',0x95344d,50,0,0],
     ['Tai nghe tím','mu','phones','phones',0x7567b4,60,0,0],
     ['Máy ảnh','gear','','',0,70],['Máy tính xách tay','gear','','',0,95],
-    ['Card đồ họa','part','','',0,55],['Thanh RAM','part','','',0,35]
+    ['Card đồ họa','part','','',0,55],['Thanh RAM','part','','',0,35],
+    ['Áo sơ mi biển','ao','sh','sh',0x4a92be,35],
+    ['Bomber than chì','ao','bf','bm',0x363b47,60],
+    ['Áo thể thao cam','ao','sk','sk',0xd96534,45],
+    ['Áo kem vani','ao','d','hm',0xedd6a4,40],
+    ['Áo tím lavender','ao','b','bm',0xa885c7,35],
+    ['Sơ mi xanh ngọc','ao','sh','sh',0x319482,45],
+    ['Quần kaki cát','quan','sh','sh',0xbf9f76,45],
+    ['Quần thể thao','quan','sk','sk',0x353748,35],
+    ['Quần denim','quan','bf','bm',0x48688a,40],
+    ['Quần xanh ô liu','quan','b','hm',0x697548,35],
+    ['Sneaker trắng','giay','sk','sk',0xf5f1e6,35],
+    ['Giày cổ cao','giay','bf','bm',0x512f29,55],
+    ['Giày xanh cobalt','giay','sh','sh',0x325693,35],
+    ['Giày đỏ gạch','giay','d','d',0xbc4f38,45],
+    ['Mũ lưỡi trai','mu','cap','cap',0x2f608d,25],
+    ['Nón lá','mu','nonla','nonla',0xf1ce8e,30],
+    ['Mũ đi biển','mu','straw','straw',0xeeb869,35],
+    ['Mũ chuông','mu','cloche','cloche',0xb65970,40],
+    ['Mũ phớt đen','mu','tophat','tophat',0x33374a,45],
+    ['Mũ dạ nâu','mu','flatcap','flatcap',0x795142,35],
+    ['Tai nghe bạc','mu','phones','phones',0xc1c9d5,60],
+    ['Mũ bảo hộ','mu','hardhat','hardhat',0xffb933,35],
+    ['Xe đạp có giỏ','bike','basket','basket',0xe78b73,80,1.95],
+    ['Xe đạp đường phố','bike','rack','rack',0x4078bd,110,2.25],
+    ['Xe đạp thể thao','bike','sport','sport',0xd63545,150,2.6],
+    ['Ô tô Sedan','car','sedan','sedan',0x54799b,320,2.85],
+    ['Ô tô SUV','car','suv','suv',0x627356,430,3.1],
+    ['Ô tô gia đình','car','van','van',0xb88350,370,2.7],
+    ['Ô tô thể thao','car','hatchback-sports','hatchback-sports',0xc64538,540,3.45]
   ];
+  function vehicle(item){return item && (item[1]==='car'||item[1]==='bike');}
+  G.personalVehicle=function(){
+    var w=wallet(),key=w.ride,entry=key&&w.owned[key]&&goods[+key.slice(1)];
+    return vehicle(entry)?entry:null;
+  };
+  var section='';
+  function category(part){
+    return {ao:'Áo',quan:'Quần',giay:'Giày',mu:'Phụ kiện',bike:'Xe đạp',car:'Ô tô'}[part]||'Công nghệ';
+  }
+  function product(item,index){
+    if(item[1]==='gear'||item[1]==='part')return G.campusIcon(index+4);
+    var badge=el('div.h-swatch');
+    badge.style.setProperty('--paint','#'+('000000'+item[4].toString(16)).slice(-6));
+    var shape={
+      ao:'M35 10Q50 24 65 10L90 24L80 42L69 36V72H31V36L20 42L10 24Z',
+      quan:'M29 9H71L78 73H57L50 32L43 73H22Z',
+      giay:'M15 24L35 30L48 21L67 40L87 47Q95 58 87 62H14Z',
+      mu:'M15 50Q20 14 46 14T77 48L92 57H11Z',
+      car:'M6 54V40L21 36L34 21H68L82 36L94 42V55H6Z',
+      bike:'M21 53L37 29H67L46 53H21M46 53L33 21H26M80 53L63 16H74'
+    }[item[1]];
+    var svg='<svg viewBox="0 0 100 80" width="90" height="68" aria-hidden="true"><ellipse cx="50" cy="72" rx="42" ry="4" fill="#13263c22"/>';
+    if(item[1]==='bike')svg+='<g stroke="#24374a" stroke-width="4" fill="none"><circle cx="21" cy="53" r="16"/><circle cx="80" cy="53" r="16"/></g>';
+    svg+='<path d="'+shape+'" stroke-linejoin="round" stroke-width="'+(item[1]==='bike'?4:1.3)+'" stroke="'+(item[1]==='bike'?'var(--paint)':'#16233588')+'" fill="'+(item[1]==='bike'?'none':'var(--paint)')+'"/>';
+    if(item[1]==='car')svg+='<path fill="#d4ebf6" d="M29 35L37 24H49V35ZM53 24H66L75 35H53Z"/><circle cx="24" cy="55" r="10"/><circle cx="76" cy="55" r="10"/>';
+    badge.innerHTML=svg+'</svg>';return badge;
+  }
   function shop(bag) {
     var w = wallet(), n = G.S.ngoai, male = n && n.g === 'm';
     say(bag?'Đồ đã mua · '+Object.keys(w.owned).length+' món. Để mua thêm, ra phố và chọn cửa hàng trên bản đồ.':'Mai · Mua xong, bạn có thể mặc hoặc dùng món đồ trong túi.');
@@ -148,15 +205,29 @@ var G = window.G || (window.G = {});
       say('Chọn Việc làm để đến trung tâm nhận ca, sau đó ghé cửa hàng.');
       return;
     }
+    var filters=el('div.h-categories'),groups=[''];
+    goods.forEach(function(item,i){
+      var name=category(item[1]);
+      if((!bag||w.owned['h'+i])&&groups.indexOf(name)<0)groups.push(name);
+    });
+    if(groups.indexOf(section)<0)section='';
+    groups.forEach(function(name){
+      var pick=button(name||'Tất cả',function(){section=name;open(bag?'bag':'shop');},section===name);
+      pick.setAttribute('aria-pressed',String(section===name));filters.appendChild(pick);
+    });
+    pane.appendChild(filters);
+    if(section==='Ô tô'||section==='Xe đạp')say('Chọn xe trong Túi đồ, ra phố rồi bấm Lên xe. Cất xe để dùng lại xe đạp miễn phí.');
     var grid = el('div.h-goods'); pane.appendChild(grid);
     goods.forEach(function (item, index) {
       var key = 'h' + index, owned = w.owned[key], part = item[1], style = item[male ? 3 : 2];
-      if(bag && !owned)return;
+      if((bag && !owned)||(section && section!==category(part)))return;
       var tech=part==='gear'||part==='part';
       var color = 'mau' + part.charAt(0).toUpperCase() + part.slice(1);
       var wearing = owned && n && n[part] === style && n[color] === item[4];
       var active=tech ? part==='part'? w.installed[key] : w.device===key : wearing;
       var action=part==='part'?(active?'Tháo ra':'Lắp vào máy'):part==='gear'?(active?'Cất máy':'Mang theo'):wearing?'Đang mặc':'Mặc ngay';
+      if(vehicle(item))action=w.ride===key?'Cất xe':'Chọn xe';
+      if(part==='mu'&&wearing)action='Tháo ra';
       var b = button(bag?action:owned?'Đã mua':'Mua · '+item[5]+' xu', function () {
         if (!box.open || tab!==(bag?'bag':'shop'))return;
         if (!w.owned[key]) {
@@ -166,6 +237,12 @@ var G = window.G || (window.G = {});
           pane.insertBefore(el('div.h-paid','Đã cất '+item[0].toLowerCase()+' vào túi.'),pane.firstChild);return;
         }
         if(!bag)return;
+        if(vehicle(item)){
+          if(G.R3&&G.R3.bikeOn())G.R3.setBike(false);
+          w.ride=w.ride===key?'':key;G.save();open('bag');
+          pane.insertBefore(el('div.h-paid',w.ride?'Đã chọn '+item[0]+'. Ra phố để lên xe.':'Đã chọn xe đạp miễn phí.'),pane.firstChild);
+          return;
+        }
         if(tech){
           if(part==='part'){
             if(!w.owned.h7){feedback.textContent='Cần có máy tính xách tay trong túi để lắp linh kiện.';return;}
@@ -175,14 +252,15 @@ var G = window.G || (window.G = {});
         }
         if (!n) { feedback.textContent = 'Về sảnh, chọn Tủ đồ để tạo nhân vật 3D trước.'; return; }
         if (part === 'quan' && /^(e|f|g|hf)$/.test(n.ao)) { feedback.textContent = 'Hãy thay váy liền bằng áo rời trước khi mặc quần.'; return; }
+        if(part==='mu'&&wearing){n.mu='';n.mauMu=0;G.outfitChanged=true;G.save();open('bag');return;}
         n[part] = style; n[color] = item[4];
         if (!n.quan && part === 'ao') n.quan = male ? 'bm' : 'd';
         G.outfitChanged = true; G.save(); box.close(); G.toast('Đã mặc ' + item[0].toLowerCase() + '.');
       }, !owned);
-      b.disabled=bag?!!wearing:!!owned;
-      var title=item[0];
+      b.disabled=bag?!!wearing&&part!=='mu':!!owned;
+      var title=item[0]+(vehicle(item)&&w.ride===key?' · Đang chọn':'');
       if(bag && active && tech)title+=part==='gear'?' · Đang mang':' · Đã lắp';
-      grid.appendChild(el('div.h-item',G.campusIcon(index+4),el('b',title),b));
+      grid.appendChild(el('div.h-item',product(item,index),el('b',title),b));
     });
     var feedback = el('div.h-note', { role: 'status' }); pane.insertBefore(feedback, grid);
   }

@@ -708,7 +708,7 @@ var G = window.G || (window.G = {});
   var willowTime;
   function waterSurface(root,geo){
     var T=THREE;
-    willowTime={value:0};
+    if(!willowTime)willowTime={value:0};
     root.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:{t:willowTime},
       vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:'varying vec2 p;uniform float t;void main(){vec2 q=p+0.048*vec2(sin(p.y*6.+t)+cos(p.x*4.-t),sin(p.x*8.+t)+cos(p.y*7.+p.x*4.-t));float a=.8*sin(q.y*34.+t*1.9+sin(q.x*12.+t)*2.5)+.6*sin(q.y*19.-t*1.3+q.x*6.)+.65*cos(q.x*25.+q.y*11.+t*2.);vec3 c=mix(vec3(.06,.29,.32),vec3(.19,.52,.51),.5+.25*a);gl_FragColor=vec4(c+vec3(.28)*smoothstep(1.75,2.,a),1.);}'
@@ -1422,6 +1422,7 @@ var G = window.G || (window.G = {});
     if (!c.mix) return;
     var dx = c.x - FX, dz = c.z - FZ, d2 = dx * dx + dz * dz, near = c.me || d2 < NEAR2;
     // ngoài khung nhìn của camera thì không vẽ, không tính động tác (người VRoid tắt frustumCulled vì khung bao lưới da không đúng)
+    if(c.bike&&c.bike.car&&c.bike.ready){c.o.visible=false;return;}
     c.o.visible = c.me || ((near || d2 < NEAR2 * 2.2) && inView(c.x, c.z));
     // bóng đổ chỉ cho người ở gần: mỗi người đổ bóng là vẽ thêm một lượt mọi lưới của người đó
     var sh = c.me || d2 < SHADOW2;
@@ -1815,7 +1816,7 @@ var G = window.G || (window.G = {});
     if (c.mix) {   // tốc độ đi khớp bước chân: đi bộ ~1,1 đơn vị/giây, chạy bộ ~2,3, chạy nhanh ~3,6
       var k = c.bike ? 'drive' : !moving ? 'idle' : c.sp > (c.act === 'run' ? 2.9 : 3.2) ? 'run' : c.sp > (c.act === 'walk' ? 1.9 : 1.65) ? 'jog' : 'walk';
       play(c, k);
-      if (c.bike) { c.acts.drive.timeScale = 0.4; if (c.bike.act) c.bike.act.timeScale = c.sp * BIKE.spin; }
+      if (c.bike && c.acts.drive) { c.acts.drive.timeScale = 0.4; if (c.bike.act) c.bike.act.timeScale = c.sp * BIKE.spin; }
       if (moving && c.acts[k]) c.acts[k].timeScale = Math.max(0.7, Math.min(1.4, c.sp / (k === 'run' ? 3.6 : k === 'jog' ? 2.3 : 1.1)));
     }
   };
@@ -1833,20 +1834,51 @@ var G = window.G || (window.G = {});
     if (!ME || !ME.o || !!ME.bike === !!on) return;
     if (!on) {
       if (ME.bike.h) ME.g.remove(ME.bike.h);
-      ME.bike = null; ME.leanOk = 0; ME.o.position.set(0, 0, 0); if(ME.me)G.setBikeK(1);
+      ME.bike = null; ME.o.visible=true; ME.leanOk = 0; ME.o.position.set(0, 0, 0); if(ME.me)G.setBikeK(1);
       return;
     }
     var bk = ME.bike = { h: new THREE.Group() };
-    ME.g.add(bk.h); if(ME.me)G.setBikeK(BIKE.k);
+    var model=ME.me && G.personalVehicle && G.personalVehicle();
+    ME.g.add(bk.h);
+    if(model && model[1]==='car'){
+      bk.car=true;
+      glb('c/'+model[2]+'.glb',function(body){
+        if(ME.bike!==bk)return;
+        prep(body);fit(body,{w:model[2]==='van'?3.5:3.12});
+        bk.h.add(body);bk.ready=true;G.setBikeK(model[6]);
+      });
+      return;
+    }
+    if(ME.me)G.setBikeK(model?model[6]:BIKE.k);
     bikeModel(function (g) {
       if (ME.bike !== bk) return;
       var k = skClone(g.scene), o = k.o;
       prep(o, true);
       o.traverse(function (m) { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (x) {
-        if (/Paint/.test(x.name || '') || (x.color.r > 0.9 && x.color.g < 0.1)) { x.color.set(BIKE.col); x.emissive.set(0x1e3a34); }
+        if (/Paint/.test(x.name || '') || (x.color.r > 0.9 && x.color.g < 0.1)) { x.color.set(model?model[4]:BIKE.col); x.emissive.set(0x1e3a34); }
       }); });
       fit(o, { w: BIKE.len });
       bk.h.add(o);
+      if(model){
+        var extras=parts(bk.h);
+        if(model[2]==='basket'){
+          extras(0,.81,.57,.43,.035,.3,0x8c633b);
+          for(var i=0;i<4;i++){
+            [-1,1].forEach(function(sign){
+              extras(sign*.21,.85+i*.052,.57,.022,.037,.32,0xc5925a);
+              extras(0,.85+i*.052,.57+sign*.15,.43,.037,.024,0xe8ba80);
+            });
+          }
+        }else if(model[2]==='rack'){
+          extras(0,.69,-.57,.32,.04,.44,0x2c3946);
+          extras(0,.81,-.57,.31,.2,.32,0x765037);
+          extras(0,.89,-.57,.33,.04,.35,0xaf7746);
+        }else{
+          extras(0,.45,-.58,.12,.06,.13,0xe32c35);
+          extras(0,.92,.48,.12,.09,.12,0xffeed2);
+        }
+        extras.finish();
+      }
       o.traverse(function (n) { if (n.name === 'PedalLeft') bk.pl = n; else if (n.name === 'PedalRight') bk.pr = n; else if (n.name === 'Steering') bk.st = n; });
       bk.mix = new THREE.AnimationMixer(o);
       if (g.animations[0]) { bk.act = bk.mix.clipAction(g.animations[0]); bk.act.play(); }
@@ -1965,11 +1997,93 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- người đi đường 3D ---------- */
+  // The waterfront uses street-local map units. Both cities share the same layout.
+  function waterfront(s){
+    var T=THREE,u=A.U,root=holder(s.edge,s.y,0),props=parts(root);
+    root.scale.x=s.dir;
+    function material(color){return new T.MeshStandardMaterial({color:color,roughness:.8});}
+    function mesh(geometry,mat,x,y,z){
+      var m=new T.Mesh(geometry,mat);m.position.set(x*u,y,z*u);
+      m.receiveShadow=true;root.add(m);return m;
+    }
+    function oval(x,z,w,h,y,color,water){
+      var geo=new T.CircleGeometry(1,128);
+      geo.rotateX(-Math.PI/2);geo.scale(w*u,1,h*u);geo.translate(x*u,y,z*u);
+      if(water){
+        waterSurface(root,geo);
+        var mat=root.children[root.children.length-1].material;
+        mat.uniforms.center={value:new T.Vector2(x*u,z*u)};
+        mat.uniforms.radii={value:new T.Vector2(w*u,h*u)};
+        mat.uniforms.sea={value:w>500?1:0};
+        mat.fragmentShader=[
+          'varying vec2 p;uniform float t,sea;uniform vec2 center,radii;',
+          'void main(){float d=(1.-length((p-center)/radii))*radii.y;',
+          'float a=sin(6.*p.x+3.*p.y+t*1.4)+sin(12.*p.y-t+sin(p.x*5.));',
+          'float rip=sin(31.*p.y+2.*a+t*1.8)*cos(12.*p.x+a-t);',
+          'vec3 deep=mix(vec3(.08,.36,.35),vec3(.02,.24,.42),sea);',
+          'vec3 c=mix(vec3(.29,.72,.65),deep,smoothstep(0.,3.+sea*4.,d));',
+          'float foam=sea*(1.-smoothstep(.02,.12,abs(d-.23-.13*sin(t*2.+p.y*.8)-.05*a)));',
+          'gl_FragColor=vec4(c+.022*a+.085*rip+vec3(.4)*smoothstep(.78,1.,rip)+foam*.53,1.);}'
+        ].join(' ');
+      }else mesh(geo,material(color),0,0,0);
+    }
+    oval(480,660,292,222,.014,0xb4aa79);
+    oval(480,660,260,190,.022,0,true);
+    // Taper the outer edges of the bay behind the headlands.
+    oval(3270,1210,2270,900,.012,0xe0bd7c);
+    oval(3270,1210,2060,808,.021,0,true);
+    function patch(x,z,w,h,tex){
+      var center=s.edge+s.dir*x;
+      slabs([[center-w/2,s.y+z-h/2,center+w/2,s.y+z+h/2]],.026,tex);
+    }
+    patch(882,697,104,970,'paving');patch(574,340,716,78,'dirt');
+    patch(672,931,520,80,'paving');
+    patch(480,405,83,102,'planks');patch(626,1130,1030,95,'paving');
+    patch(1236,1124,276,95,'planks');
+    for(var i=0;i<20;i++){
+      props((1208+i*12)*u,.08,1124*u,11.5*u,.105,2.05,i%2?0xa56f48:0xc58e60);
+      if(i%4===0)[-1,1].forEach(function(d){
+        props((1208+i*12)*u,.25,(1124+d*43)*u,.12,.77,.12,0x66422b);
+      });
+    }
+    var pads=material(0x438550),bloom=material(0xea9caf);
+    for(var m=0;m<24;m++){
+      var angle=m*2.4,xp=480+(185+m%4*14)*Math.cos(angle),zp=660+(128+m%4*11)*Math.sin(angle);
+      mesh(new T.CylinderGeometry(.21,.2,.013,14),pads,xp,.034,zp);
+      if(m%3===0)mesh(new T.SphereGeometry(.098,8,6),bloom,xp,.1,zp);
+    }
+    var wood=material(0x855731),leaf=material(0x418249),canopy=material(0xf7ebd0);
+    [[146,445],[743,413],[201,864],[713,925],[1090,716],[1104,1460],[1237,1610],[1110,955]].forEach(function(pos,j){
+      var x=pos[0],z=pos[1],h=2.5+.25*(j%4);
+      var trunk=mesh(new T.CylinderGeometry(.078,.155,h,9),wood,x,h/2,z);
+      trunk.castShadow=true;
+      for(var n=0;n<9;n++){
+        var a=6.283*n/9+j,frond=mesh(new T.SphereGeometry(1,10,6),leaf,x+Math.cos(a)*31,h+.14*Math.sin(n*4),z+Math.sin(a)*31);
+        frond.scale.set(.93,.095,.23);frond.rotation.order='YXZ';frond.rotation.y=-a;frond.rotation.z=-.32+.29*Math.sin(n*4);frond.castShadow=true;
+      }
+    });
+    [808,1010,1320,1520].forEach(function(z,j){
+      var x=j%2?1155:1112;
+      props(x*u,1,z*u,.055,2,.055,0x78512f);
+      var stripe=material(j%2?0xd05239:0x227889);
+      for(var k=0;k<12;k++){
+        var shade=mesh(new T.ConeGeometry(1.07,.49,3,1,true,k*Math.PI/6,Math.PI/6),k%2?stripe:canopy,x,2,z);
+        shade.material.side=T.DoubleSide;shade.castShadow=true;
+      }
+      [-1,1].forEach(function(d){
+        props(x*u,.18,z*u+d*.46,1.63,.14,.54,0x935939);
+        props(x*u,.28,z*u+d*.46,1.57,.09,.48,0xeee7cf);
+        props(x*u-.54,.39,z*u+d*.46,.42,.14,.47,j%2?0xd05239:0x227889);
+      });
+    });
+    props.finish();
+  }
   var neighborhood;
   function buildStreet(d) {
     var street=G.country().schoolStreet;
     if(!street || neighborhood===street)return;
     neighborhood=street;
+    waterfront(street);
     var u=A.U,y=street.y,far=street.edge+street.dir*1640;
     var left=Math.min(street.x,far),right=Math.max(street.x,far);
     slabs([[left,y+66,right,y+149]],.009,'paving');

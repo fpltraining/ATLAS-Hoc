@@ -1326,6 +1326,13 @@ var G = window.G || (window.G = {});
         else out.push({ scene: id, x: o.x, y: o.y + 40, name: pn.name + (L && L.title && !o.guide ? ' · ' + L.title : ''), kind: o.guide ? 'guide' : 'talk', label: 'Nói chuyện với ' + pn.name });
       });
     });
+    var district=mode3d&&G.country()&&G.country().schoolStreet;
+    if(district){
+      var base=G.lang()==='zh'?'center_zh':'campus_en',o=G.WORLD3D[base];
+      district.stops.forEach(function(stop){
+        out.push({scene:base,x:district.edge+district.dir*stop[0]-o.ox,y:district.y+stop[1]-o.oy,name:stop[2],kind:'shore'});
+      });
+    }
     out.sort(function(a,b){return (a.venue?0:1)-(b.venue?0:1);});
     return out;
   };
@@ -1894,8 +1901,8 @@ var G = window.G || (window.G = {});
     if((sceneId==='campus_en'||sceneId==='center_zh') && G.real3dOn && G.real3dOn()){
       var clock=G.schoolClock(performance.now()), loc=document.querySelector('#hud-title .h-location');
       var street=G.country().schoolStreet,origin=G.WORLD3D[sceneId];
-      var inStreet=street&&street.reserved(P.x+origin.ox,P.y+origin.oy,0);
-      var label=(inStreet?'Phố Đại học H':scene.title)+' · '+('0'+Math.floor(clock.hour)).slice(-2)+':'+('0'+Math.floor(clock.hour%1*60)).slice(-2);
+      var districtName=street&&street.location(P.x+origin.ox,P.y+origin.oy)||scene.title;
+      var label=districtName+' · '+('0'+Math.floor(clock.hour)).slice(-2)+':'+('0'+Math.floor(clock.hour%1*60)).slice(-2);
       if(loc && loc.textContent!==label)loc.textContent=label;
     }
     G.W3D.frame({ id: sceneId, P: { x: P.x, y: P.y, dir: P.dir, moving: P.moving, t: P.t, hidden: riding === 'go' }, K: K, who: playerWho(), hour: hourFrac(), wx: wx, near: riding ? null : near, goal: riding ? null : navGoal() || curGoal, tap: tap3, dt: lastDt });
