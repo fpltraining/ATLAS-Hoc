@@ -324,10 +324,14 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- vòng lặp ---------- */
+  var dtS = 0;
   function loop(ts) {
     if (!running) return;
     if (!W || cv.clientWidth !== W || cv.clientHeight !== H) resize();
-    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
+    var dt = last ? Math.min(0.066, (ts - last) / 1000) : 0;   // máy chậm (tới 15 hình/giây) vẫn đi đúng tốc độ, không chậm như quay chậm
+    // đỡ lắc (anh Han 29/12/2026: iPhone, iPad lắc khi đi): khung hình trên máy cảm ứng đến không đều (16 ms rồi 40 ms rồi 16 ms),
+    // người đi theo từng bước dt còn camera làm mượt nên nhân vật giật qua lại trên màn. Làm mượt dt vài khung để mỗi bước đều nhau.
+    if (dt) { dtS = dtS ? dtS + (dt - dtS) * 0.3 : dt; if (Math.abs(dt - dtS) < dtS * 1.5) dt = dtS; }
     last = ts; lastDt = dt;
     update(dt);
     draw();
@@ -417,6 +421,7 @@ var G = window.G || (window.G = {});
       : (hill ? '"We can\'t climb the mountains." Không leo núi được đâu, mình quay về phố học tiếp nhé!' : '"It\'s too foggy." Phía trước toàn sương mù, mình quay về phố học tiếp nhé!'));
   }
   G.countryNow = function () { return outNow; };
+  G.sceneNow = function () { return sceneId; };   // nhạc nền chọn bài theo nơi (music.js)
 
   /* ---------- bước chân: 2,2 bước/giây theo nhịp đi; mặt đất lấy theo màu bản đồ dưới chân (xanh = cỏ, còn lại = đá),
      trên cầu qua sông = gỗ, trong nhà = sàn gỗ ---------- */
@@ -458,7 +463,7 @@ var G = window.G || (window.G = {});
   /* ---------- tiếng nền theo khu, giờ và thời tiết (5 lần mỗi giây) ----------
      ngoài phố: chim buổi sáng, phố ban ngày, dế ban đêm, gió khi mây đen kéo tới, mưa nhỏ / mưa to, sông chảy khi lại gần,
      sân trường giờ học; trong nhà: lớp học, quán cà phê, chợ, tiếng mưa vọng vào nhỏ */
-  var AMBK = ['birds', 'city', 'crickets', 'wind', 'rain', 'rainHeavy', 'river', 'classroom', 'cafe', 'market', 'playground'], ambT = 0, ambV = {};
+  var AMBK = ['birds', 'city', 'crickets', 'wind', 'rain', 'rainHeavy', 'river', 'classroom', 'cafe', 'market', 'playground', 'crowd'], ambT = 0, ambV = {};
   function riverNear() {
     if (!G.RIVER || !G.WORLD3D || !G.WORLD3D[sceneId] || !G.WORLD3D[G.RIVER.id]) return sceneId === (G.RIVER && G.RIVER.id) ? 0.6 : 0;
     var a = G.WORLD3D[sceneId], r = G.WORLD3D[G.RIVER.id], x = a.ox + P.x - r.ox, y = a.oy + P.y - r.oy;
@@ -485,10 +490,13 @@ var G = window.G || (window.G = {});
         ambV.wind = 0.55 * Math.min(1, w.gather * 1.2 + rain * 0.45 + (w.kind === 'cloudy' ? 0.12 : 0));
         ambV.rain = 0.5 * light * (1 - heavy * 0.6); ambV.rainHeavy = 0.55 * heavy;
         ambV.river = 0.65 * riverNear();
+        // người đi đường, người dân quanh mình nói chuyện rì rầm (bản 3D đếm người trong 9 m, G.R3.crowd); mưa thì vãn người
+        var crowd = G.R3 && G.R3.crowd ? G.R3.crowd() : 0;
+        ambV.crowd = hr >= 7 && hr < 21 ? Math.min(0.3, crowd * 0.06) * (1 - rain * 0.6) : 0;
         ambV.playground = sceneId === 'campus_en' && hr >= 7 && hr < 17 && rain < 0.1 ? 0.22 : 0;
         if (scene.amb) for (var ak in scene.amb) if (scene.amb.hasOwnProperty(ak) && (ak !== 'playground' || (hr >= 7 && hr < 17 && rain < 0.1))) ambV[ak] = Math.max(ambV[ak] || 0, scene.amb[ak]);
         if (outNow > 0) {   // ra đồng cỏ: tiếng phố, chợ, kênh nhỏ dần theo đường đi; chim, gió đồng rõ hơn
-          var away = clamp(1 - outNow / 900, 0, 1), FADEK = ['city', 'river', 'playground', 'market', 'cafe'];
+          var away = clamp(1 - outNow / 900, 0, 1), FADEK = ['city', 'river', 'playground', 'market', 'cafe', 'crowd'];
           for (i = 0; i < FADEK.length; i++) ambV[FADEK[i]] = (ambV[FADEK[i]] || 0) * away;
           ambV.birds = Math.max(ambV.birds, 0.32 * (1 - away) * (hr >= 5 && hr < 18.6 ? 1 : 0) * (1 - Math.min(1, rain * 2)));
           ambV.wind = Math.max(ambV.wind, 0.16 * (1 - away));
@@ -917,6 +925,8 @@ var G = window.G || (window.G = {});
     // người mới (đầu vào dưới A1) chưa qua phòng đầu: chỉ thẳng tới trường học trước, nói chuyện ngoài phố để sau
     var fd = G[G.floorInfo(G.enFloorNow()).doors][0], fr = G.ROOMS[fd.room];
     var newbie = !!(G.S.dauVao && G.S.dauVao.lv <= 1 && !G.roomPassed(fr && fr.group ? fr.group[0] : fd.room));
+    // vừa làm bài xếp lớp, chưa học buổi nào (anh Han 29/12/2026: ra phố làm nhiệm vụ hôm nay): buổi học ở trường trước, như thẻ Nhiệm vụ hôm nay
+    if (!Object.keys(G.S.phong || {}).length) newbie = true;
     var mn = id === 'home_en' && !newbie ? morningNext() : null;
     if (mn === 'en-home') { var hm0 = bld('home'); return { text: 'Buổi sáng: vào nhà ăn sáng và nói chuyện với mẹ', x: hm0.x, y: hm0.y + 18, h: 260, label: 'Vào nhà · đọc truyện, ôn từ' }; }
     if (mn) { var pm = personOf(mn), nm = G.NPCS[G.LIFE[mn].npc].name; if (pm) return { text: 'Buổi sáng: ' + G.LIFE[mn].title + ' · nói chuyện với ' + nm, x: pm.x, y: pm.y + 40, h: 150, label: 'Nói chuyện với ' + nm }; }
@@ -1944,11 +1954,13 @@ var G = window.G || (window.G = {});
     var MAP = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', a: 'l', d: 'r', w: 'u', s: 'd' };
     window.addEventListener('keydown', function (e) {
       if (document.getElementById('panel').className.indexOf('open') >= 0 || !running) return;
-      if (MAP[e.key]) { keys[MAP[e.key]] = true; e.preventDefault(); }
-      if (mode3d && (e.key === 'q' || e.key === 'e')) G.W3D.orbit(e.key === 'q' ? 0.15 : -0.15, 0);   // xoay góc nhìn
+      var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key;   // bật Caps Lock / giữ Shift vẫn đi được
+      if (MAP[k]) { keys[MAP[k]] = true; e.preventDefault(); }
+      if (mode3d && (k === 'q' || k === 'e')) G.W3D.orbit(k === 'q' ? 0.15 : -0.15, 0);   // xoay góc nhìn
       if ((e.key === 'Enter' || e.key === ' ') && near) { e.preventDefault(); near.act(); }
     });
-    window.addEventListener('keyup', function (e) { if (MAP[e.key]) keys[MAP[e.key]] = false; });
+    window.addEventListener('keyup', function (e) { var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key; if (MAP[k]) keys[MAP[k]] = false; });
+    window.addEventListener('blur', function () { for (var q in keys) if (keys.hasOwnProperty(q)) keys[q] = false; });   // đổi cửa sổ khi đang giữ phím: thôi đi
   }
 
   G.doNear = function () { if (near) near.act(); };
