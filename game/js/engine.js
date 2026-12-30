@@ -18,6 +18,7 @@ var G = window.G || (window.G = {});
   var cam = { x: 0, y: 0 };
   var last = 0, fade = 0, running = false;
   var near = null;
+  var strideTime = 0;
   var SPEED = 260, bikeK = 1;   // bikeK: đang đạp xe ở thành phố 3D thật thì đi nhanh hơn (G.setBikeK, real3d.js)
   G.setBikeK = function (k) { bikeK = k || 1; };
   var seat = null;   // ghế đang ngồi trong lớp (G.SEATS)
@@ -304,7 +305,9 @@ var G = window.G || (window.G = {});
       }
     }
     if (scene.r3box && G.real3dOn && G.real3dOn()) for (var dj = 0; dj < scene.r3box.length; dj++) { var dq = scene.r3box[dj]; if (x > dq[0] && x < dq[2] && y > dq[1] && y < dq[3]) return true; }   // chân nhà 3D (real3d.js, bản thử)
-    if (scene.props) for (var pj = 0; pj < scene.props.length; pj++) { var pr = scene.props[pj]; if (pr.r3gone) continue; var ddx = x - pr.x, ddy = (y - pr.y) * 2; if (ddx * ddx + ddy * ddy < pr.r * pr.r) return true; }
+    if (scene.props) for (var pj = 0; pj < scene.props.length; pj++) { var pr = scene.props[pj]; if (pr.r3gone) continue;
+      if (mode3d && pr.img === 'pc_fence.png' && Math.abs(x - pr.x) < pr.s / 2 + 7 && Math.abs(y - pr.y) < 16) return true;
+      var ddx = x - pr.x, ddy = (y - pr.y) * 2; if (ddx * ddx + ddy * ddy < pr.r * pr.r) return true; }
     var PP = ((G.PEOPLE && G.PEOPLE[sid]) || []).filter(function (o) { return !guideOff(o); }), mask = maskOf(scene), SS = G.SEATS && G.SEATS[sid];
     if (SS) for (var si = 0; si < SS.list.length; si++) { var cs0 = SS.list[si]; if (Math.abs(x - cs0.x) < 22 && y > cs0.y - 14 && y < cs0.y + 4) return true; }   // chân ghế
     for (var pq = 0; pq < PP.length; pq++) {
@@ -359,10 +362,13 @@ var G = window.G || (window.G = {});
     if (camRel && mode3d && G.W3D.yaw) { var ya = G.W3D.yaw(); if (ya) { var cya = Math.cos(ya), sya = Math.sin(ya), rvx = vx * cya + vy * sya; vy = -vx * sya + vy * cya; vx = rvx; } }
     var len = Math.sqrt(vx * vx + vy * vy);
     P.moving = len > 0.01;
+    strideTime = P.moving && mode3d && bikeK === 1 ? Math.min(0.15, strideTime + dt) : 0;
     if (P.moving) {
       dustT -= dt; if (dustT <= 0) { dustT = 0.22; fx.push({ k: 'dust', x: P.x + (Math.random() - 0.5) * 14, y: P.y + 2, t: 0, life: 0.5 }); }
       vx /= Math.max(1, len); vy /= Math.max(1, len);
       var step = SPEED * bikeK * dt / (mode3d && G.W3D.mapK ? G.W3D.mapK() : 1);   // 3D thật: bản đồ phóng to, đi chậm lại theo px để nhịp bước như cũ
+      // Khởi bước nhẹ, vẫn dừng đúng chỗ khi buông phím hay chạm vật cản.
+      if (strideTime) step *= 1 - 0.68 * Math.pow(1 - strideTime / 0.15, 2);
       if (target && step > dist) step = dist;   // không vượt quá điểm đích
       var ox = P.x, oy = P.y;
       var moved = slideMove(vx, vy, step);
@@ -377,7 +383,7 @@ var G = window.G || (window.G = {});
           else { target = null; path = []; if (pending && near) { var q = pending; pending = null; q(); } else pending = null; }
         }
       }
-      if (!moved) P.moving = false;
+      if (!moved) { P.moving = false; strideTime = 0; }
       if (mode3d) checkCross();
       if (mode3d && camRel) countryPush(vx, vy);
       // hướng nhìn có độ trễ: đi chéo gần 45° thì giữ hướng cũ, không nhấp nháy giữa hai hình
@@ -1472,8 +1478,8 @@ var G = window.G || (window.G = {});
     items.sort(function (a, b) { return a.y - b.y; });
     for (var j = 0; j < items.length; j++) items[j].draw(items[j].o);
     if (scene.buildings) for (var bl = 0; bl < scene.buildings.length; bl++) drawBuildingLabel(scene.buildings[bl]);
-    // huy hiệu rank lơ lửng trên đầu nhân vật
-    if (G.drawHeadBadge && !seat) G.drawHeadBadge(ctx, P.x, P.y - (raining() ? 170 : 104), P.moving, Date.now() / 1000);   // huy hiệu tầng (trời mưa: nằm trên chiếc ô)
+    // huy hiệu trên đầu nhân vật: anh Han bỏ 29/12/2026 ("không đẹp"); huy hiệu vẫn xem ở Hồ sơ
+    if (G.HEAD_BADGE && G.drawHeadBadge && !seat) G.drawHeadBadge(ctx, P.x, P.y - (raining() ? 170 : 104), P.moving, Date.now() / 1000);   // huy hiệu tầng (trời mưa: nằm trên chiếc ô)
 
     if (scene.kind === 'hall') drawDoorPlates();
     updateQuest();
@@ -1519,7 +1525,7 @@ var G = window.G || (window.G = {});
       pr = G.W3D.project(null, w.x * 100, w.z * 100, 128); if (!pr || !pr.vis) continue;
       ctx.setTransform(dpr * pr.k * 1.1, 0, 0, dpr * pr.k * 1.1, dpr * pr.x, dpr * pr.y); bubble(0, 0, w.say[0], Math.min(1, w.sayT * 2));
     }
-    if (G.drawHeadBadge && !riding) {
+    if (G.HEAD_BADGE && G.drawHeadBadge && !riding) {   // tắt (xem trên)
       pr = G.W3D.project(sceneId, P.x, P.y, raining() ? 160 : 112);
       if (pr && pr.vis) { ctx.setTransform(dpr * pr.k, 0, 0, dpr * pr.k, dpr * pr.x, dpr * pr.y); G.drawHeadBadge(ctx, 0, 0, P.moving, Date.now() / 1000); }
     }

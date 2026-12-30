@@ -1024,7 +1024,7 @@ var G = window.G || (window.G = {});
         if (w.moving) { var pv = DIRV[o.pdir] || DIRV.down; setDir(w, pv[0], pv[1]); } else if (close) faceTo(w, dx, dz); else { w.dir = 'down'; w.hx = undefined; }
         drawWalker(w);
         e.plate.position.set(w.x, 0.16, w.z + 0.47);
-        var pd2 = Math.sqrt(dx * dx + dz * dz); e.plate.material.opacity = pd2 < 6 ? 1 : Math.max(0, 1 - (pd2 - 6) / 3); e.plate.visible = e.plate.material.opacity > 0.02;
+        var pd2 = Math.sqrt(dx * dx + dz * dz); e.plate.material.opacity = labelAlpha(w.x - FX, w.z - FZ, pd2); e.plate.visible = e.plate.material.opacity > 0.02;
         e.bub.visible = !!e.need && pd2 < 6.5;
         if (e.bub.visible) { var hv = upv(1.42 + Math.sin(T * 3 + i) * 0.04); e.bub.position.set(w.x + hv[0], hv[1], w.z + hv[2]); }
       } else {
@@ -1268,6 +1268,14 @@ var G = window.G || (window.G = {});
     if (w === Wc && h === Hc) return;
     Wc = w; Hc = h; R.setSize(w, h, false); CAM.aspect = w / h; CAM.updateProjectionMatrix();
   }
+  var lastFX, lastFZ, lookX = 0, lookZ = 0;
+  // Giảm độ đậm của biển nằm giữa máy quay và hình người chơi trên màn hình.
+  function labelAlpha(x, z, dist) {
+    var side = Math.abs(x * Math.cos(YAW) - z * Math.sin(YAW));
+    var back = -x * Math.sin(YAW) - z * Math.cos(YAW);
+    var far = Math.max(0, Math.min(1, (9 - dist) / 3));
+    return back > -0.35 && back < 3.8 ? far * Math.max(0, Math.min(1, (side - 0.48) / 0.48)) : far;
+  }
   function camera(dt) {
     orbitStep(dt);
     if (camBack) {   // bấm 🧭: xoay về hướng cũ
@@ -1282,6 +1290,16 @@ var G = window.G || (window.G = {});
     if (DTK > 0) { hd0 += (6.9 * zoomK + 0.4 - hd0) * DTK; vh0 += (2.1 * zoomK - vh0) * DTK; }   // phố 3D hẳn: nhìn ngang hơn để thấy nhà cao tầng
     var Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
     var lx = FX - sy * 0.6, lz = FZ - cy * 0.6, k = snap ? 1 : 1 - Math.exp(-dt * 6);
+    // Đón nhẹ phía trước theo vận tốc thật, bỏ qua lúc chuyển khu hoặc lên xe.
+    var dx = FX - lastFX, dz = FZ - lastFZ;
+    lastFX = FX; lastFZ = FZ;
+    if (snap || !R3ON || !dt || !(dx * dx + dz * dz < 0.64) || G.calm()) lookX = lookZ = 0;
+    else {
+      var lead = Math.min(0.14 / dt, 0.46 / (Math.sqrt(dx * dx + dz * dz) || 1)), ease = 1 - Math.exp(-dt * 5);
+      lookX += (dx * lead - lookX) * ease;
+      lookZ += (dz * lead - lookZ) * ease;
+      lx += lookX; lz += lookZ;
+    }
     // nhìn thẳng về phía bắc (góc cũ): không để lộ khoảng giấy trắng ngoài mép bản đồ; xoay đi thì bớt dần việc giữ mép;
     // ra đồng cỏ ngoài các tờ bản đồ thì thôi giữ mép trong 1,5 đơn vị đầu: camera theo người ra tới vòng cảnh xa
     var wgt = Math.max(0, 1 - Math.abs(YAW) / 0.5) * (1 - DTK);   // phố 3D hẳn không có mép giấy: thôi giữ mép
@@ -1366,7 +1384,7 @@ var G = window.G || (window.G = {});
     for (i = 0; i < PLATES.length; i++) {
       var pl = PLATES[i]; if (!pl.userData.pop) continue;
       var pd2 = Math.hypot(pl.position.x - FX, pl.position.z - FZ);
-      pl.material.opacity = (pd2 < 6 ? 1 : Math.max(0, 1 - (pd2 - 6) / 3)) * Math.max(0, Math.min(1, (pl.userData.pop.a - 0.6) / 0.4)); pl.visible = pl.material.opacity > 0.02;
+      pl.material.opacity = labelAlpha(pl.position.x - FX, pl.position.z - FZ, pd2) * Math.max(0, Math.min(1, (pl.userData.pop.a - 0.6) / 0.4)); pl.visible = pl.material.opacity > 0.02;
     }
     // dấu chạm đất, vòng sáng chỗ tương tác, dấu 📍 nhiệm vụ
     if (st.tap) { mark.position.x = (d.ox + st.tap.x) * U; mark.position.z = (d.oy + st.tap.y) * U; mark.material.opacity = 0.9; mark.scale.set(1, 1, 1); }

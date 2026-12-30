@@ -269,7 +269,7 @@ G.SCENES.home_en.props = [
   { img: 'pc_bush_orange.png', x: 60, y: 560, s: 120, r: 34 }, { img: 'pc_bush_white.png', x: 430, y: 760, s: 120, r: 34 },
   { img: 'pc_bush_orange.png', x: 900, y: 280, s: 110, r: 32 }, { img: 'pc_bush_white.png', x: 1330, y: 780, s: 110, r: 32, r3hide: true },
   { img: 'pc_flowerbox.png', x: 120, y: 640, s: 110, r: 34 }, { img: 'pc_mailbox.png', x: 415, y: 625, s: 100, r: 14 },
-  { img: 'pc_fence.png', x: 330, y: 790, s: 130, r: 46 }, { img: 'pc_fence.png', x: 200, y: 790, s: 130, r: 46 },
+  { img: 'pc_fence.png', x: 500, y: 790, s: 130, r: 46 }, { img: 'pc_fence.png', x: 200, y: 790, s: 130, r: 46 },
   { img: 'pc_signpost.png', x: 590, y: 330, s: 130, r: 12 },
   { img: 'pc_lamp.png', x: 545, y: 450, s: 160, r: 10 }, { img: 'pc_lamp.png', x: 990, y: 250, s: 160, r: 10 }, { img: 'pc_lamp.png', x: 805, y: 790, s: 160, r: 10 },
   { img: 'pc_cart.png', x: 1460, y: 505, s: 200, r: 52 }, { img: 'pc_bench.png', x: 1430, y: 800, s: 120, r: 30 },
