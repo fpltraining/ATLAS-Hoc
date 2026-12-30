@@ -25,7 +25,6 @@ var G = window.G || (window.G = {});
   var C_HAIR = [0, 0x2a2220, 0x4a3020, 0x7a4a2e, 0xb07848, 0xd8b070, 0xb8b2aa, 0xa8442e, 0x3a5a9a, 0x3a8a7a, 0xe0a0b0];
   var C_CLOTH = [0, 0xf0ece4, 0x2a2e38, 0x2a3a5a, 0x6aa8d8, 0x3aa8a0, 0x5a9a6a, 0xe8c050, 0xe0884c, 0xc0443c, 0xe8a0b4, 0x8a6040];
   var C_EYE = [0, 0x5a3828, 0x2a2a30, 0x3a7ad0, 0x3a9a6a, 0x7a8090, 0xc08a30, 0xc04a3a];
-  var NAMES = { hair: 'Tóc', ao: 'Áo', quan: 'Quần', giay: 'Giày', mu: 'Nón', mat: 'Nét mặt' };
   function def(g) { return g === 'm' ? { g: 'm', toc: 'c', ao: 'c', quan: 'c', giay: 'c', mat: 'vui' } : { g: 'f', toc: 'a', ao: 'a', quan: 'a', giay: 'a', mat: 'vui' }; }
   function can3d() {
     if (!(G.real3dOn && G.real3dOn() && G.need3d)) return false;
@@ -37,6 +36,18 @@ var G = window.G || (window.G = {});
   function dress(ao) { return ao === 'e' || ao === 'f' || ao === 'g'; }   // váy liền (cùng R3.avDress)
   function hex(n) { return '#' + ('000000' + n.toString(16)).slice(-6); }
 
+  /* Chia từng bước (anh Han 30/12/2026: "đừng có đùng một cái xuất hiện nguyên đống này"): mỗi màn một câu hỏi, một nhóm lựa chọn.
+     Giới tính → Tóc → Nét mặt → Trang phục (Áo / Quần / Giày) → Nón → Tên. Màu là lớp thứ hai của bước, chỉ hiện khi bấm "Màu". */
+  var STEPS = [
+    { id: 'gt', t: 'Bạn là nam hay nữ?', s: 'Đổi sau vẫn được.' },
+    { id: 'toc', t: 'Chọn kiểu tóc', s: 'Vuốt nhân vật để xem từ phía sau.', zoom: 1, mau: ['mauToc', 'Màu tóc'] },
+    { id: 'mat', t: 'Chọn nét mặt', zoom: 1, mau: ['mauMat', 'Màu mắt'] },
+    { id: 'do', t: 'Chọn trang phục' },
+    { id: 'mu', t: 'Đội nón không?', zoom: 1, mau: ['mauMu', 'Màu nón'] },
+    { id: 'ten', t: 'Đặt tên cho nhân vật', s: 'Người dân ở thành phố sẽ gọi bạn bằng tên này.' }
+  ];
+  var PARTS = [['ao', 'Áo', 'mauAo'], ['quan', 'Quần', 'mauQuan'], ['giay', 'Giày', 'mauGiay']];
+
   G.openCreator = function (cb) {
     if (!can3d()) { open2d(cb); return; }
     var root = document.getElementById('create');
@@ -44,11 +55,11 @@ var G = window.G || (window.G = {});
     document.getElementById('play').style.display = 'none';
     root.style.display = 'block'; root.innerHTML = '';
     var N = G.S.ngoai ? JSON.parse(JSON.stringify(G.S.ngoai)) : def(Math.random() < 0.5 ? 'f' : 'm');
-    var tab = 'gt', pv = null, stage = null, cv = G.el('canvas.cr3-cv', { 'aria-label': 'Nhân vật của bạn, vuốt ngang để xoay' });
+    var step = 0, mode = 'kieu', part = 'ao', pv = null, stage = null, cv = G.el('canvas.cr3-cv', { 'aria-label': 'Nhân vật của bạn, vuốt ngang để xoay' });
     var wait = G.el('div.cr3-wait', 'Đang dựng nhân vật 3D…');
-    var nameIn = G.el('input.cr-name', { type: 'text', maxLength: 14, placeholder: 'Tên nhân vật của bạn', value: G.S.ten || '' });
-    var tabs = G.el('div.cr3-tabs', { role: 'tablist' }), body = G.el('div.cr3-body');
-    var TABS = [['gt', 'Giới tính'], ['toc', 'Tóc'], ['ao', 'Áo'], ['quan', 'Quần'], ['giay', 'Giày'], ['mu', 'Nón'], ['mat', 'Nét mặt']];
+    var nameIn = G.el('input.cr-name', { type: 'text', maxLength: 14, placeholder: 'Tên nhân vật của bạn', value: G.S.ten || '',
+      onkeydown: function (e) { if (e.keyCode === 13) finish(); } });
+    var head = G.el('div.cr3-head'), body = G.el('div.cr3-body'), foot = G.el('div.cr3-foot');
     function show() { if (pv) pv.set(G.R3.avLook(N)); }
     function swapG(g) {   // đổi giới tính: giữ tóc, nón, nét mặt, màu
       var d = def(g), k = ['toc', 'mauToc', 'mat', 'mauMat', 'mu', 'mauMu'];
@@ -64,44 +75,84 @@ var G = window.G || (window.G = {});
           onclick: function () { N[key] = c; draw(); show(); } }, c ? null : 'Gốc');
       }));
     }
+    function seg(list, cur, fn) {   // thanh chọn nhỏ: Kiểu / Màu, Áo / Quần / Giày
+      return G.el('div.cr3-seg', { role: 'tablist' }, list.map(function (x) {
+        return G.el('button.cr3-tab' + (cur === x[0] ? '.on' : ''), { role: 'tab', 'aria-selected': cur === x[0] ? 'true' : 'false',
+          onclick: function () { fn(x[0]); G.sfx && G.sfx('tab'); draw(); } }, x[1]);
+      }));
+    }
+    function go(i) {
+      step = Math.max(0, Math.min(STEPS.length - 1, i)); mode = 'kieu'; part = 'ao';
+      var zm = !!STEPS[step].zoom;
+      if (pv) pv.zoom(zm);
+      stage.className = 'cr3-stage' + (zm ? ' zoom' : '');
+      draw();
+      if (G.viewIn) G.viewIn(body);
+      if (STEPS[step].id === 'ten') setTimeout(function () { try { nameIn.focus(); } catch (e) {} }, 300);
+    }
     function draw() {
-      tabs.innerHTML = '';
-      TABS.forEach(function (t) {
-        if (t[0] === 'quan' && dress(N.ao)) return;   // váy liền: không chọn quần
-        tabs.appendChild(G.el('button.cr3-tab' + (tab === t[0] ? '.on' : ''), { role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', onclick: function () { tab = t[0]; var zm = tab === 'toc' || tab === 'mu' || tab === 'mat'; draw(); if (pv) pv.zoom(zm); stage.className = 'cr3-stage' + (zm ? ' zoom' : ''); } }, t[1]));
-      });
+      var S = STEPS[step], n = STEPS.length;
+      head.innerHTML = '';
+      var bars = G.el('div.cr3-prog', { 'aria-hidden': 'true' });
+      for (var i = 0; i < n; i++) bars.appendChild(G.el('i' + (i < step ? '.done' : i === step ? '.on' : '')));
+      head.appendChild(G.el('div.cr3-top', G.el('div.kicker', 'Bước ' + (step + 1) + ' / ' + n), bars));
+      head.appendChild(G.el('h1', S.t));
+      if (S.s) head.appendChild(G.el('p.small.faint.cr3-sub', S.s));
+
       body.innerHTML = '';
-      var grid = G.el('div.cr3-grid');
-      if (tab === 'gt') {
+      var grid = G.el('div.cr3-grid'), ck = null, cl = null, list = null, segs = G.el('div.cr3-segs');
+      if (S.id === 'gt') {
+        grid.className = 'cr3-grid big';
         grid.appendChild(pickBtn('Nữ', N.g === 'f', function () { if (N.g !== 'f') N = swapG('f'); }));
         grid.appendChild(pickBtn('Nam', N.g === 'm', function () { if (N.g !== 'm') N = swapG('m'); }));
         body.appendChild(grid);
-        body.appendChild(G.el('p.small.faint', 'Đổi giới tính thì áo, quần, giày đổi theo; kiểu tóc, nón, nét mặt giữ nguyên.'));
-      } else if (tab === 'toc') {
-        HAIRS.forEach(function (h, i) { grid.appendChild(pickBtn('Kiểu ' + (i + 1), N.toc === h, function () { N.toc = h; })); });
-        body.appendChild(grid); body.appendChild(G.el('div.cr3-h', 'Màu tóc')); body.appendChild(swatches(C_HAIR, 'mauToc'));
-      } else if (tab === 'ao' || tab === 'quan' || tab === 'giay') {
-        OUT[N.g][tab].forEach(function (id, i) {
-          var isD = tab === 'ao' && dress(id);
-          grid.appendChild(pickBtn((isD ? 'Váy ' : 'Kiểu ') + (i + 1), N[tab] === id, function () { N[tab] = id; if (tab === 'ao' && !isD && !N.quan) N.quan = OUT[N.g].quan[0]; }, isD ? 'váy liền' : null));
-        });
-        var ck = tab === 'ao' ? 'mauAo' : tab === 'quan' ? 'mauQuan' : 'mauGiay';
-        body.appendChild(grid); body.appendChild(G.el('div.cr3-h', 'Màu ' + (tab === 'ao' ? 'áo' : tab === 'quan' ? 'quần' : 'giày'))); body.appendChild(swatches(C_CLOTH, ck));
-      } else if (tab === 'mu') {
-        HATS.forEach(function (h) { grid.appendChild(pickBtn(h[1], (N.mu || '') === h[0], function () { N.mu = h[0]; })); });
-        body.appendChild(grid);
-        if (N.mu) { body.appendChild(G.el('div.cr3-h', 'Màu nón')); body.appendChild(swatches(C_CLOTH, 'mauMu')); }
-      } else if (tab === 'mat') {
-        FACES.forEach(function (f) { grid.appendChild(pickBtn(f[1], (N.mat || 'binh') === f[0], function () { N.mat = f[0]; })); });
-        body.appendChild(grid); body.appendChild(G.el('div.cr3-h', 'Màu mắt')); body.appendChild(swatches(C_EYE, 'mauMat'));
+      } else if (S.id === 'ten') {
+        body.appendChild(G.el('label.cr-label', 'Tên của bạn', nameIn));
+      } else {
+        if (S.id === 'do') {
+          var parts = PARTS.filter(function (p) { return !(p[0] === 'quan' && dress(N.ao)); });   // váy liền: không chọn quần
+          if (part === 'quan' && dress(N.ao)) part = 'ao';
+          segs.appendChild(seg(parts, part, function (v) { part = v; mode = 'kieu'; }));
+          for (var j = 0; j < PARTS.length; j++) if (PARTS[j][0] === part) ck = PARTS[j][2];
+          cl = 'Màu';
+          list = C_CLOTH;
+        } else if (S.mau && (S.id !== 'mu' || N.mu)) { ck = S.mau[0]; cl = S.mau[1]; list = S.id === 'toc' ? C_HAIR : S.id === 'mat' ? C_EYE : C_CLOTH; }
+        if (S.id === 'mu' && !N.mu) mode = 'kieu';
+        if (ck) segs.appendChild(seg([['kieu', 'Kiểu'], ['mau', cl]], mode, function (v) { mode = v; }));
+        if (segs.firstChild) body.appendChild(segs);
+        if (mode === 'mau' && ck) body.appendChild(swatches(list, ck));
+        else {
+          if (S.id === 'toc') HAIRS.forEach(function (h, i) { grid.appendChild(pickBtn('Kiểu ' + (i + 1), N.toc === h, function () { N.toc = h; })); });
+          else if (S.id === 'mat') FACES.forEach(function (f) { grid.appendChild(pickBtn(f[1], (N.mat || 'binh') === f[0], function () { N.mat = f[0]; })); });
+          else if (S.id === 'mu') HATS.forEach(function (h) { grid.appendChild(pickBtn(h[1], (N.mu || '') === h[0], function () { N.mu = h[0]; })); });
+          else OUT[N.g][part].forEach(function (id, i) {
+            var isD = part === 'ao' && dress(id);
+            grid.appendChild(pickBtn((isD ? 'Váy ' : 'Kiểu ') + (i + 1), N[part] === id, function () { N[part] = id; if (part === 'ao' && !isD && !N.quan) N.quan = OUT[N.g].quan[0]; }, isD ? 'váy liền' : null));
+          });
+          body.appendChild(grid);
+        }
+      }
+
+      foot.innerHTML = '';
+      var last = step === n - 1;
+      foot.appendChild(G.el('div.cr3-nav',
+        step > 0 ? G.el('button.btn.ghost.cr3-back', { onclick: function () { go(step - 1); } }, '‹ Quay lại') : null,
+        last ? G.el('button.btn.seal.big1.cr-go', { onclick: finish }, 'Vào thành phố ›')
+          : G.el('button.btn.seal.big1.cr3-next', { onclick: function () { go(step + 1); } }, 'Tiếp ›')));
+      if (step === 0) {
+        foot.appendChild(G.el('div.cr3-alt',
+          G.el('button.btn.ghost.sm.cr3-rand', { onclick: random }, G.ic3('sparkles', 'ic3-s'), ' Chọn ngẫu nhiên cho nhanh'),
+          G.cloudReady && G.cloudReady() ? G.el('button.btn.ghost.sm.cr-cloud', { onclick: function () {
+            G.openCloudLogin(function () { if (G.S.nhanVat) { if (pv) pv.dispose(); close(); G.renderLobby(); } });
+          } }, G.ic3('cloud', 'ic3-s'), ' Đã học trên máy khác? Đăng nhập') : null));
       }
     }
     function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
-    function random() {
+    function random() {   // ngẫu nhiên cả bộ rồi nhảy tới bước đặt tên: ai muốn sửa thì bấm Quay lại
       var g = rnd(['f', 'm']), o = OUT[g];
       N = { g: g, toc: rnd(HAIRS), ao: rnd(o.ao), quan: rnd(o.quan), giay: rnd(o.giay), mu: Math.random() < 0.4 ? rnd(HATS)[0] : '', mat: rnd(FACES)[0],
         mauToc: rnd(C_HAIR), mauAo: rnd(C_CLOTH), mauQuan: rnd(C_CLOTH), mauGiay: rnd([0, 0, 0x2a2e38, 0xf0ece4, 0x8a6040]), mauMu: rnd(C_CLOTH), mauMat: rnd(C_EYE) };
-      draw(); show();
+      show(); go(STEPS.length - 1);
     }
     function finish() {
       if (dress(N.ao)) delete N.quan;
@@ -118,15 +169,7 @@ var G = window.G || (window.G = {});
       stage = G.el('div.cr3-stage', cv, wait,
         G.el('div.cr3-turn', G.el('button.cr3-rb', { 'aria-label': 'Xoay trái', onclick: function () { if (pv) pv.turn(-0.8); } }, '‹'),
           G.el('button.cr3-rb', { 'aria-label': 'Xoay phải', onclick: function () { if (pv) pv.turn(0.8); } }, '›'))),
-      G.el('div.cr3-side',
-        G.el('div.cr3-head', G.el('div.kicker', 'Bắt đầu'), G.el('h1', 'Tạo nhân vật của bạn'),
-          G.el('button.btn.sm.cr3-rand', { onclick: random }, G.ic3('sparkles', 'ic3-s'), ' Ngẫu nhiên')),
-        tabs, body,
-        G.el('label.cr-label', 'Tên của bạn', nameIn),
-        G.el('button.btn.seal.big1.cr-go', { onclick: finish }, 'Xong, vào thành phố ›'),
-        G.cloudReady && G.cloudReady() ? G.el('button.btn.ghost.cr-cloud', { onclick: function () {
-          G.openCloudLogin(function () { if (G.S.nhanVat) { if (pv) pv.dispose(); close(); G.renderLobby(); } });
-        } }, G.ic3('cloud', 'ic3-s'), ' Đã học trên máy khác? Đăng nhập để lấy tiến độ') : null)
+      G.el('div.cr3-side', head, body, foot)
     ));
     draw();
     window.scrollTo(0, 0);
@@ -135,6 +178,7 @@ var G = window.G || (window.G = {});
       G.loadScript('data/avatar_parts.js', function () {
         pv = G.R3.preview(cv, function () { wait.style.display = 'none'; });
         G.R3.creator = pv;
+        pv.zoom(!!STEPS[step].zoom);
         show();
       });
     });
