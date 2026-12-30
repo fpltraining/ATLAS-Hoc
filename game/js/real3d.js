@@ -734,13 +734,13 @@ var G = window.G || (window.G = {});
     });
   }
   var ZONE_DONE = 0, DT_DONE = 0;
-  var willowTime;
+  var willowTime,waterNight={value:0},waterWind={value:1};
   function waterSurface(root,geo){
     var T=THREE;
     if(!willowTime)willowTime={value:0};
-    root.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:{t:willowTime},
+    root.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:{t:willowTime,night:waterNight,wind:waterWind},
       vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:'varying vec2 p;uniform float t;void main(){vec2 q=p+0.048*vec2(sin(p.y*6.+t)+cos(p.x*4.-t),sin(p.x*8.+t)+cos(p.y*7.+p.x*4.-t));float a=.8*sin(q.y*34.+t*1.9+sin(q.x*12.+t)*2.5)+.6*sin(q.y*19.-t*1.3+q.x*6.)+.65*cos(q.x*25.+q.y*11.+t*2.);vec3 c=mix(vec3(.06,.29,.32),vec3(.19,.52,.51),.5+.25*a);gl_FragColor=vec4(c+vec3(.28)*smoothstep(1.75,2.,a),1.);}'
+      fragmentShader:'varying vec2 p;uniform float t,night;void main(){vec2 q=p+0.048*vec2(sin(p.y*6.+t)+cos(p.x*4.-t),sin(p.x*8.+t)+cos(p.y*7.+p.x*4.-t));float a=.8*sin(q.y*34.+t*1.9+sin(q.x*12.+t)*2.5)+.6*sin(q.y*19.-t*1.3+q.x*6.)+.65*cos(q.x*25.+q.y*11.+t*2.);vec3 c=mix(vec3(.06,.29,.32),vec3(.19,.52,.51),.5+.25*a);gl_FragColor=vec4((c+vec3(.28)*smoothstep(1.75,2.,a))*mix(vec3(1.),vec3(.16,.27,.42),night),1.);}'
     })));
   }
   function willow(d){
@@ -2222,7 +2222,7 @@ var G = window.G || (window.G = {});
       m.receiveShadow=true;root.add(m);return m;
     }
     function oval(x,z,w,h,y,color,water){
-      var geo=new T.CircleGeometry(1,128);
+      var geo=water?new T.RingGeometry(0,1,w>500?160:80,w>500?54:16):new T.CircleGeometry(1,128);
       geo.rotateX(-Math.PI/2);geo.scale(w*u,1,h*u);geo.translate(x*u,y,z*u);
       if(water){
         waterSurface(root,geo);
@@ -2230,17 +2230,48 @@ var G = window.G || (window.G = {});
         mat.uniforms.center={value:new T.Vector2(x*u,z*u)};
         mat.uniforms.radii={value:new T.Vector2(w*u,h*u)};
         mat.uniforms.sea={value:w>500?1:0};
-        mat.fragmentShader=[
-          'varying vec2 p;uniform float t,sea;uniform vec2 center,radii;',
-          'void main(){float d=(1.-length((p-center)/radii))*radii.y;',
-          'float a=sin(6.*p.x+3.*p.y+t*1.4)+sin(12.*p.y-t+sin(p.x*5.));',
-          'float rip=sin(31.*p.y+2.*a+t*1.8)*cos(12.*p.x+a-t);',
-          'vec3 deep=mix(vec3(.08,.36,.35),vec3(.02,.24,.42),sea);',
-          'vec3 c=mix(vec3(.29,.72,.65),deep,smoothstep(0.,3.+sea*4.,d));',
-          'float foam=sea*(1.-smoothstep(.02,.12,abs(d-.23-.13*sin(t*2.+p.y*.8)-.05*a)));',
-          'gl_FragColor=vec4(c+.022*a+.085*rip+vec3(.4)*smoothstep(.78,1.,rip)+foam*.53,1.);}'
+        mat.vertexShader=[
+          'varying vec2 p; varying vec3 eye; varying float crest;',
+          'uniform vec2 center,radii;uniform float t,sea,wind;',
+          'void main(){p=position.xz;vec3 v=position;',
+          'float depth=(1.-length((p-center)/radii))*radii.y;',
+          'float swell=sin(2.1*p.x+.47*p.y+t*2.25)+.5*sin(3.3*p.y-1.6*p.x+t*1.78);',
+          'crest=swell*.32+.5;',
+          'float pier=smoothstep(.45,1.6,depth);',
+          'v.y+=smoothstep(0.,.42,depth)*crest*mix(.009,.024+.065*pier,sea)*min(1.35,wind);',
+          'vec4 wp=modelMatrix*vec4(v,1.);eye=cameraPosition-wp.xyz;',
+          'gl_Position=projectionMatrix*viewMatrix*wp;}'
         ].join(' ');
-      }else mesh(geo,material(color),0,0,0);
+        mat.fragmentShader=[
+          'varying vec2 p; varying vec3 eye; varying float crest;',
+          'uniform vec2 center,radii;uniform float t,sea,night,wind;',
+          'void main(){float d=max(0.,(1.-length((p-center)/radii))*radii.y);',
+          'vec3 view=normalize(eye); float gust=min(1.65,wind);',
+          'float a=sin(p.x*3.6+p.y*1.7+t*1.45)+.54*sin(5.2*p.y-2.1*p.x-t);',
+          'float b=sin(11.*p.y+2.2*a+t*1.77)+.48*cos(18.*p.x-13.*p.y+a-t*1.67);',
+          'vec3 normal=normalize(vec3(.068*(b+a)*gust,1.,.12*(crest-.5)+.09*b*gust));',
+          'float fres=pow(1.-clamp(dot(view,normal),0.,1.),3.);',
+          'vec3 deep=mix(vec3(.033,.23,.21),vec3(.015,.18,.36),sea);',
+          'vec3 c=mix(vec3(.23,.56,.48),deep,smoothstep(0.,2.5+sea*3.4,d));',
+          'c=mix(c,vec3(.52,.72,.83),.08+fres*.74)+.019*a+.018*b;',
+          'float band=d+.11*a+.05*b+.23*sin(t*1.57+p.y*.64);',
+          'float foam=1.-smoothstep(.015,.13,abs(band-.34));',
+          'float breakers=pow(max(0.,cos(4.4*band+t*2.1)),9.)*(1.-smoothstep(.4,2.9,d));',
+          'c=mix(c,vec3(.76,.91,.91),sea*(.7*foam+.29*breakers));',
+          'float glint=pow(max(0.,dot(reflect(-view,normal),normalize(vec3(.21,.76,-.61)))),90.);',
+          'c*=mix(vec3(1.),vec3(.14,.26,.42),night);',
+          'gl_FragColor=vec4(c+glint*mix(vec3(.65,.62,.46),vec3(.19,.29,.44),night),1.);}'
+        ].join(' ');
+      }else{
+        var bank=material(color),uv=geo.attributes.uv,pos=geo.attributes.position;
+        for(var v=0;v<uv.count;v++)uv.setXY(v,pos.getX(v)/3.1,pos.getZ(v)/3.1);
+        bank.map=gtex('dirt');
+        bank.onBeforeCompile=function(sh){
+          sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',
+            'vec3 grain=texture2D(map,vUv).rgb; diffuseColor.rgb*=0.31+0.66*grain;');
+        };
+        mesh(geo,bank,0,0,0);
+      }
     }
     oval(480,660,292,222,.014,0xb4aa79);
     oval(480,660,260,190,.022,0,true);
@@ -2258,14 +2289,38 @@ var G = window.G || (window.G = {});
     for(var i=0;i<20;i++){
       props((1208+i*12)*u,.08,1124*u,11.5*u,.105,2.05,i%2?0xa56f48:0xc58e60);
       if(i%4===0)[-1,1].forEach(function(d){
-        props((1208+i*12)*u,.25,(1124+d*43)*u,.12,.77,.12,0x66422b);
+        var post=1208+i*12,side=1124+d*43;
+        props(post*u,.25,side*u,.12,.77,.12,0x66422b);
+        if(i%8===0){
+          props(post*u,.69,side*u,.138,.124,.138,0xffdda0);
+          props(post*u,.771,side*u,.18,.04,.18,0x293340);
+          A.lamp((s.edge+post*s.dir)*u,.69,(s.y+side)*u);
+        }
       });
     }
-    var pads=material(0x438550),bloom=material(0xea9caf);
-    for(var m=0;m<24;m++){
-      var angle=m*2.4,xp=480+(185+m%4*14)*Math.cos(angle),zp=660+(128+m%4*11)*Math.sin(angle);
-      mesh(new T.CylinderGeometry(.21,.2,.013,14),pads,xp,.034,zp);
-      if(m%3===0)mesh(new T.SphereGeometry(.098,8,6),bloom,xp,.1,zp);
+    // Clustered lotus pads and two rings of petals per flower, three draw calls.
+    var padMesh=new T.InstancedMesh(new T.CylinderGeometry(1,.98,.018,18,1,false,.19,5.91),material(0xffffff),36);
+    var petals=new T.InstancedMesh(new T.SphereGeometry(1,8,5),material(0xffffff),12*14);
+    var centers=new T.InstancedMesh(new T.SphereGeometry(1,8,5),material(0xe6a429),12);
+    var obj=new T.Object3D(),petalIndex=0;
+    root.add(padMesh,petals,centers);
+    for(var m=0;m<36;m++){
+      var angle=Math.floor(m/6)*1.047+.093*(m%6)+.22*Math.sin(Math.floor(m/6)*4.5);
+      var size=.15+.076*(1+Math.sin(2.61*m));
+      var radius=.68+.21*(m%2)+.04*Math.cos(m*2.8);
+      var xp=(480+260*radius*Math.cos(angle))*u,zp=(660+190*radius*Math.sin(angle))*u;
+      obj.position.set(xp,.043,zp);obj.rotation.set(0,m*2.3,0);obj.scale.set(size,1,size*.88);
+      obj.updateMatrix();padMesh.setMatrixAt(m,obj.matrix);
+      padMesh.setColorAt(m,new T.Color([0x296238,0x457c30,0x34583d][m%3]));
+      if(m%3)continue;
+      obj.position.y=.158;obj.scale.set(.053,.055,.053);obj.updateMatrix();centers.setMatrixAt(m/3,obj.matrix);
+      for(var k=0;k<14;k++){
+        var phase=k*2*Math.PI/7+(k>=7?.42:0),inner=k>=7,r=inner?.049:.083;
+        obj.position.set(xp+r*Math.cos(phase),inner?.157:.112,zp+r*Math.sin(phase));
+        obj.rotation.set(0,-phase,inner?1.03:.48,'YXZ');obj.scale.set(inner?.082:.103,.026,.045);
+        obj.updateMatrix();petals.setMatrixAt(petalIndex,obj.matrix);
+        petals.setColorAt(petalIndex++,new T.Color(inner?0xffcfcb:0xe76489));
+      }
     }
     var wood=material(0x855731),leaf=material(0x418249),canopy=material(0xf7ebd0);
     [[62,595],[743,413],[201,864],[713,925],[1090,716],[1104,1460],[1237,1610],[1110,955]].forEach(function(pos,j){
@@ -2630,7 +2685,11 @@ var G = window.G || (window.G = {});
   /* ---------- mỗi khung ---------- */
   R3.frame = function (dt, FX, FZ, P3, YAW, more) {
     sight.value.set(FX,.93+(G.jumpLift||0)*.72,FZ,ME&&ME.bike?(ME.bike.car ? .51:.83):1.12);
-    if(willowTime)willowTime.value+=dt;
+    if(willowTime){
+      willowTime.value+=dt;
+      waterNight.value=A.night?A.night():0;
+      waterWind.value=G.W3D.wind?G.W3D.wind():1;
+    }
     var current=vehicleKey();
     if(current!==selectedKey){
       Object.keys(garage).forEach(function(key){garage[key].bk.h.visible=key===current;});
