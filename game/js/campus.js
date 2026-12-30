@@ -107,6 +107,12 @@ var G = window.G || (window.G = {});
     ['Cơm cá','Fish and rice','鱼肉饭',10,0xe69570]
   ];
   ['en','zh'].forEach(function(lang){
+    G.SCENES['library_'+lang]={
+      kind:'venue',venue:'library',city:lang,title:lang==='zh'?'Thư viện · 图书馆':'Thư viện · Library',
+      w:1536,h:1024,bg:'h_hall.webp',walk:{x0:95,x1:1430,y0:172,y1:950},
+      spawn:{x:768,y:814,dir:'up'},exit:{x:768,y:932,label:'Về sảnh tầng 1',to:{library:true}},
+      blocks:[[85,0,1450,156],[560,178,970,357],[260,529,554,715],[852,529,1146,715]]
+    };
     G.SCENES['canteen_'+lang]={
       kind:'venue',venue:'canteen',city:lang,title:lang==='zh'?'Căng tin · 食堂':'Căng tin · Dining hall',
       w:1536,h:1024,bg:'h_hall.webp',walk:{x0:89,x1:1430,y0:170,y1:950},

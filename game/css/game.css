@@ -2183,3 +2183,6 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 .cabin-panel .btn{width:100%;font-size:13px;padding:9px}
 @media(max-height:540px){.cabin-panel .choose.floors{padding:8px}.cabin-panel .fl-list{gap:3px;margin:5px 0}.cabin-panel .fl-row{min-height:39px;padding:3px}.cabin-panel .fl-tag{display:none}}
 @media(max-aspect-ratio:1/1){.modal.cabin-panel{align-items:flex-end;justify-content:center;background:linear-gradient(transparent 44%,#08162799)}.cabin-panel .choose.floors{width:min(96vw,480px);padding:10px}.cabin-panel .fl-list{grid-template-columns:repeat(5,1fr);gap:3px;margin:7px 0}.cabin-panel .fl-row{flex-direction:column;justify-content:center;padding:4px}.cabin-panel .fl-t{display:none}.cabin-panel .fl-list{direction:rtl}}
+
+@media(max-width:900px){.hall-nav button{padding:10px 9px;font-size:12px}}
+@media(max-width:660px){.hall-nav{display:grid;grid-template-columns:1fr 1fr}.hall-nav button{padding:8px 6px;font-size:11px}}

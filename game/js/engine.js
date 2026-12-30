@@ -87,6 +87,21 @@ var G = window.G || (window.G = {});
     else G.zhLoadRoom(id,function(err){if(err){G.kaiSay('Chưa tải được bài, hãy thử lại nhé.');return;} enter();});
     return true;
   };
+  var reading=false;
+  function libraryGate(){
+    if(scene.kind!=='hall'||scene.floor!==1||passage||Math.hypot(P.x-486,P.y-901)>125)return;
+    doorSfx();G.enterScene('library_'+scene.city);
+  }
+  function readingGoal(){
+    return {x:471,y:780,r:86,label:reading?'Mở lại kho truyện':'Ngồi đọc truyện',act:function(){
+      if(reading){G.openReader();return;}
+      goTo(471,780,function(){
+        if(scene.venue!=='library'||Math.hypot(P.x-471,P.y-780)>32)return;
+        P.dir='up';P.moving=false;reading=true;
+        setTimeout(function(){if(reading&&scene.venue==='library')G.openReader();},650);
+      });
+    }};
+  }
   var lunchTime=0;
   function canteenGate(){
     if(scene.kind!=='hall'||scene.floor!==1||passage)return;
@@ -106,7 +121,7 @@ var G = window.G || (window.G = {});
   }
   var onSofa=false;
   G.enterScene = function (id, at) {
-    onSofa=false;lunchTime=0;
+    onSofa=false;lunchTime=0;reading=false;
     clearTransit();passage=null;
     var dest=G.SCENES[id];
     if(dest && dest.kind==='classroom' && !G.allowClass(G.currentRoom)){
@@ -167,7 +182,11 @@ var G = window.G || (window.G = {});
   function triggers() {
     var list = [];
     if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:1050,y:901,r:104,label:'Vào căng tin',act:canteenGate});
-    if(scene.venue==='canteen')list.push(lunchGoal());
+    if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:486,y:901,r:104,label:'Vào thư viện',act:libraryGate});
+    if(scene.venue==='library'){
+      list.push(readingGoal());
+      list.push({x:768,y:414,r:110,label:'Tra cứu tại quầy',act:G.openReader});
+    }else if(scene.venue==='canteen')list.push(lunchGoal());
     else if(scene.venue==='flat'){
       list.push({x:790,y:281,r:115,label:scene.desk,act:function(){if(scene.city==='zh')G.homeZhDesk();else G.openHome();}});
       list.push({x:1275,y:806,r:120,label:'Tủ đồ · Thay trang phục',act:function(){G.openCampus('bag');}});
@@ -518,6 +537,9 @@ var G = window.G || (window.G = {});
     if(scene.floor===1&&indoor3)bar.appendChild(G.el('button',{onclick:function(){
       if(!passage)goTo(1050,901,canteenGate,'Vào căng tin');
     }},'Căng tin'));
+    if(scene.floor===1&&indoor3)bar.appendChild(G.el('button',{onclick:function(){
+      if(!passage)goTo(486,901,libraryGate,'Vào thư viện');
+    }},'Thư viện'));
     document.getElementById('play').appendChild(bar);
   }
   function topRoom(i){
@@ -538,6 +560,7 @@ var G = window.G || (window.G = {});
   function useExit() {
     var to = scene.exit.to;
     doorSfx();
+    if(to.library){G.enterScene(hallId(1,scene.city==='zh'),{x:486,y:778,dir:'up',floor:1});return;}
     if(to.cafeteria){G.enterScene(hallId(1,scene.city==='zh'),{x:1050,y:778,dir:'up',floor:1});return;}
     if (to.back) { var o = G._outside || { scene: 'city_en' }; G.enterScene(o.scene, o.x ? { x: o.x, y: o.y, dir: 'down' } : null); return; }
     if (to.building) {
@@ -714,6 +737,7 @@ var G = window.G || (window.G = {});
     countryTick(dt);
     ambience(dt);
     // chỗ tương tác gần nhất → nút hành động
+    if(reading&&(P.moving||jumpTime))reading=false;
     if(lunchTime){
       if(P.moving||jumpTime)lunchTime=0;
       else if((lunchTime+=dt)>=6){lunchTime=0;G.finishLunch();}
@@ -1243,6 +1267,9 @@ var G = window.G || (window.G = {});
     return null;
   }
   function goal() {
+    if(scene.venue==='library'){
+      var book=readingGoal();return {x:book.x,y:book.y,h:112,text:book.label,label:book.label};
+    }
     if(scene.venue==='canteen'){
       var meal=lunchGoal();return {x:meal.x,y:meal.y,h:120,text:lunchTime?'Đang dùng bữa':meal.label,label:meal.label};
     }
@@ -1402,7 +1429,7 @@ var G = window.G || (window.G = {});
   G.schoolTrip = function () {
     G.closeLesson();
     if (!running) { G.schoolPending = true; G.goCity(G.lang()); return; }
-    if(scene.venue==='flat'||scene.venue==='canteen'){
+    if(scene.venue==='flat'||scene.venue==='canteen'||scene.venue==='library'){
       goTo(scene.exit.x,scene.exit.y,function(){useExit();G.schoolTrip();},scene.exit.label);return;
     }
     if (G.atSchool() && scene.city === 'zh' && scene.kind==='city') { G.openZhHall(); return; }
@@ -1885,7 +1912,7 @@ var G = window.G || (window.G = {});
     if (indoor3 && W && H) {
       updateQuest(); hudWeather();
       var room = G.currentRoom || '', info = G.ROOMS[room] || {};
-      G.schoolView.draw({lunch:lunchTime,sofa:onSofa,id:sceneId,sc:scene,p:P,room:room,floor:scene.floor||originFloor||G.studyLevel(),transit:passage,hint:doorHint,title:fifthExam?'Thi tốt nghiệp ConnectLife':info.title || info.label,teacher:G.ROOM_TEACHER[room],
+      G.schoolView.draw({reading:reading,lunch:lunchTime,sofa:onSofa,id:sceneId,sc:scene,p:P,room:room,floor:scene.floor||originFloor||G.studyLevel(),transit:passage,hint:doorHint,title:fifthExam?'Thi tốt nghiệp ConnectLife':info.title || info.label,teacher:G.ROOM_TEACHER[room],
         town:town,people:people(),doors:doorsHere(),seats:seatsHere(),sat:seatedNow,offset:chairOff,hand:handWho,left:handLeft},W,H);
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 
