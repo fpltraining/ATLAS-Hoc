@@ -22,6 +22,16 @@ var G = window.G || (window.G = {});
   function button(title, action, primary) {
     return el('button.h-action' + (primary ? '.primary' : ''), { type: 'button', onclick: action }, title);
   }
+  ['en','zh'].forEach(function(lang){
+    G.SCENES['flat_'+lang]={
+      city:lang,kind:'venue',venue:'flat',title:lang==='zh'?'Nhà mình · 我的家':'Nhà mình · My home',
+      w:1536,h:1024,bg:'h_hall.webp',walk:{x0:80,x1:1460,y0:144,y1:952},
+      spawn:{x:768,y:811,dir:'up'},desk:lang==='zh'?'Bàn học · Ôn nói tiếng Trung':'Bàn học · Đọc truyện và ôn từ',
+      exit:{x:768,y:932,label:'Ra phố',to:{scene:lang==='zh'?'oldtown_zh':'home_en',building:'home'}},
+      blocks:[[45,40,683,193],[666,55,929,236],[949,45,1004,398],[1030,55,1506,504],
+        [70,368,662,532],[256,603,523,759],[1110,639,1520,769]]
+    };
+  });
   function wallet() {
     var root = G.root();
     var w=root.campus || (root.campus = {coins:0,owned:{},shifts:0});
@@ -78,6 +88,18 @@ var G = window.G || (window.G = {});
     if (which === 'work') jobs(); else if (which === 'rank') league(); else shop(which==='bag');
   }
   G.openCampus = open;
+  G.homeZhDesk=function(){
+    var panel=document.getElementById('panel'),body=document.getElementById('panel-body');
+    panel.className='panel open';G.setTitle('Góc học tiếng Trung · 书房');
+    document.getElementById('panel-py').style.display='none';
+    body.innerHTML='';body.className='panel-body';G.viewIn(body);
+    var level=G.zhFloorNow(),count=G.zhFloorCount(level);
+    body.appendChild(el('p','Học viện Hán ngữ · Tầng '+level+' · Đã qua '+count.k+'/'+count.all+' phòng'));
+    body.appendChild(button('Đến Học viện',function(){G.schoolTrip();},true));
+    if(count.k||level>1)body.appendChild(button('Luyện nói câu đã học',G.openSpeakZh));
+    else body.appendChild(el('p','Học xong phòng đầu tiên ở Học viện để ôn lại các câu đã học tại nhà.'));
+    body.appendChild(button('Hội thoại ở Trường Lạc trấn',G.openZhTalks));
+  };
   function say(msg) { pane.appendChild(el('p.h-note', msg)); }
   var shifts = [
     ['Pha chế', 'coffee', 'Chọn đúng đồ khách gọi', 30, [
@@ -168,22 +190,41 @@ var G = window.G || (window.G = {});
     ['Ô tô Sedan','car','sedan','sedan',0x54799b,320,2.85],
     ['Ô tô SUV','car','suv','suv',0x627356,430,3.1],
     ['Ô tô gia đình','car','van','van',0xb88350,370,2.7],
-    ['Ô tô thể thao','car','hatchback-sports','hatchback-sports',0xc64538,540,3.45]
+    ['Ô tô thể thao','car','hatchback-sports','hatchback-sports',0xc64538,540,3.45],
+    ['Sofa xanh rêu','decor','sofa','sofa',0x42634d,75],
+    ['Sofa đất nung','decor','sofa','sofa',0xb85a42,75],
+    ['Thảm chàm','decor','rug','rug',0x324778,45],
+    ['Thảm mật ong','decor','rug','rug',0xc3883c,45],
+    ['Chăn hồng phấn','decor','bed','bed',0xd48699,35],
+    ['Chăn bạc hà','decor','bed','bed',0x6bb8a3,35],
+    ['Tranh hoàng hôn','decor','art','art',0xe96335,30],
+    ['Tranh bình minh','decor','art','art',0xdcb247,30]
   ];
   function vehicle(item){return item && (item[1]==='car'||item[1]==='bike');}
   G.personalVehicle=function(){
     var w=wallet(),key=w.ride,entry=key&&w.owned[key]&&goods[+key.slice(1)];
     return vehicle(entry)?entry:null;
   };
+  G.homeDecor=function(){
+    var w=wallet();return w.furnishing||(w.furnishing={});
+  };
+  G.homeColor=function(slot,fallback){
+    var id=G.homeDecor()[slot],item=id&&wallet().owned[id]&&goods[+id.slice(1)];
+    return item&&item[1]==='decor'&&item[2]===slot?item[4]:fallback;
+  };
+  G.decorate=function(){
+    tab='bag';section='Nội thất';open('bag');
+  };
   var section='';
   function category(part){
-    return {ao:'Áo',quan:'Quần',giay:'Giày',mu:'Phụ kiện',bike:'Xe đạp',car:'Ô tô'}[part]||'Công nghệ';
+    return {decor:'Nội thất',ao:'Áo',quan:'Quần',giay:'Giày',mu:'Phụ kiện',bike:'Xe đạp',car:'Ô tô'}[part]||'Công nghệ';
   }
   function product(item,index){
     if(item[1]==='gear'||item[1]==='part')return G.campusIcon(index+4);
     var badge=el('div.h-swatch');
     badge.style.setProperty('--paint','#'+('000000'+item[4].toString(16)).slice(-6));
     var shape={
+      decor:'M14 42V24Q14 18 22 18H78Q86 18 86 24V42H94V60H86V66H77V60H23V66H14V60H6V42ZM20 42V53H80V42Z',
       ao:'M35 10Q50 24 65 10L90 24L80 42L69 36V72H31V36L20 42L10 24Z',
       quan:'M29 9H71L78 73H57L50 32L43 73H22Z',
       giay:'M15 24L35 30L48 21L67 40L87 47Q95 58 87 62H14Z',
@@ -191,6 +232,11 @@ var G = window.G || (window.G = {});
       car:'M6 54V40L21 36L34 21H68L82 36L94 42V55H6Z',
       bike:'M21 53L37 29H67L46 53H21M46 53L33 21H26M80 53L63 16H74'
     }[item[1]];
+    if(item[1]==='decor'){
+      if(item[2]==='rug')shape='M20 15H80L94 65H6ZM25 21L15 59H85L75 21Z M29 25H71L79 55H21Z';
+      if(item[2]==='art')shape='M9 9H91V68H9ZM15 15V62H85V15Z M19 56L38 28L53 45L66 34L82 56Z';
+      if(item[2]==='bed')shape='M9 17H18V34H25V24H48V34H77Q91 34 91 45V64H83V56H17V64H9Z';
+    }
     var svg='<svg viewBox="0 0 100 80" width="90" height="68" aria-hidden="true"><ellipse cx="50" cy="72" rx="42" ry="4" fill="#13263c22"/>';
     if(item[1]==='bike')svg+='<g stroke="#24374a" stroke-width="4" fill="none"><circle cx="21" cy="53" r="16"/><circle cx="80" cy="53" r="16"/></g>';
     svg+='<path d="'+shape+'" stroke-linejoin="round" stroke-width="'+(item[1]==='bike'?4:1.3)+'" stroke="'+(item[1]==='bike'?'var(--paint)':'#16233588')+'" fill="'+(item[1]==='bike'?'none':'var(--paint)')+'"/>';
@@ -210,12 +256,16 @@ var G = window.G || (window.G = {});
       var name=category(item[1]);
       if((!bag||w.owned['h'+i])&&groups.indexOf(name)<0)groups.push(name);
     });
-    if(groups.indexOf(section)<0)section='';
+    if(groups.indexOf(section)<0){
+      if(section==='Nội thất')say('Đến Cửa hàng H trên bản đồ để mua nội thất bằng xu.');
+      section='';
+    }
     groups.forEach(function(name){
       var pick=button(name||'Tất cả',function(){section=name;open(bag?'bag':'shop');},section===name);
       pick.setAttribute('aria-pressed',String(section===name));filters.appendChild(pick);
     });
     pane.appendChild(filters);
+    if(section==='Nội thất')say('Đặt trong Túi đồ để đổi nội thất nhà mình. Mỗi vị trí dùng một món, có thể cất và đặt lại miễn phí.');
     if(section==='Ô tô'||section==='Xe đạp')say('Chọn xe trong Túi đồ, ra phố rồi bấm Lên xe. Cất xe để dùng lại xe đạp miễn phí.');
     var grid = el('div.h-goods'); pane.appendChild(grid);
     goods.forEach(function (item, index) {
@@ -226,6 +276,7 @@ var G = window.G || (window.G = {});
       var wearing = owned && n && n[part] === style && n[color] === item[4];
       var active=tech ? part==='part'? w.installed[key] : w.device===key : wearing;
       var action=part==='part'?(active?'Tháo ra':'Lắp vào máy'):part==='gear'?(active?'Cất máy':'Mang theo'):wearing?'Đang mặc':'Mặc ngay';
+      if(part==='decor')action=G.homeDecor()[style]===key?'Cất vào túi':'Đặt trong nhà';
       if(vehicle(item))action=w.ride===key?'Cất xe':'Chọn xe';
       if(part==='mu'&&wearing)action='Tháo ra';
       var b = button(bag?action:owned?'Đã mua':'Mua · '+item[5]+' xu', function () {
@@ -237,6 +288,11 @@ var G = window.G || (window.G = {});
           pane.insertBefore(el('div.h-paid','Đã cất '+item[0].toLowerCase()+' vào túi.'),pane.firstChild);return;
         }
         if(!bag)return;
+        if(part==='decor'){
+          var decor=G.homeDecor();
+          if(decor[style]===key)delete decor[style];else decor[style]=key;
+          G.save();box.close();G.toast(decor[style]?'Đã đặt '+item[0]+' trong nhà.':'Đã cất '+item[0]+' vào túi.');return;
+        }
         if(vehicle(item)){
           if(G.R3&&G.R3.bikeOn())G.R3.setBike(false);
           w.ride=w.ride===key?'':key;G.save();open('bag');
@@ -259,6 +315,7 @@ var G = window.G || (window.G = {});
       }, !owned);
       b.disabled=bag?!!wearing&&part!=='mu':!!owned;
       var title=item[0]+(vehicle(item)&&w.ride===key?' · Đang chọn':'');
+      if(part==='decor'&&G.homeDecor()[style]===key)title+=' · Đang đặt';
       if(bag && active && tech)title+=part==='gear'?' · Đang mang':' · Đã lắp';
       grid.appendChild(el('div.h-item',product(item,index),el('b',title),b));
     });
