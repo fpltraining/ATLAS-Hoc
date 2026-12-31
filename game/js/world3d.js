@@ -1448,6 +1448,7 @@ var G = window.G || (window.G = {});
     ambient(dt);
     camera(dt);
     snap = false;
+    if(R3ON&&G.R3.metroCamera)G.R3.metroCamera(CAM);
     R.render(SC, CAM);
     fpsTune();
   };

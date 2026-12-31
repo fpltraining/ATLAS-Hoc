@@ -2144,6 +2144,11 @@ var G = window.G || (window.G = {});
   };
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   R3.drawPlayer = function (c, px, pz, moving, edir, dt, hidden) {
+    if(metro&&metro.trip){
+      var trip=metro.trip,elapsed=performance.now()-(trip.exit||trip.start);
+      moving=trip.exit?elapsed<1400:elapsed>380&&elapsed<1680;
+      c.sp=1.2;
+    }
     if(c.board)advanceBoard(c,dt);
     var dx = px - c.x, dz = pz - c.z, dd = Math.sqrt(dx * dx + dz * dz), v = dt > 0 ? dd / dt : 0;
     c.sp += (Math.min(v, 5) - c.sp) * (1 - Math.exp(-dt * 12));
@@ -2947,6 +2952,7 @@ var G = window.G || (window.G = {});
   var CROWD = 0, STEPT = 0;
   R3.crowd = function () { return CROWD; };
   function updateWalk(dt, FX, FZ) {
+    var n=0,best=null,bd=25,wet=G.weather&&G.weather()==='rain';
     var stops = [[320, 598], [620, 630], [790, 198], [960, 500], [1120, 692], [780, 800]];
     WALK.forEach(function (w) {
       var pdx = FX - w.x, pdz = FZ - w.z, d2 = pdx * pdx + pdz * pdz, near = d2 < 1.6, sp = w.speed * (wet ? 2.1 : 1);
@@ -2971,12 +2977,14 @@ var G = window.G || (window.G = {});
           }
           var len = Math.hypot(ax, az) || 1;
           if (el < 0.08) { w.goal = null; w.wait = 1 + Math.random() * 3; w.moving = false; }
-        else if (!A.tryMove(w, ax / len, az / len, Math.min(el, w.speed * dt))) { w.detour = true; w.goal = null; w.wait = 0.3; w.moving = false; }
+        else if (!A.tryMove(w, ax / len, az / len, Math.min(el, sp * dt))) { w.detour = true; w.goal = null; w.wait = 0.3; w.moving = false; }
         else { w.moving = true; w.want = Math.atan2(ax, az); }
       }
       w.g.position.set(w.x, 0, w.z); w.blob.position.set(w.x, 0.012, w.z);
       play(w, w.moving ? 'walk' : w.base0 || 'idle');
-      if (w.acts.walk) w.acts.walk.timeScale = w.tempo * w.speed / 1.1;
+      if(d2<81)n++;
+      if(w.moving&&d2<bd){best=w;bd=d2;}
+      if (w.acts.walk) w.acts.walk.timeScale = w.tempo * sp / 1.1;
     });
     for (var i = 0; i < CHARS.length; i++) { var c = CHARS[i]; if (c.npc) { var cx = FX - c.x, cz = FZ - c.z; if (cx * cx + cz * cz < 81) n++; } }
     CROWD = n;
@@ -3078,24 +3086,91 @@ var G = window.G || (window.G = {});
     metro={curve:curve,length:length,dist:0,cars:[]};
     for(i=0;i<6;i++){
       var g=new T.Group(),box=parts(g);
-      box(0,.19,0,1.42,.38,3.9,0xdadfe2);
-      box(0,.42,0,1.45,.14,3.93,color);
-      box(0,.88,0,1.41,.8,3.86,0x183349);
-      box(0,1.36,0,1.45,.17,3.9,0xf1f4fa);
-      box(0,1.48,0,.94,.1,2.26,0x829ba3);
-      for(var k=-2;k<=2;k++)box(0,.88,k*.75,1.43,.8,.08,0xdce2e5);
+      box(0,.075,0,1.55,.15,3.9,0x35485c);
+      box(-.74,1.09,0,.05,1.91,3.9,0x19354d);
+      box(0,2.13,0,1.55,.18,3.9,0xdbe4ed);
+      box(0,2.27,0,1,.11,2.26,0x829ba3);
       [-1,1].forEach(function(s){
-        box(s*.71,.74,-.76,.03,1.11,.55,color);
-        box(s*.73,.93,-.76,.02,.52,.42,0x26445b);
-        box(s*.48,.31,1.96,.27,.11,.04,0xfff2be);
+        box(0,1.09,s*1.93,1.5,1.91,.04,0x214158);
+        box(0,.43,s*1.95,1.5,.5,.04,0xe2e7ea);
+        box(.74,.43,s*1.21,.05,.61,1.45,0xdadfe2);
+        box(.74,.8,s*1.21,.05,.15,1.45,color);
+        box(.74,1.46,s*1.21,.05,1.17,1.45,0x183349);
+        box(.75,1.46,s*1.21,.05,1.17,.065,0xc5cfd9);
+        box(s*.48,.48,1.98,.27,.11,.04,0xfff2be);
+        var door=new T.Group(),panel=parts(door);
+        panel(0,1.1,0,.06,1.92,.5,color);
+        panel(.04,1.49,0,.025,.81,.37,0x26445b);
+        panel.finish().castShadow=false;door.position.set(.8,0,s*.25);g.add(door);
       });
       box.finish().castShadow=false;A.SC.add(g);metro.cars.push(g);
     }
+    metro.stops=[];
+    if(G.metroStops)G.metroStops().forEach(function(s){
+      var d=G.WORLD3D[s.scene];if(!d)return;
+      var x=d.ox+s.x,y=d.oy+s.y;
+      if(s.scene!=='newtown_zh'){
+      var gate=holder(x,y-38,0),b=parts(gate);
+      [-1,1].forEach(function(side){b(side*1.13,1.26,0,.14,2.52,.32,0x334657);});
+      b(0,2.5,0,2.6,.42,.52,color);b(0,2.26,0,2.3,.045,.47,0xffedb2);
+      b(.76,.63,0,.48,1.26,.4,0x35495e);b(.76,.97,.21,.39,.39,.03,0x85eedc);
+      b(.76,.6,.21,.28,.06,.04,0x151c20);b.finish();
+      A.plate(s.name,x,y,{a:1});
+      }
+      var target=new T.Vector3(x*u,5.7,y*u);
+      // Assign each district to its own stretch of perimeter.
+      if(s.scene==='campus_en'||s.scene==='oldtown_zh')target.z=z1;
+      else if(s.scene==='center_zh'||s.scene==='home_en')target.x=x0;
+      else if(s.scene==='street_en')target.x=x1;
+      else target.z=z0;
+      var best=Infinity,t=0;
+      for(var j=0;j<count;j++){
+        var dist=curve.getPointAt(j/count).distanceToSquared(target);
+        if(dist<best){best=dist;t=j/count;}
+      }
+      metro.stops[s.index]=t*length;
+      var platform=new T.Group(),v=curve.getTangentAt(t),deck=parts(platform);
+      platform.scale.x=-1;platform.position.copy(curve.getPointAt(t));platform.rotation.y=Math.atan2(v.x,v.z);
+      deck(-2,0,0,2.25,.28,14,0xabb5bf);deck(-1,.15,0,.12,.025,14,0xffc253);
+      [-5,5].forEach(function(z){deck(-2.9,1.27,z,.11,2.56,.11,color);deck(-2,-2.9,z,.38,5.6,.45,0x8999a5);});
+      deck(-2,2.7,0,2.32,.14,13,color);deck.finish();A.SC.add(platform);
+    });
     moveMetro(0);
+  };
+  R3.startMetro=function(from,to){
+    var m=metro;if(!m||m.trip||!isFinite(m.stops[from]+m.stops[to])||from===to)return null;
+    var distance=(m.stops[to]-m.stops[from]+m.length)%m.length;
+    m.trip={start:performance.now(),duration:Math.min(13500,5200+distance*48),origin:m.stops[from]+4.42,distance:distance};
+    moveMetro(0);return m.trip;
+  };
+  R3.exitMetro=function(){if(metro&&metro.trip)metro.trip.exit=performance.now();};
+  R3.endMetro=function(){
+    if(!metro)return;
+    metro.trip=null;metro.cars[1].children[0].position.z=-.25;metro.cars[1].children[1].position.z=.25;
+  };
+  R3.metroCamera=function(cam){
+    if(!metro||!metro.trip)return;
+    var car=metro.cars[1],v=car.position,a=car.rotation.y;
+    var trip=metro.trip,ms=performance.now()-trip.start,exit=trip.exit;
+    var f=exit?easeRide((performance.now()-exit)/1400):1-easeRide((ms-380)/1300);
+    var opening=exit?1-easeRide((performance.now()-exit-1280)/400):Math.min(easeRide(ms/320),1-easeRide((ms-1660)/350))+easeRide((ms-trip.duration+380)/380);
+    car.children[0].position.z=-.25-.49*opening;car.children[1].position.z=.25+.49*opening;
+    if(ME&&ME.g){
+      ME.blob.visible=false;ME.g.visible=f>.01;
+      ME.g.position.set(v.x+(f*1.83+.08)*Math.cos(a),v.y+.15,v.z-(f*1.83+.08)*Math.sin(a));
+      ME.g.rotation.y=a+(exit?1:-1)*Math.PI/2;
+    }
+    var radius=cam.aspect<1?11:8;
+    cam.position.set(v.x+radius*Math.cos(a)-3*Math.sin(a),v.y+2.25,v.z-radius*Math.sin(a)-3*Math.cos(a));
+    cam.lookAt(v.x,v.y+.45,v.z);
   };
   function moveMetro(dt){
     if(!metro)return;
     var m=metro;m.dist=(m.dist+dt*5.3)%m.length;
+    if(m.trip){
+      var a=m.trip,t=Math.max(0,Math.min(1,(performance.now()-a.start-2050)/(a.duration-2500)));
+      m.dist=(a.origin+a.distance*t*t*(3-2*t))%m.length;
+    }
     m.cars.forEach(function(g,i){
       var t=(m.dist+m.length-(i%3)*4.42)/m.length+Math.floor(i/3)*.5;
       g.position.copy(m.curve.getPointAt(t%1));

@@ -40,6 +40,78 @@ var G = window.G || (window.G = {});
     w.owned=w.owned||{}; w.installed=w.installed||{};
     return w;
   }
+  // Local street entrances, in clockwise order around the elevated line.
+  var routes={
+    en:[['campus_en',675,751,'Đại học H','University'],['home_en',427,680,'Maple','Maple'],['river_en',300,505,'Bờ sông Willow','Willow River'],['city_en',768,690,'Trung tâm','Central'],['street_en',205,380,'Phố mua sắm','Shopping Street']],
+    zh:[['oldtown_zh',503,375,'Phố cổ','古镇'],['center_zh',795,735,'Học viện Hán ngữ','汉语学院'],['newtown_zh',765,389,'Khu mới','新区']]
+  };
+  G.metroStops=function(){
+    return routes[G.lang()==='zh'?'zh':'en'].map(function(v,i){
+      return {kind:'metro',scene:v[0],x:v[1],y:v[2],name:'Ga '+v[3],local:v[4],index:i,label:'Vào ga '+v[3]};
+    });
+  };
+  G.metroStop=function(id){return G.metroStops().filter(function(s){return s.scene===id;})[0];};
+  G.openMetro=function(id){
+    var from=G.metroStop(id),pos=G.debugState(),lang=G.lang(),zh=lang==='zh';
+    if(!from||pos.scene!==id||Math.hypot(pos.x-from.x,pos.y-from.y)>86||document.querySelector('.h-dialog[open]'))return;
+    if(G.R3&&G.R3.bikeOn()){G.toast('Xuống xe trước khi vào ga nhé.');return;}
+    var w=wallet(),book=w.metro||(w.metro={}),pass=book[lang]||(book[lang]={}),price=pass.used?2:0;
+    var dlg=el('dialog.h-dialog.hw-metro',{'aria-label':'Tàu điện'}),stage='',timer;
+    var stops=G.metroStops(),line=zh?'Trường Lạc · 地铁':'Brightford · Metro';
+    function button(text,act){return el('button',{onclick:act},text);}
+    function show(state,title,hint){
+      stage=state;dlg.textContent='';dlg.classList.toggle('travelling',state==='moving'||state==='arrived');
+      dlg.appendChild(el('small',line));dlg.appendChild(el('h2',title));dlg.appendChild(el('p',hint));
+    }
+    function exit(){if(stage!=='moving'&&stage!=='arrived')dlg.close();}
+    function platform(){
+      show('platform',from.name,'Vé một lượt đã sẵn sàng. Bạn có thể giữ vé để đi sau.');
+      dlg.appendChild(button('Lên tàu',choose));dlg.appendChild(button('Giữ vé và ra phố',exit));
+    }
+    function choose(){
+      show('onboard','Bạn muốn xuống ga nào?',zh?'下一站 · Chọn ga đến':'Next stop · Chọn ga đến');
+      for(var i=1;i<stops.length;i++){
+        (function(to){dlg.appendChild(button(to.name+' · '+to.local,function(){travel(to);}));})(stops[(from.index+i)%stops.length]);
+      }
+      dlg.appendChild(button('Trở lại sân ga',platform));
+    }
+    function travel(to){
+      if(stage!=='onboard'||!pass.valid||G.lang()!==lang)return;
+      var trip=G.R3&&G.R3.startMetro&&G.R3.startMetro(from.index,to.index);
+      if(!trip){G.toast('Tàu chưa sẵn sàng. Vé của bạn vẫn còn.');return;}
+      show('moving',from.name+' → '+to.name,zh?'请站稳 · Vui lòng đứng vững':'Please hold on · Vui lòng vịn tay.');
+      var bar=el('progress',{max:1,value:0});dlg.appendChild(bar);
+      timer=setInterval(function(){
+        bar.value=Math.min(1,(performance.now()-trip.start)/trip.duration);
+        if(bar.value<1)return;
+        clearInterval(timer);
+        show('arrived',to.name+' · '+to.local,zh?'请小心站台间隙 · Chú ý khe hở sân ga.':'Mind the gap · Chú ý khe hở sân ga.');
+        dlg.appendChild(button('Xuống tàu',function(){
+          if(stage!=='arrived')return;
+          show('moving','Đang xuống tàu',to.name);
+          G.R3.exitMetro();
+          setTimeout(function(){
+          stage='done';G.R3.endMetro();dlg.close();
+          pass.valid=false;pass.used=true;
+          G.enterScene(to.scene,{x:to.x,y:to.y+15,dir:'down'});G.save();G.toast('Đã đến '+to.name);
+          },1700);
+        }));
+      },80);
+    }
+    dlg.addEventListener('cancel',function(e){if(stage==='moving'||stage==='arrived')e.preventDefault();});
+    dlg.addEventListener('close',function(){clearInterval(timer);dlg.remove();});
+    if(pass.valid)platform();
+    else{
+      show('ticket',from.name+' · '+from.local,(price?'Vé một lượt · 2 xu':'Miễn phí chuyến đầu tiên')+' · Bạn có '+w.coins+' xu');
+      var buy=button(price?'Mua vé · 2 xu':'Nhận vé miễn phí',function(){
+        if(stage!=='ticket'||w.coins<price)return;
+        w.coins-=price;pass.valid=true;G.save();platform();
+      });
+      if(w.coins<price){buy.disabled=true;buy.textContent='Chưa đủ xu · Làm thêm để mua vé';}
+      dlg.appendChild(buy);dlg.appendChild(button('Ra phố',exit));
+    }
+    document.body.appendChild(dlg);dlg.showModal();
+  };
   function refreshMusic() {
     sound.textContent = G.musicOn() ? (G.mixLevel('music')?'♫ Nhạc bật':'♫ Nhạc 0%') : '♫ Bật nhạc';
     sound.setAttribute('aria-pressed', String(G.musicOn()));

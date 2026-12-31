@@ -65,7 +65,7 @@ var G = window.G || (window.G = {});
     var image=document.createElement('img'), base='assets/arrival_'+lang+'_';
     image.className='city-strip '+lang;
     image.alt='';
-    image.sizes='(max-width: 800px) 100vw, 52vw';
+    image.sizes='100vw';
     image.srcset=base+'480.webp 480w, '+base+'800.webp 800w, '+base+'1254.webp 1254w';
     image.src=base+'800.webp';
     root.insertBefore(image,box);

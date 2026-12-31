@@ -318,6 +318,8 @@ var G = window.G || (window.G = {});
   };
   function triggers() {
     var list = [];
+    var station=mode3d&&G.metroStop&&G.metroStop(sceneId);
+    if(station)list.push({x:station.x,y:station.y,r:75,label:station.label,act:function(){G.openMetro(station.scene);}});
     if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:1050,y:901,r:104,label:'Vào căng tin',act:canteenGate});
     if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:486,y:901,r:104,label:'Vào thư viện',act:libraryGate});
     if(scene.kind==='hall'&&scene.floor===1&&indoor3)list.push({x:242,y:901,r:96,label:'Sân bóng rổ',act:courtGate});
@@ -417,6 +419,7 @@ var G = window.G || (window.G = {});
   }
   var campusEntry;
   function useBuilding(b) {
+    if(b.id==='metro'&&mode3d&&G.openMetro){G.openMetro(sceneId);return;}
     if (kidOn() && kidBuilding(b)) return;
     if (b.venue) { G.visitVenue(b.venue); return; }
     if (b.shuttle) { startShuttle(b.shuttle); return; }
@@ -1606,8 +1609,10 @@ var G = window.G || (window.G = {});
     else if (scene && scene.kind === 'city') ids.push(sceneId);
     ids.forEach(function (id) {
       var sc = G.SCENES[id];
+      var station=mode3d&&G.metroStop&&G.metroStop(id);
+      if(station)out.push(station);
       (sc.buildings || []).forEach(function (b) {
-        if (b.ride || b.shuttle) return;
+        if (b.ride || b.shuttle || (mode3d&&b.id==='metro'&&station)) return;
         out.push({ life:b.life,scene: id, x: b.x, y: b.y + 18, name: b.home ? (G.lang && G.lang() === 'zh' ? 'Nhà mình 我家' : 'Nhà mình') : b.name, venue:b.venue,kind: b.home ? 'home' : b.id, label: b.home ? null : 'Vào ' + b.name });
       });
       ((G.PEOPLE && G.PEOPLE[id]) || []).forEach(function (o) {
@@ -1671,7 +1676,7 @@ var G = window.G || (window.G = {});
   G.navNow = function () { return nav; };
   G.navTo = function (p,fromMap) {
     if (!p || riding === 'go' || riding === 'wait' || seat) return false;
-    questWalk = false; nav = { vehicle:!!p.vehicle, venue:fromMap && p.venue ? p.kind : '', scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
+    questWalk = false; nav = { metro:p.kind==='metro',vehicle:!!p.vehicle, venue:fromMap && p.venue ? p.kind : '', scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
     if (!navGo()) { G.toast('Chưa tìm được đường tới ' + p.name + '.'); return false; }
     G.kaiSay('Đang đi tới ' + p.name + '. Kéo cần điều khiển là dừng lại.');
     return true;
@@ -1692,6 +1697,7 @@ var G = window.G || (window.G = {});
   function navArrive() {
     if (!nav) return;
     var n = nav; nav = null; navUi();
+    if(n.metro && sceneId===n.scene && Math.hypot(P.x-n.x,P.y-n.y)<=82){G.openMetro(n.scene);return;}
     if(n.venue && sceneId===n.scene && Math.hypot(P.x-n.x,P.y-n.y)<=82){
       var door=bld(n.venue);
       if (door && door.venue) {

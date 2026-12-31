@@ -2005,12 +2005,12 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 .city-strip.zh{background-image:url(../assets/portal_zh.webp)}
 @media(max-width:760px){#placement.pl-start .city-scene:after{background:linear-gradient(transparent 15%,#050e21a6 40%,#050e21fa)}}
 
-/* City arrival */
-#placement:has(.city-strip){display:grid!important;grid-template-columns:52% 48%;background:#f3f7fa;align-items:center}
+/* City arrival: a single backdrop behind the study panel. */
+#placement:has(.city-strip){isolation:isolate;background:#c3d1da;padding:clamp(20px,5vh,64px) 5vw;box-sizing:border-box;display:flex!important;flex-direction:column}
 #placement:has(.city-strip)[style*="display: none"]{display:none!important}
-#placement .city-strip{background:none;border-radius:0;height:100%;min-height:0;object-fit:cover;object-position:36% 35%;position:absolute;inset:0;width:52%}
-#placement .city-strip.zh{object-position:50% 42%}
-#placement:has(.city-strip) .pl-wrap{grid-column:2;box-sizing:border-box;width:100%;max-width:880px;padding:clamp(24px,4vw,76px);margin:auto;gap:clamp(16px,2.6vh,34px);--ink:#132e40;--faint:#405970;--jade:#126857;--coral:#99421c;color:var(--ink)}
+#placement .city-strip{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:40% 34%;z-index:-1;border-radius:0;background:none}
+#placement .city-strip.zh{object-position:center 44%}
+#placement:has(.city-strip) .pl-wrap{box-sizing:border-box;width:min(100%,clamp(555px,45vw,850px));flex:none;margin:auto 0 auto auto;padding:clamp(24px,2.65vw,54px);gap:clamp(14px,2.2vh,28px);background:rgba(248,252,254,.94);border-radius:32px;border:1px solid #fff;box-shadow:0 22px 68px #102c4652;--ink:#132e40;--faint:#405970;--jade:#126857;--coral:#99421c;color:var(--ink)}
 #placement:has(.city-strip) h1{font-size:clamp(27px,2.25vw,46px);line-height:1.16;margin:10px 0}
 #placement:has(.city-strip) .pl-whos{gap:clamp(12px,1.8vh,22px)}
 #placement:has(.city-strip) .pl-who{padding:clamp(17px,1.5vw,30px);border-radius:20px}
@@ -2022,9 +2022,22 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 #placement:has(.city-strip) .pl-who span{color:#36516a}
 #placement:has(.city-strip) .kicker{color:#14665e}
 @media(max-width:800px){
- #placement:has(.city-strip){grid-template-columns:100%;grid-template-rows:clamp(140px,26svh,290px) auto;align-content:start}
- #placement .city-strip{position:static;width:100%;object-position:50% 33%}
- #placement:has(.city-strip) .pl-wrap{grid-column:1;padding:20px 16px max(24px,env(safe-area-inset-bottom));gap:14px;background:#f3f7fa;border-radius:24px 24px 0 0;position:relative;margin-top:-20px}
- #placement:has(.city-strip) .pl-who{padding:15px}
+ #placement:has(.city-strip){padding:clamp(72px,20svh,250px) 12px max(16px,env(safe-area-inset-bottom))}
+ #placement:has(.city-strip) .pl-wrap{padding:20px 16px;gap:12px;border-radius:24px;margin:auto}
+ #placement:has(.city-strip) .pl-who{padding:14px}
+ #placement .city-strip{object-position:15% center}
 }
-
+@media(max-height:500px){#placement:has(.city-strip){padding:12px 3vw}}
+dialog.h-dialog.hw-metro{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(460px,94vw);height:fit-content;max-height:90dvh;overflow:auto;border:1px solid #7996ae;border-radius:24px;padding:24px;color:#f4fbff;background:#0d2438;box-shadow:0 12px 42px #04172d66}
+dialog.hw-metro[open]{display:block}
+dialog.hw-metro::backdrop{background:#02142577}
+dialog.hw-metro small{font-weight:750;color:#8ae7d7;letter-spacing:.08em;text-transform:uppercase}
+dialog.hw-metro h2{font-size:23px;margin:12px 0 6px;color:white}
+dialog.hw-metro p{line-height:1.5;color:#c4d9e7;margin:8px 0 18px}
+dialog.hw-metro button{display:block;width:100%;min-height:48px;padding:10px 14px;background:#20405a;color:white;border:1px solid #496882;border-radius:13px;margin:9px 0 0;font:inherit;font-weight:650}
+dialog.hw-metro button:first-of-type{background:#9bf0df;color:#092836}
+dialog.hw-metro button:disabled{opacity:.6}
+dialog.hw-metro.travelling{top:auto;bottom:max(12px,env(safe-area-inset-bottom));padding:15px 20px}
+dialog.hw-metro.travelling::backdrop{background:transparent}
+dialog.hw-metro progress{width:100%;accent-color:#8ae7d7}
+body:has(.hw-metro.travelling[open]) #play > :not(#world3d){visibility:hidden!important}
