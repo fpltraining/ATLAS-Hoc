@@ -65,6 +65,86 @@
       "file": "en/course.json",
       "find": "some cho câu khẳng định. any cho câu hỏi và phủ định. many cho đếm được, much cho không đếm được.",
       "to": "many + danh từ đếm được số nhiều; much + danh từ không đếm được. some hay dùng trong câu khẳng định; any thường gặp trong câu hỏi/phủ định. Nhưng some cũng dùng trong lời mời/đề nghị; any dùng khi nghĩa là 'bất kỳ'."
+    },
+    {
+      "file": "en/course.json",
+      "find": "in + tháng, năm, buổi. on + ngày, thứ. at + giờ chính xác.",
+      "to": "in + tháng, năm, buổi (in the morning; nhưng at night). on + ngày/thứ. at + giờ hoặc mốc cụ thể (at seven, at noon)."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Quá khứ đơn: việc đã xong, có mốc thời gian rõ (yesterday, in 2019, last week).",
+      "to": "Quá khứ đơn: việc đã kết thúc trong quá khứ; thường nêu mốc đã kết thúc (yesterday, in 2019, last week)."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Hiện tại hoàn thành: việc còn dính tới hiện tại, không nói rõ lúc nào.",
+      "to": "Hiện tại hoàn thành: việc quá khứ có liên hệ với hiện tại; thường không nêu thời điểm quá khứ đã kết thúc, nhưng có thể nói khoảng thời gian hoặc trải nghiệm."
+    },
+    {
+      "file": "en/course.json",
+      "find": "will: quyết định ngay lúc nói, dự đoán không căn cứ.",
+      "to": "will: quyết định ngay lúc nói, lời hứa, ý kiến hoặc dự đoán về tương lai."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Sau \\\"if\\\" KHÔNG dùng will.",
+      "to": "Trong câu điều kiện loại 1 thông thường, mệnh đề if dùng hiện tại đơn, không dùng will chỉ để nói về tương lai: If it rains, we'll stay home."
+    },
+    {
+      "file": "en/course.json",
+      "find": "If + quá khứ đơn, would + V. Giả định trái hiện tại.",
+      "to": "If + quá khứ đơn, would + V: giả định ít có khả năng hoặc trái với hiện tại/tương lai."
+    },
+    {
+      "file": "en/course.json",
+      "find": "wish + would: khó chịu vì thói quen của người khác.",
+      "to": "wish + would: mong một hành vi lặp lại hoặc tình huống ngoài tầm kiểm soát thay đổi; thường thể hiện sự khó chịu."
+    },
+    {
+      "file": "en/course.json",
+      "find": "hoặc muốn tránh nói ra.",
+      "to": "hoặc muốn tập trung vào hành động/kết quả thay vì người thực hiện."
+    },
+    {
+      "file": "en/course.json",
+      "find": "dùng khi đưa tin chưa xác thực.",
+      "to": "dùng để tường thuật điều người ta nói hoặc tin; cấu trúc này tự nó không xác nhận thông tin đúng hay sai."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Sau giới từ luôn là V-ing.",
+      "to": "Sau giới từ, nếu theo sau bằng động từ thì dùng V-ing."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Trong tiếng Anh học thuật, khẳng định tuyệt đối bị coi là thiếu cẩn trọng.",
+      "to": "Trong văn học thuật, dùng rào đón khi bằng chứng còn giới hạn hoặc nhận định có ngoại lệ; tránh khẳng định tuyệt đối khi chưa đủ căn cứ."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Sau suggest, recommend, insist, demand, essential, important — dùng động từ nguyên mẫu, không chia.",
+      "to": "Trong mệnh đề that nêu đề xuất hoặc yêu cầu, suggest/recommend/demand và essential/important thường đi với động từ nguyên mẫu: They suggested that he go. Với insist, nghĩa 'khẳng định' có thể dùng câu kể bình thường; nghĩa 'yêu cầu' dùng dạng nguyên mẫu."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Tiếng Việt phát âm đều từng tiếng — đây là lý do người Việt nói tiếng Anh nghe phẳng.",
+      "to": "Tiếng Việt dùng thanh điệu để phân biệt nghĩa; tiếng Anh còn dùng trọng âm câu để làm nổi bật thông tin. Hai hệ thống này không trùng nhau."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Viết email công việc bằng giọng thân mật là lỗi nghề nghiệp, không phải lỗi ngữ pháp.",
+      "to": "Email công việc cần hợp người nhận và mục đích; giọng thân mật có thể phù hợp với đồng nghiệp quen."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Cùng một phrasal verb có nghĩa đen và nghĩa bóng rất khác nhau.",
+      "to": "Một phrasal verb có thể mang nghĩa đen hoặc nghĩa thành ngữ; xem ngữ cảnh để phân biệt."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Chỉ dùng khi đã nghe người bản xứ dùng trong đúng tình huống đó.",
+      "to": "Học nghĩa, sắc thái và mức độ trang trọng; ưu tiên thành ngữ thông dụng, đúng ngữ cảnh."
     }
   ]
 }

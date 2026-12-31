@@ -1,11 +1,13 @@
 // Rà cấu trúc toàn bộ giáo trình tiếng Anh trong game, không chỉ một tầng.
 import { loadGame, ok, eq, done } from './harness.mjs';
+import { readFileSync } from 'node:fs';
 
 const G = loadGame([
   'js/util.js', 'js/save.js', 'data/en_found.js', 'data/en_a1.js', 'data/en_a1_more.js',
   'data/en_a1_extra.js', 'data/en_a2.js', 'data/en_a2_more.js', 'data/en_b1.js', 'data/en_b1_more.js'
 ]);
 const rooms = Object.values(G.ROOMS).filter((r) => r && r.lang === 'en' && Array.isArray(r.items) && r.items.length);
+const course = JSON.parse(readFileSync(new URL('../../data/en/course.json', import.meta.url), 'utf8'));
 const incomplete = [], repeatedInRoom = [], grammarMissing = [];
 let total = 0, core = 0, grammarExamples = 0;
 for (const r of rooms) {
@@ -36,5 +38,11 @@ ok('đã có ví dụ khác nhau cho hai cách dùng của when và wait for',
 ok('giải thích a/an dựa vào âm đọc và có trường hợp ngoại lệ', /âm đọc/.test(G.ROOMS['en-n-03'].gram.b) && /a university/.test(G.ROOMS['en-n-03'].gram.b));
 ok('giải thích câu hỏi có trường hợp who làm chủ ngữ', /Who called you\?/.test(G.ROOMS['en-n-25'].gram.b));
 ok('giải thích danh từ không đếm được có nói rõ từ đổi nghĩa', /three times/.test(G.ROOMS['en-n-26'].gram.b));
+ok('B2 phân biệt thì hoàn thành với mốc quá khứ đã kết thúc', /đã kết thúc/.test(course.gramB2[0].b));
+ok('B2 không mô tả will là dự đoán vô căn cứ', /lời hứa/.test(course.gramB2[4].b) && /dự đoán về tương lai/.test(course.gramB2[4].b));
+ok('B2 giới hạn quy tắc if/will ở cách dùng điều kiện thông thường', /thông thường/.test(course.gramB2[6].b));
+ok('C1 nói rõ cách dùng subjunctive tùy nghĩa của insist', /nghĩa 'khẳng định'/.test(course.gramC1[7].b));
+ok('C1 giải thích register theo người nhận và mục đích', /hợp người nhận và mục đích/.test(course.gramC1[9].b));
+ok('C1 phân biệt thanh điệu tiếng Việt với trọng âm câu tiếng Anh', /thanh điệu/.test(course.gramC1[8].b));
 ok('bài học có trên 3.500 mục từ và trên 500 ví dụ ngữ pháp đã dịch', total > 3500 && grammarExamples > 500);
 process.exitCode = done('Rà độ phủ giáo trình tiếng Anh');
