@@ -33,7 +33,7 @@ var G = window.G || (window.G = {});
     if (opts.pickLang) pickLang(); else if (opts.zhOnly) zhWho(); else if (opts.first) who(); else intro();
   };
   /* ---------- lần đầu mở app: chọn thứ tiếng trước (anh Han 30/12/2026: chưa chọn ngôn ngữ, chưa đo trình độ thì chưa có nhiệm vụ) ----------
-     Tiếng Anh → Ai đang học? (bé / mới bắt đầu / đã học) như cũ. Tiếng Trung → mới bắt đầu (vào phòng Phát âm) hoặc đo trình độ HSK. */
+     Tiếng Anh → Chọn cách học (bé / mới bắt đầu / đã học) như cũ. Tiếng Trung → mới bắt đầu (vào phòng Phát âm) hoặc đo trình độ HSK. */
   var LANGS = [['en', 'Tiếng Anh', 'Sống ở Brightford, một thành phố Mỹ: học ở trường, nói chuyện ở quán, đi khắp phố.'],
     ['zh', 'Tiếng Trung', 'Sống ở Trường Lạc trấn 长乐镇: pinyin và thanh điệu, viết chữ từng nét, nói chuyện ở quán trà, chợ, ga tàu.']];
   function pickLang() {
@@ -61,11 +61,20 @@ var G = window.G || (window.G = {});
     if (G.cloudReady && G.cloudReady() && !G.cloudUser())
       box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đăng nhập để học tiếp'));
   }
+  function arrival(lang) {
+    var image=document.createElement('img'), base='assets/arrival_'+lang+'_';
+    image.className='city-strip '+lang;
+    image.alt='';
+    image.sizes='(max-width: 800px) 100vw, 52vw';
+    image.srcset=base+'480.webp 480w, '+base+'800.webp 800w, '+base+'1254.webp 1254w';
+    image.src=base+'800.webp';
+    root.insertBefore(image,box);
+  }
   function zhWho() {
     screen();
     var b = backLang(); if (b) box.appendChild(b);
-    if (b) box.appendChild(G.el('div.city-strip.zh'));
-    head('Tiếng Trung · Trường Lạc trấn', 'Bạn đã biết tiếng Trung chưa?', 'Chọn một ô, app đưa bạn tới đúng bài.');
+    if (b) arrival('zh');
+    head('Tiếng Trung · Trường Lạc trấn', 'Bạn đã biết tiếng Trung chưa?', 'Chọn bài đầu tiên hoặc kiểm tra trình độ để tìm lớp phù hợp.');
     box.appendChild(G.el('div.pl-whos',
       G.el('button.big.pl-who', { onclick: function () {
         G.S.dauVao = { lv: 0, tv: 0, nghe: 0, doc: 0, noi: null, luc: G.vnNow(), ban: 2, zh: 1, tuChon: 1 };
@@ -88,8 +97,8 @@ var G = window.G || (window.G = {});
   function who() {
     screen();
     var bk = backLang(); if (bk) box.appendChild(bk);
-    if (opts.pickLang) box.appendChild(G.el('div.city-strip.en'));
-    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới Hello Worlds', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
+    if (opts.pickLang) arrival('en');
+    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới Hello Worlds', 'Chọn cách học', 'Bạn có thể đổi cách học bất cứ lúc nào ở Sảnh.');
     var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
     var zh=G.lang()==='zh';
     if(!opts.school&&!G.S.nhanVat&&!opts.pickLang){
@@ -116,9 +125,9 @@ var G = window.G || (window.G = {});
       return;
     }
     box.appendChild(G.el('div.pl-whos',
-      opt('seedling', 'Bắt đầu từ số 0', 'Chưa biết tiếng Anh? Bấm vào đây để bỏ qua kiểm tra. Bắt đầu từ H1, Buổi 1, có hướng dẫn bằng tiếng Việt.', function () { begin('moi'); }),
+      opt('seedling', 'Bắt đầu từ số 0', 'Vào thẳng buổi đầu tiên của lớp H1. Cô giáo hướng dẫn bằng tiếng Việt.', function () { begin('moi'); }),
       opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
-      opt('target', 'Kiểm tra trình độ của tôi', !opts.quick ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
+      opt('target', 'Kiểm tra trình độ của tôi', !opts.quick ? 'Dành 4–15 phút làm bài xếp lớp theo khung CEFR để học tiếp từ trình độ hiện tại.'
         : 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
     if (!opts.pickLang) cloudBtn();
   }

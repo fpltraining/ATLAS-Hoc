@@ -547,7 +547,13 @@ var G = window.G || (window.G = {});
     ['Chăn hồng phấn','decor','bed','bed',0xd48699,35],
     ['Chăn bạc hà','decor','bed','bed',0x6bb8a3,35],
     ['Tranh hoàng hôn','decor','art','art',0xe96335,30],
-    ['Tranh bình minh','decor','art','art',0xdcb247,30]
+    ['Tranh bình minh','decor','art','art',0xdcb247,30],
+    ['Xe đạp điện Pulse','bike','pulse','pulse',0x27bfae,215,2.75],
+    ['Xe đạp du lịch Trek','bike','tour','tour',0x365271,165,2.4],
+    ['Xe đạp giao hàng','bike','cargo','cargo',0xe59940,125,2.15],
+    ['Ô tô điện Nova','car','nova','nova',0x458cb6,480,3.3,'sedan'],
+    ['Crossover Alpine','car','alpine','alpine',0x37665e,550,3.25,'suv'],
+    ['GT Midnight','car','midnight','midnight',0x414970,610,3.55,'hatchback-sports']
   ];
   function vehicle(item){return item && (item[1]==='car'||item[1]==='bike');}
   G.personalVehicle=function(){

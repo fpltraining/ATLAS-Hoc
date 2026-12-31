@@ -591,6 +591,7 @@ var G = window.G || (window.G = {});
   }
   var LONG = 0;   // đường có nối ra đồng cỏ: xe chạy xa hơn, thưa hơn
   function buildCars() {
+    if(R3ON && G.R3.buildMetro)G.R3.buildMetro(DIST);
     if (R3ON) DIST.forEach(function (d) { if (G.R3.on(d)) G.R3.cars(d); });
     // khu có đường xe chạy: Phố mua sắm (Brightford) hoặc khu ghi "road" trong dữ liệu (Khu mới Trường Lạc trấn: làn, vạch qua đường, loại xe)
     var st = null; DIST.forEach(function (d) { if (!st && (d.s.road || d.id === 'street_en')) st = d; });
@@ -603,6 +604,8 @@ var G = window.G || (window.G = {});
     ]).filter(function (t) { return has(t.n + '_side.png'); });
     LANES = RD ? RD.lanes.map(function (l) { return { y: st.oy + l[0], dir: l[1] }; }) : [{ y: st.oy + 488, dir: -1 }, { y: st.oy + 622, dir: 1 }];
     CAR3 = R3ON && G.R3.on(st) && !!G.R3.carModel;
+    // 3D traffic does not depend on the legacy side-view sprite inventory.
+    if(CAR3)CAR_T=RD?RD.cars:[{v:190},{v:210},{v:180},{v:160}];
     X0 = st.ox + (RD ? RD.x0 : 30); X1 = st.ox + (RD ? RD.x1 : st.s.w - 30);
     var Cr = G.country && G.country();   // đường nối ra đồng cỏ: xe chạy tiếp ra tới chân trời rồi mới khuất
     ((Cr && Cr.roads) || []).forEach(function (r) { if (r.id !== st.id || !r.side) return; LONG = 1; if (r.side < 0) X0 = r.ax - G.COUNTRY.walk - 100; else X1 = r.ax + G.COUNTRY.walk + 100; });

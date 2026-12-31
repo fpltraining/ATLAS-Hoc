@@ -162,7 +162,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- dựng khu ---------- */
   R3.init = function (api) {
-    A = api; garage={}; lot=null; sight.value=new THREE.Vector4();
+    A = api; LANE=[];metro=null; garage={}; lot=null; sight.value=new THREE.Vector4();
     loader = new THREE.GLTFLoader();
     A.R.toneMapping = HQ ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     if (HQ) A.R.toneMappingExposure = 1.25;
@@ -231,11 +231,11 @@ var G = window.G || (window.G = {});
   // Shared box batches keep window bays and coach trim to one draw per material.
   function parts(root) {
     var rows=[];
-    function add(x,y,z,w,h,d,color){rows.push([x,y,z,w,h,d,color]);}
+    function add(x,y,z,w,h,d,color,yaw){rows.push([x,y,z,w,h,d,color,yaw]);}
     add.finish=function(){
       var T=THREE, m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.56,metalness:.12}),rows.length), obj=new T.Object3D();
       rows.forEach(function(v,i){
-        obj.position.set(v[0],v[1],v[2]);obj.scale.set(v[3],v[4],v[5]);obj.updateMatrix();
+        obj.rotation.y=v[7]||0;obj.position.set(v[0],v[1],v[2]);obj.scale.set(v[3],v[4],v[5]);obj.updateMatrix();
         m.setMatrixAt(i,obj.matrix);m.setColorAt(i,new T.Color(v[6]));
       });
       m.frustumCulled=false;m.castShadow=m.receiveShadow=true;root.add(m);return m;
@@ -2203,6 +2203,27 @@ var G = window.G || (window.G = {});
       else{parkVehicle(c);setCycle(c,false);}
     }else G.setBikeK(b.speed);
   }
+  function customCar(root,body,style,paint){
+    var size=new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()), trim=parts(root);
+    body.traverse(function(m){
+      if(m.isMesh&&m.name==='body'&&!Array.isArray(m.material)){
+        m.material=m.material.clone();
+        m.material.color.setHex(paint);m.material.emissive.setHex(0x10141a);
+      }
+    });
+    trim(0,size.y*.48,size.z*.5,.76,.035,.038,0xc5faff);
+    trim(0,size.y*.5,-size.z*.5,size.x*.78,.055,.04,0xe53436);
+    if(style==='alpine'){
+      [-1,1].forEach(function(s){trim(.39*s,size.y+.04,0,.055,.075,1.36,0x293440);});
+      trim(0,size.y+.15,0,.84,.18,1.18,0x434e59);
+    }else if(style==='midnight'){
+      [-1,1].forEach(function(s){trim(.38*s,size.y*.78,-1.27,.05,.25,.1,0x222632);});
+      trim(0,size.y*.9,-1.27,1.38,.045,.2,0x232637);
+    }else{
+      [-1,1].forEach(function(s){trim(s*size.x*.47,.28,0,.06,.05,1.6,0x59d6ee);});
+    }
+    trim.finish();
+  }
   function carDoor(b,body){
     var bounds=new THREE.Box3().setFromObject(body),size=bounds.getSize(new THREE.Vector3());
     b.halfWidth=size.x*.5;
@@ -2212,7 +2233,7 @@ var G = window.G || (window.G = {});
       var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:color,roughness:.43}));
       m.position.set(0,y,z);door.add(m);
     }
-    var paint=0x46576b;
+    var paint=b.paint||0x46576b;
     body.traverse(function(m){
       if(m.isMesh&&m.name==='body'&&m.material.map){
         var tex=m.material.map.image;
@@ -2407,9 +2428,11 @@ var G = window.G || (window.G = {});
     ME.g.add(bk.h);
     if(model && model[1]==='car'){
       bk.car=true;
-      glb('c/'+model[2]+'.glb',function(body){
+      glb('c/'+(model[7]||model[2])+'.glb',function(body){
         if(ME.bike!==bk)return;
         prep(body);fit(body,{w:model[2]==='van'?3.5:3.12});
+        if(model[7])bk.paint=model[4];
+        if(model[7]) customCar(bk.h,body,model[2],model[4]);
         carDoor(bk,body);bk.h.add(body);bk.ready=true;
       });
       return;
@@ -2426,7 +2449,22 @@ var G = window.G || (window.G = {});
       bk.h.add(o);
       if(model){
         var extras=parts(bk.h);
-        if(model[2]==='basket'){
+        if(model[2]==='pulse'){
+          extras(0,.47,.08,.095,.32,.135,0x24394b);
+          extras(0,.54,.15,.07,.04,.02,0x72efbd);
+          extras(0,.84,.59,.135,.075,.065,0xedfcff);
+        }else if(model[2]==='tour'){
+          extras(0,.69,-.58,.34,.035,.4,0x35414d);
+          [-1,1].forEach(function(side){
+            extras(side*.144,.535,-.61,.125,.29,.27,0x98613d);
+            extras(side*.144,.65,-.61,.14,.04,.28,0xf3bf77);
+          });
+        }else if(model[2]==='cargo'){
+          extras(0,.68,-.595,.38,.04,.35,0x263441);
+          extras(0,.82,-.595,.36,.26,.33,0xdd8632);
+          extras(0,.947,-.595,.38,.036,.35,0x253644);
+          extras(0,.81,-.765,.29,.05,.01,0xffefdb);
+        }else if(model[2]==='basket'){
           extras(0,.81,.57,.43,.035,.3,0x8c633b);
           for(var i=0;i<4;i++){
             [-1,1].forEach(function(sign){
@@ -3012,6 +3050,58 @@ var G = window.G || (window.G = {});
     glb(CAR_M[Math.floor(Math.random() * CAR_M.length)], function (o) { prep(o); fit(o, { w: 2.85 }); c.g.add(o); });
     CARS.push(c);
   }
+  // Elevated orbital line. All fixed segments share one instanced draw.
+  var metro=null;
+  R3.buildMetro=function(districts){
+    var T=THREE,u=A.U,x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+    districts.forEach(function(d){
+      x0=Math.min(x0,d.ox*u-5);x1=Math.max(x1,(d.ox+d.s.w)*u+5);
+      z0=Math.min(z0,d.oy*u-5);z1=Math.max(z1,(d.oy+d.s.h)*u+5);
+    });
+    if(!isFinite(x0+x1+z0+z1))return;
+    var radius=8,points=[],color=G.lang()==='zh'?0xad4034:0x147694;
+    [[x1-radius,z1-radius],[x0+radius,z1-radius],[x0+radius,z0+radius],[x1-radius,z0+radius]].forEach(function(c,j){
+      for(var i=0;i<=10;i++){
+        var angle=(j+i/10)*Math.PI/2;
+        points.push(new T.Vector3(c[0]+radius*Math.cos(angle),5.7,c[1]+radius*Math.sin(angle)));
+      }
+    });
+    var curve=new T.CatmullRomCurve3(points,true);curve.arcLengthDivisions=1200;
+    var length=curve.getLength(),count=Math.ceil(length/1.6),step=length/count;
+    var rail=parts(A.SC),i;
+    for(i=0;i<count;i++){
+      var p=curve.getPointAt(i/count),q=curve.getPointAt((i+1)/count);
+      rail((p.x+q.x)/2,5.48,(p.z+q.z)/2,1.85,.42,step+.21,0x8898a4,Math.atan2(q.x-p.x,q.z-p.z));
+      if(i%7===0)rail(p.x,2.65,p.z,.48,5.3,.56,0xaab4b7);
+    }
+    rail.finish().castShadow=false;
+    metro={curve:curve,length:length,dist:0,cars:[]};
+    for(i=0;i<6;i++){
+      var g=new T.Group(),box=parts(g);
+      box(0,.19,0,1.42,.38,3.9,0xdadfe2);
+      box(0,.42,0,1.45,.14,3.93,color);
+      box(0,.88,0,1.41,.8,3.86,0x183349);
+      box(0,1.36,0,1.45,.17,3.9,0xf1f4fa);
+      box(0,1.48,0,.94,.1,2.26,0x829ba3);
+      for(var k=-2;k<=2;k++)box(0,.88,k*.75,1.43,.8,.08,0xdce2e5);
+      [-1,1].forEach(function(s){
+        box(s*.71,.74,-.76,.03,1.11,.55,color);
+        box(s*.73,.93,-.76,.02,.52,.42,0x26445b);
+        box(s*.48,.31,1.96,.27,.11,.04,0xfff2be);
+      });
+      box.finish().castShadow=false;A.SC.add(g);metro.cars.push(g);
+    }
+    moveMetro(0);
+  };
+  function moveMetro(dt){
+    if(!metro)return;
+    var m=metro;m.dist=(m.dist+dt*5.3)%m.length;
+    m.cars.forEach(function(g,i){
+      var t=(m.dist+m.length-(i%3)*4.42)/m.length+Math.floor(i/3)*.5;
+      g.position.copy(m.curve.getPointAt(t%1));
+      var v=m.curve.getTangentAt(t%1);g.rotation.y=Math.atan2(v.x,v.z);
+    });
+  }
   R3.cars = function (d) {
     if (d.id !== 'home_en') return;
     lanes(d);
@@ -3100,7 +3190,7 @@ var G = window.G || (window.G = {});
     updateWalk(dt, FX, FZ);
     var parked=garage[current];
     if(parked&&parked.bk.car)peds.push({x:parked.x,z:parked.z,roadRadius:1.44});
-    updateCars(dt, FX, FZ, peds);
+    moveMetro(dt);updateCars(dt, FX, FZ, peds);
     for (var i = 0; i < CHARS.length; i++) {
       var c = CHARS[i];
       if(c.commuter&&!c.g.visible)continue;
