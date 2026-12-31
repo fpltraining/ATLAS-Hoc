@@ -26,6 +26,7 @@ var G = window.G || (window.G = {});
   var C_CLOTH = [0, 0xf0ece4, 0x2a2e38, 0x2a3a5a, 0x6aa8d8, 0x3aa8a0, 0x5a9a6a, 0xe8c050, 0xe0884c, 0xc0443c, 0xe8a0b4, 0x8a6040];
   var C_EYE = [0, 0x5a3828, 0x2a2a30, 0x3a7ad0, 0x3a9a6a, 0x7a8090, 0xc08a30, 0xc04a3a];
   function def(g) { return g === 'm' ? { g: 'm', toc: 'c', ao: 'c', quan: 'c', giay: 'c', mat: 'vui' } : { g: 'f', toc: 'a', ao: 'a', quan: 'a', giay: 'a', mat: 'vui' }; }
+  function ageStyle(n, age) { n.ageStyle = age || 'adult'; return n; }
   function can3d() {
     if (!(G.real3dOn && G.real3dOn() && G.need3d)) return false;
     if (GL === null) { try { var c = document.createElement('canvas'); GL = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { GL = false; } }

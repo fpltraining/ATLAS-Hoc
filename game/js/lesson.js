@@ -3,7 +3,7 @@
 var G = window.G || (window.G = {});
 
 (function () {
-  var panel, body, R = null, lang = 'en';
+  var panel, body, R = null, lang = 'en', lessonStartedAt = 0, lessonPhase = 'mở';
 
   G.lessonInit = function () {
     panel = document.getElementById('panel');
@@ -18,7 +18,15 @@ var G = window.G || (window.G = {});
     document.getElementById('panel-py').textContent = on ? 'Pinyin: hiện' : 'Pinyin: ẩn';
   }
 
-  function closePanel() { if(G.stopClassLine)G.stopClassLine();panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose(); }
+  function endLessonTrace() {
+    if (!lessonStartedAt) return;
+    if (G.track) G.track('buoi_dong', { phong: R && R.id || '', buoc: lessonPhase, giay: Math.max(0, Math.round((Date.now() - lessonStartedAt) / 1000)), qua: R && G.roomPassed && G.roomPassed(R.id) ? 1 : 0 });
+    lessonStartedAt = 0;
+  }
+  function closePanel() {
+    endLessonTrace();
+    if(G.stopClassLine)G.stopClassLine();panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose();
+  }
   G.closeLesson = closePanel;
 
   function guide(n){return {file:'sfx/co-giao/'+n+'.mp3'};}
@@ -75,7 +83,11 @@ var G = window.G || (window.G = {});
       G.el('div.lsub', sub || '')
     );
     G.pillTo(pill, step, 3, lastStep);
-    if (step !== lastStep) G.viewIn(body);
+    if (step !== lastStep) {
+      lessonPhase = ['học', 'luyện', 'kiểm tra'][step] || 'khác';
+      if (lessonStartedAt && G.track) G.track('buoi_buoc', { phong: R && R.id || '', buoc: lessonPhase });
+      G.viewIn(body);
+    }
     lastStep = step;
     return el;
   }
@@ -88,8 +100,15 @@ var G = window.G || (window.G = {});
   }
 
   G.openLesson = function (roomId) {
-    if (G.ROOMS[roomId] && G.ROOMS[roomId].group) { openGroup(G.ROOMS[roomId]); return; }
+    endLessonTrace();
+    if (G.ROOMS[roomId] && G.ROOMS[roomId].group) {
+      R = G.ROOMS[roomId]; lessonStartedAt = Date.now(); lessonPhase = 'chọn buổi';
+      if (G.track) G.track('buoi_mo', { phong: R.id, nhom: 1 });
+      openGroup(R); return;
+    }
     R = G.ROOMS[roomId];
+    lessonStartedAt = Date.now(); lessonPhase = 'mở';
+    if (G.track) G.track('buoi_mo', { phong: R.id, nhom: 0 });
     lang = R.lang;
     panel.className = 'panel open h-study ' + (lang === 'zh' ? 'h-zh' : 'h-en');
     document.getElementById('panel-title').textContent = R.title;

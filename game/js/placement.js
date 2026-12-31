@@ -14,6 +14,7 @@ var G = window.G || (window.G = {});
 
 (function () {
   var P, PARTS, root, box, done, opts, res, pi, nAsk, nRight, seen = {}, asked = [], lastPl = '', pronRes = null;
+  var assessmentStartedAt = 0, assessmentMode = '', assessmentDone = false;
 
   /* icon 3D cho từng phần (thay emoji đầu dòng) */
   var PIC = { tv: 'books', nghe: 'headphone', doc: 'book', gt: 'talk', noi: 'mic' };
@@ -22,6 +23,7 @@ var G = window.G || (window.G = {});
 
   G.openPlacement = function (cb, o) {
     P = G.PLACE_EN; done = cb; opts = o || {};
+    assessmentStartedAt = 0; assessmentMode = ''; assessmentDone = false;
     // kiểm tra nhanh (lần đầu mở app): chỉ phần Từ vựng, khoảng 3 phút; bài đầy đủ làm sau ở Sảnh
     PARTS = opts.quick ? P.parts.filter(function (p) { return p.id === 'tv'; }) : P.parts;
     root = document.getElementById('placement');
@@ -36,12 +38,18 @@ var G = window.G || (window.G = {});
     ['zh', 'Tiếng Trung', 'Sống ở Trường Lạc trấn 长乐镇: pinyin và thanh điệu, viết chữ từng nét, nói chuyện ở quán trà, chợ, ga tàu.']];
   function pickLang() {
     screen();
-    head('Chào mừng tới ConnectLife', 'Bạn muốn học tiếng gì?', 'Mỗi thứ tiếng là một thành phố riêng. Đổi lại được ở Cài đặt, không mất bài.');
-    box.appendChild(G.el('div.pl-whos', LANGS.map(function (l) {
-      return G.el('button.big.pl-who.pl-lang', { onclick: function () {
+    root.classList.add('pl-start');
+    head('CONNECTLIFE · HỌC BẰNG CÁCH SỐNG', 'Chọn thành phố bạn muốn bước vào', 'Mỗi ngôn ngữ có trường học, người dân và lộ trình riêng. Bạn đổi ngôn ngữ bất cứ lúc nào, tiến độ vẫn được giữ.');
+    box.appendChild(G.el('div.pl-start-points',
+      G.el('span', 'THÀNH PHỐ 3D'), G.el('span', 'HỌC CÙNG NGƯỜI DÂN'), G.el('span', 'LỘ TRÌNH THEO TRÌNH ĐỘ')));
+    box.appendChild(G.el('div.pl-whos.pl-lang-grid', LANGS.map(function (l) {
+      return G.el('button.big.pl-who.pl-lang', { 'aria-label': 'Học ' + l[1], onclick: function () {
         if (G.setLang) G.setLang(l[0]);
         if (l[0] === 'zh') { if (G.zhLoadDict) G.zhLoadDict(); zhWho(); } else who();
-      } }, G.el('b', l[1]), G.el('span', l[2]));
+      } },
+        G.el('span.pl-lang-mark' + (l[0] === 'zh' ? '.zh' : ''), l[0] === 'zh' ? '中' : 'EN'),
+        G.el('span.pl-lang-copy', G.el('small', l[0] === 'zh' ? 'TRƯỜNG LẠC TRẤN · 中文' : 'BRIGHTFORD · ENGLISH'), G.el('b', l[1]), G.el('span', l[2])),
+        G.el('span.pl-lang-arrow', 'Vào thành phố  ›'));
     })));
     cloudBtn();
   }
@@ -79,10 +87,10 @@ var G = window.G || (window.G = {});
     head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
     var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
     var zh=G.lang()==='zh';
-    if(!opts.school&&!G.S.nhanVat){
+    if(!opts.school&&!G.S.nhanVat&&!opts.pickLang){
       box.appendChild(G.el('button.btn.ghost',{onclick:function(){
         G.setLang(zh?'en':'zh');if(!zh&&G.zhLoadDict)G.zhLoadDict();who();
-      }},zh?'Chuyển sang tiếng Anh':'Học tiếng Trung'));
+      }},zh?'Đổi sang tiếng Anh':'Đổi sang tiếng Trung'));
     }
     if(zh){
       box.appendChild(G.el('h2','Tiếng Trung'));
@@ -143,12 +151,15 @@ var G = window.G || (window.G = {});
     }
   }
   function close() {
+    if (assessmentStartedAt && !assessmentDone && G.track) G.track('xep_lop_roi', { kieu: assessmentMode, giay: Math.max(0, Math.round((Date.now() - assessmentStartedAt) / 1000)) });
+    assessmentStartedAt = 0;
     root.style.display = 'none'; root.innerHTML = ''; G._placementOpen = false;
     if (G.hush) G.hush();
     if (done) done();
   }
   function screen() {
     root.innerHTML = '';
+    root.classList.remove('pl-start');
     box = G.el('div.pl-wrap');
     root.appendChild(box);
     root.scrollTop = 0;
@@ -160,6 +171,10 @@ var G = window.G || (window.G = {});
 
   /* ---------- màn mở đầu ---------- */
   function intro() {
+    if (!assessmentStartedAt) {
+      assessmentStartedAt = Date.now(); assessmentMode = opts.quick ? 'nhanh' : opts.school ? 'truong' : 'daydu';
+      if (G.track) G.track('xep_lop_bat_dau', { kieu: assessmentMode });
+    }
     screen();
     if (opts.quick) head(opts.first ? 'Bước 1/2 · khoảng 3 phút' : 'Khoảng 3 phút', 'Kiểm tra nhanh vốn từ', 'Chạm những từ bạn biết nghĩa, app xếp bạn vào đúng tầng để học ngay. Bài đầy đủ 4 kỹ năng (Nghe, Đọc, Giao tiếp, Nói) làm sau ở Sảnh để xếp chính xác hơn.');
     else head(opts.school ? 'Trường Anh ngữ · Bài xếp lớp' : opts.first ? 'Bước 1/2 · Bài xếp lớp' : opts.mandatory ? 'Bắt buộc trước khi học tiếp' : 'Làm lại để đo tiến bộ',
@@ -639,7 +654,8 @@ var G = window.G || (window.G = {});
     var floorWas = G.enFloorNow ? G.enFloorNow() : 1;
     var prev = G.S.dauVao;
     G.S.dauVao = rec;
-    if (G.track) G.track('dau_vao', { lv: rec.lv, tv: rec.tv, nhanh: rec.nhanh ? 1 : 0 });
+    assessmentDone = true;
+    if (G.track) G.track('dau_vao', { lv: rec.lv, tv: rec.tv, nhanh: rec.nhanh ? 1 : 0, giay: assessmentStartedAt ? Math.max(0, Math.round((Date.now() - assessmentStartedAt) / 1000)) : 0 });
     G.S.dauVaoLs = (G.S.dauVaoLs || []).concat([rec]).slice(-12);
     G.S.dauVaoDaHoi = asked.slice(0, 120);   // lần sau rút câu khác
     if (G.S.caiDat) delete G.S.caiDat.nghiaDapAn;   // để nghĩa đáp án tự bật/tắt theo trình độ mới

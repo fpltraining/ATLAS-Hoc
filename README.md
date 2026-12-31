@@ -116,16 +116,11 @@ node tools/apply-patches.mjs
 
 `merge-data.mjs` cũng tự gọi bước này ở cuối, nên dựng lại dữ liệu không làm mất bản sửa. Phiên âm tiếng Anh theo giọng Mỹ. Đổi dữ liệu xong thì tăng `VERSION` trong `sw.js` để máy người dùng tải bản mới.
 
-## Đăng nhập và đồng bộ (Supabase)
+## Cloudflare
 
-Mỗi người học một tài khoản (email + mật khẩu), tiến độ lưu lên Supabase nên đổi máy không mất. Nhiều người dùng chung một iPad cũng không lẫn dữ liệu: mỗi tài khoản có cơ sở dữ liệu riêng trên máy. Người đăng nhập đầu tiên trên một máy nhận luôn dữ liệu học đang có.
+Web, API, tài khoản, tiến độ, bảng hạng và dữ liệu ẩn danh chạy trên Cloudflare Workers + D1. Tài khoản mới dùng email và mật khẩu tối thiểu 8 ký tự. Mỗi tài khoản chỉ đọc/ghi bản lưu của chính mình; bản lưu theo giờ được giữ làm dự phòng. `wrangler.jsonc` liên kết Worker và database riêng `connectlife-town`; schema nằm ở `migrations/0001_connectlife.sql`.
 
-1. Trong dự án Supabase: SQL Editor → chạy `supabase/migrations/20261113_atlas_state.sql`.
-2. Authentication → Sign In / Providers → Email: bật. Muốn tạo tài khoản dùng ngay không cần bấm link xác nhận thì tắt "Confirm email".
-3. Authentication → URL Configuration: Site URL đặt bằng địa chỉ app trên GitHub Pages (link quên mật khẩu sẽ quay về đây).
-4. Điền `SUPABASE_URL` và `SUPABASE_ANON_KEY` trong `js/config.js`. Khoá anon là khoá công khai; bảng đã bật Row Level Security nên mỗi người chỉ đọc ghi được dữ liệu của mình.
-
-Để trống `js/config.js` thì app chạy như cũ, không đăng nhập. Thư viện `js/vendor/supabase-2.119.0.js` là bản UMD của supabase-js (MIT), để sẵn trong repo cho app mở được khi offline.
+Các tài khoản và mật khẩu cũ ở Supabase không được chuyển tự động. Người học đăng ký lại trên bản Cloudflare; tiến độ cũ có thể xuất từ Cài đặt trên máy cũ rồi nhập trên máy mới.
 
 ## Giọng đọc AI
 
@@ -142,12 +137,7 @@ Tên tệp là khoá của câu (`js/audiokey.js`), nên thêm bài mới chỉ 
 
 Mục Viết và Nói lại của tiếng Anh có nút **Chấm bằng AI**: Claude chấm bài, cho điểm, trình độ CEFR thể hiện, lỗi cần sửa kèm lý do bằng tiếng Việt, và một bản sửa gợi ý. Bài nói được trình duyệt chuyển thành chữ trước khi chấm, nên AI chấm từ vựng, ngữ pháp và ý, không chấm phát âm.
 
-Tính năng tắt sẵn. App là trang tĩnh nên khoá Claude không được để trong app; nó nằm trong hàm `supabase/functions/grade` chạy trên Supabase.
-
-1. Tạo dự án Supabase, cài Supabase CLI, chạy `supabase link` trong thư mục repo.
-2. `supabase secrets set ANTHROPIC_API_KEY=sk-ant-...`
-3. `supabase functions deploy grade`
-4. Trong app: Cài đặt → **Chấm bài bằng AI**, điền `https://<dự-án>.supabase.co/functions/v1/grade` và khoá anon của dự án.
+Tính năng cần cấu hình secret `ANTHROPIC_API_KEY` cho Worker bằng `wrangler secret put ANTHROPIC_API_KEY`. Khoá chỉ nằm phía máy chủ Cloudflare, không đưa vào giao diện game.
 
 Bài chỉ được gửi đi khi người học tự bấm nút. Hàm từ chối bài dài hơn 4.000 ký tự. Khoá anon là khoá công khai, ai có nó đều gọi được hàm, nên trước khi mở cho nhiều người dùng cần thêm đăng nhập hoặc giới hạn số lần chấm mỗi người để kiểm soát chi phí.
 

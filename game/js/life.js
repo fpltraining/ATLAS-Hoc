@@ -182,8 +182,8 @@ G.lifeBase = function (L) { var a = []; for (var i = 0; i < L.talks.length; i++)
   }
 
   /* ---------- Nói chuyện tự do với người dân bằng AI (anh Han 02/12/2026) ----------
-     Người dân mở lời bằng câu đầu của tình huống 1, người học nói (micro) hoặc gõ câu của mình, máy chủ (Claude, khoá nằm trên
-     Supabase) trả câu tiếp theo kèm nghĩa tiếng Việt, pinyin, câu sửa lỗi và hai câu gợi ý. Tối đa AI_TURNS lượt; hết lượt trong ngày
+     Người dân mở lời bằng câu đầu của tình huống 1, người học nói (micro) hoặc gõ câu của mình, Cloudflare Worker gọi Claude để
+     trả câu tiếp theo kèm nghĩa tiếng Việt, pinyin, câu sửa lỗi và hai câu gợi ý. Tối đa AI_TURNS lượt; hết lượt trong ngày
      hoặc máy chủ chưa cài hàm thì báo, không treo. Câu đã được sửa vào kho ôn. */
   var AI_TURNS = 8;
   function aiOn() {

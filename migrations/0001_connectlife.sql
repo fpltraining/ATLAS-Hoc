@@ -1,0 +1,50 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  salt TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  access_hash TEXT PRIMARY KEY,
+  refresh_hash TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS saves (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  luu_luc INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS save_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  luu_luc INTEGER NOT NULL,
+  saved_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS save_history_user ON save_history(user_id, id DESC);
+CREATE TABLE IF NOT EXISTS league (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lang TEXT NOT NULL CHECK (lang IN ('en','zh')),
+  alias INTEGER NOT NULL UNIQUE,
+  PRIMARY KEY(user_id, lang)
+);
+CREATE TABLE IF NOT EXISTS app_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  device TEXT NOT NULL,
+  ver TEXT,
+  name TEXT NOT NULL,
+  props TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS app_events_name_at ON app_events(name, at DESC);
+CREATE TABLE IF NOT EXISTS ai_usage (
+  day TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(day, subject)
+);

@@ -371,7 +371,7 @@ var G = window.G || (window.G = {});
     // thứ tiếng đang học = thành phố (anh Han 30/12/2026: Sảnh chỉ hiện một thành phố, đổi ở đây)
     P.set.appendChild(G.el('div.cl-card.lang-card', G.el('b', 'Thứ tiếng đang học'),
       G.el('span.small.faint', 'Mỗi thứ tiếng là một thành phố, tiến độ riêng. Đổi qua lại không mất bài.'), citySwitch()));
-    // lưu trên mây (Supabase): đăng nhập một lần, tự đồng bộ
+    // lưu trên Cloudflare D1: đăng nhập một lần, tự đồng bộ
     if (G.cloudReady && G.cloudReady()) {
       var cu = G.cloudUser(), cs = G.cloudStatus();
       P.set.appendChild(cu

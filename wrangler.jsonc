@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "connectlife-town-cf",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-31",
+  "assets": { "directory": "./dist-connectlife", "binding": "ASSETS" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "connectlife-town",
+    "database_id": "7ccc0933-ca99-40a8-9eb7-853bd2714176"
+  }],
+  "durable_objects": { "bindings": [{ "name": "STREET_ROOMS", "class_name": "StreetRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StreetRoom"] }]
+}

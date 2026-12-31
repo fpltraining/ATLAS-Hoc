@@ -31,7 +31,7 @@ const GVI = {
   'a big house': 'một ngôi nhà to', 'two small cars': 'hai chiếc xe nhỏ', 'an interesting book': 'một quyển sách hay', 'cold water': 'nước lạnh',
   'in the room': 'trong phòng', 'on the table': 'trên bàn', 'at the station': 'ở nhà ga', 'in Vietnam': 'ở Việt Nam',
   'in July': 'vào tháng Bảy', 'in the morning': 'vào buổi sáng', 'on Monday': 'vào thứ Hai', "at seven o'clock": 'lúc bảy giờ',
-  'I am reading a book.': 'Tôi đang đọc sách.', 'She is working now.': 'Bây giờ cô ấy đang làm việc.', 'They are not listening.': 'Họ không đang nghe.', 'What are you doing?': 'Bạn đang làm gì vậy?',
+  'I am reading a book.': 'Tôi đang đọc sách.', 'She is working now.': 'Bây giờ cô ấy đang làm việc.', 'They are not listening.': 'Họ không lắng nghe.', 'What are you doing?': 'Bạn đang làm gì vậy?',
   'I usually walk to work.': 'Tôi thường đi bộ đi làm.', 'Today I am taking the bus.': 'Hôm nay tôi đi xe buýt.', 'He plays football on Sunday.': 'Anh ấy đá bóng vào Chủ nhật.', 'He is playing right now.': 'Anh ấy đang chơi ngay lúc này.',
   'I was tired.': 'Tôi đã mệt.', 'She was at home.': 'Cô ấy đã ở nhà.', 'They were late.': 'Họ đã đến muộn.', 'Were you there?': 'Lúc đó bạn có ở đó không?',
   'I worked yesterday.': 'Hôm qua tôi đã làm việc.', 'She called me.': 'Cô ấy đã gọi cho tôi.', 'We watched a film.': 'Chúng tôi đã xem một bộ phim.', 'They asked a question.': 'Họ đã hỏi một câu.',
@@ -52,6 +52,15 @@ const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
 const pad = (n) => (n < 10 ? '0' : '') + n;
 const sid = (n) => 'en-n-' + pad(n);
 
+// Cùng một từ có thể dạy hai nghĩa/cách dùng khác nhau. Câu ví dụ theo buổi giúp người học thấy rõ khác biệt,
+// thay vì lặp nguyên một ví dụ từ bank ở nhiều buổi.
+const CORE_EX = {
+  6: { when: ['When does the next bus leave?', 'Chuyến xe buýt kế tiếp khởi hành lúc mấy giờ?'] },
+  13: { when: ['Call me when you arrive.', 'Tới nơi thì gọi cho tôi nhé.'] },
+  19: { 'wait for': ['Wait for me by the door.', 'Chờ tôi cạnh cửa nhé.'] },
+  30: { 'wait for': ["I'm waiting for the bus.", 'Tôi đang đợi xe buýt.'] }
+};
+
 // 4 phòng: buổi 1–8, 9–15, 16–22, 23–30
 const GROUPS = [
   { id: 'en-n1', label: 'N-1', from: 1, to: 8, name: 'Câu đầu tiên' },
@@ -67,7 +76,8 @@ for (let n = 1; n <= 30; n++) {
   const g = c.gram[n - 1], snd = (n - 1) % c.sounds.length, gr = groupOf(n);
   const items = c.core[n - 1].map(([w, vi]) => {
     const r = bank.get(w.toLowerCase());
-    return { en: w, vi, ipa: r[1] || '', ex: r[4], exVi: r[5] };
+    const custom = CORE_EX[n] && CORE_EX[n][w.toLowerCase()];
+    return { en: w, vi, ipa: r[1] || '', ex: custom ? custom[0] : r[4], exVi: custom ? custom[1] : r[5] };
   });
   const gex = g.ex.map((e) => { if (!GVI[e]) missing.push(e); return [e, GVI[e] || '']; });
   rooms[sid(n)] = {

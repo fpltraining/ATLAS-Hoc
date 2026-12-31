@@ -1,5 +1,5 @@
 {
-  "_note": "Sửa lỗi nội dung tiếng Trung bằng cách thay đúng một chuỗi trong một tệp của data/. tools/apply-patches.mjs chạy lại được nhiều lần, chuỗi nào đã sửa thì bỏ qua. Bài đọc thì sửa thẳng trong data-src/stories/ rồi chạy tools/build-stories.mjs.",
+  "_note": "Sửa nội dung bằng cách thay đúng một chuỗi trong một tệp của data/. tools/apply-patches.mjs chạy lại được nhiều lần, chuỗi nào đã sửa thì bỏ qua. Bài đọc thì sửa trong data-src/stories/ rồi chạy tools/build-stories.mjs.",
   "replace": [
     {
       "file": "curriculum/lesson-85.json",
@@ -40,6 +40,31 @@
       "file": "curriculum/lesson-17.json",
       "find": "Nhớ dùng 很累, đừng nói trống 累.",
       "to": "Khi tả trạng thái, câu kể thường có 很 đứng trước: 我很累. Nói 累了, 累死了 cũng rất tự nhiên."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Dùng a/an khi nhắc lần đầu, cho một cái bất kỳ. Trước âm nguyên âm thì dùng an.\\nTiếng Việt không có mạo từ nên rất dễ quên.",
+      "to": "Dùng a/an với danh từ đếm được số ít khi nói chung hoặc nhắc lần đầu. Chọn a trước âm phụ âm, an trước âm nguyên âm (xét âm đọc, không phải chữ viết): a university, an hour.\\nTiếng Việt không có mạo từ nên rất dễ quên."
+    },
+    {
+      "file": "en/course.json",
+      "find": "Hiện tại đơn cho thói quen. Hiện tại tiếp diễn cho việc đang xảy ra.\\n\\\"I work here\\\" là nghề của tôi. \\\"I am working\\\" là lúc này tôi đang làm.",
+      "to": "Hiện tại đơn thường nói thói quen, lịch trình hoặc sự thật. Hiện tại tiếp diễn thường nói việc đang diễn ra lúc này hoặc tạm thời quanh hiện tại.\\n\\\"I work here\\\" nói nơi làm việc nói chung; \\\"I'm working now\\\" nhấn vào việc đang làm lúc này."
+    },
+    {
+      "file": "en/course.json",
+      "find": "what, who, where, when, why, how thường đứng đầu câu. Phần lớn câu hỏi có trợ động từ trước chủ ngữ: Where do you live? Nếu who/what chính là chủ ngữ, không dùng do/does: Who called you.",
+      "to": "what, who, where, when, why, how thường đứng đầu câu. Phần lớn câu hỏi có trợ động từ trước chủ ngữ: Where do you live? Nếu who/what chính là chủ ngữ, không dùng do/does: Who called you?"
+    },
+    {
+      "file": "en/course.json",
+      "find": "Danh từ không đếm được không có số nhiều và không dùng a/an: water, money, time, information.",
+      "to": "Danh từ không đếm được thường không có dạng số nhiều và không đi trực tiếp với a/an: water, money, information. Một số từ đổi nghĩa có thể đếm được: two coffees (hai ly cà phê), three times (ba lần)."
+    },
+    {
+      "file": "en/course.json",
+      "find": "some cho câu khẳng định. any cho câu hỏi và phủ định. many cho đếm được, much cho không đếm được.",
+      "to": "many + danh từ đếm được số nhiều; much + danh từ không đếm được. some hay dùng trong câu khẳng định; any thường gặp trong câu hỏi/phủ định. Nhưng some cũng dùng trong lời mời/đề nghị; any dùng khi nghĩa là 'bất kỳ'."
     }
   ]
 }

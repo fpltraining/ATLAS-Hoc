@@ -1,11 +1,11 @@
-/* Số liệu dùng app và ghi lỗi, ẩn danh (bảng app_events, supabase/migrations/20261124_app_events.sql).
+/* Số liệu dùng app và ghi lỗi, ẩn danh (bảng app_events trên Cloudflare D1).
    G.track(tên, {số liệu}): xếp hàng rồi gửi theo lô (30 giây một lần, hoặc khi ẩn app). Không gửi tên, email, câu người học nói.
    Bảng chưa tạo hoặc mạng lỗi thì im lặng bỏ qua, không ảnh hưởng việc học. Tắt được trong Cài đặt (G.S.caiDat.soLieu = false).
    Lỗi JS: tối đa 8 lỗi khác nhau mỗi lần mở app. APP_VER giữ giống VERSION trong game/sw.js. */
 var G = window.G || (window.G = {});
 
 (function () {
-  G.APP_VER = 'thegioi-v163';
+  G.APP_VER = 'thegioi-v164';
   var Q = [], off = false, timer = 0, errs = {}, nErr = 0;
   function on() {
     if (off || !G.CLOUD_URL || !G.CLOUD_KEY) return false;

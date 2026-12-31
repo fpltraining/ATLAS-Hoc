@@ -1,10 +1,10 @@
-/* Lưu tiến độ lên mây (Supabase): đăng nhập email + mật khẩu một lần, sau đó app tự đồng bộ.
+/* Lưu tiến độ lên Cloudflare Workers + D1: đăng nhập email + mật khẩu một lần, sau đó app tự đồng bộ.
    - Mỗi lần lưu: chờ 5 giây yên rồi đẩy lên mây; thoát app / mất mạng có lại thì đẩy ngay.
    - Máy khác lưu bản mới thì gộp từng phần (G.mergeSave), bản trong máy cất lại làm dự phòng; máy khác chưa lưu gì thì chỉ đẩy lên.
      Đang ngoài phố hay trong bài thì chờ về Sảnh mới gộp và nạp lại app, không cắt ngang.
    - Lần đầu đăng nhập trên máy mới: giữ bản nhiều tiến độ hơn (XP cao hơn) để không đè mất bài đã học.
    - Trên mây giữ bản lưu theo giờ (60 bản gần nhất) và từ chối bản cũ hơn ghi đè bản mới.
-   Cấu hình ở js/cloud_config.js; bảng ở supabase/migrations/20261119_connectlife_save.sql. Không gọi thư viện ngoài. */
+   Cấu hình ở js/cloud_config.js; dữ liệu nằm trong D1. Không gọi thư viện ngoài. */
 var G = window.G || (window.G = {});
 
 (function () {
@@ -13,7 +13,13 @@ var G = window.G || (window.G = {});
 
   function base() { return String(G.CLOUD_URL || '').replace(/\/+$/, ''); }
   G.cloudReady = function () { return !!(G.CLOUD_URL && G.CLOUD_KEY); };
-  function getS() { try { return JSON.parse(localStorage.getItem(SK) || 'null'); } catch (e) { return null; } }
+  function getS() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SK) || 'null');
+      if (s && s.provider !== 'cloudflare-d1') { localStorage.removeItem(SK); return null; }
+      return s;
+    } catch (e) { return null; }
+  }
   function putS(s) { try { if (s) localStorage.setItem(SK, JSON.stringify(s)); else localStorage.removeItem(SK); } catch (e) { /* bỏ qua */ } }
   G.cloudUser = function () { var s = getS(); return s && s.user ? s.user : null; };
   G.cloudToken = function (cb) { if (!G.cloudReady() || !getS()) { cb(null); return; } token(function (e, s) { cb(s ? s.at : null); }); };   // mã truy cập còn hạn (hội thoại AI), chưa đăng nhập thì null
@@ -41,14 +47,14 @@ var G = window.G || (window.G = {});
     var m = j && (j.error_description || j.msg || j.message || j.error) || '';
     if (/invalid login|invalid_grant|invalid credentials/i.test(m)) return 'Sai email hoặc mật khẩu.';
     if (/already registered|already exists/i.test(m)) return 'Email này đã có tài khoản, bấm Đăng nhập.';
-    if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'Mật khẩu cần ít nhất 6 ký tự.';
-    if (/email.*not.*confirm/i.test(m)) return 'Email chưa xác nhận: mở thư Supabase gửi rồi đăng nhập lại.';
+    if (/password/i.test(m) && /8|short|weak/i.test(m)) return 'Mật khẩu cần ít nhất 8 ký tự.';
+    if (/email.*not.*confirm/i.test(m)) return 'Email chưa xác nhận. Hãy kiểm tra hộp thư rồi đăng nhập lại.';
     if (/invalid.*email|email.*invalid/i.test(m)) return 'Email không hợp lệ.';
     return m ? 'Lỗi: ' + m : 'Lỗi máy chủ (' + code + ').';
   }
   function keep(j) {
     if (!j || !j.access_token || !j.user) return null;
-    var s = { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, user: { id: j.user.id, email: j.user.email } };
+    var s = { provider: 'cloudflare-d1', at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, user: { id: j.user.id, email: j.user.email } };
     putS(s);
     return s;
   }
@@ -157,19 +163,19 @@ var G = window.G || (window.G = {});
     http('POST', '/auth/v1/signup', { email: email, password: pw }, null, null, function (err, j) {
       if (err) { cb(err); return; }
       if (keep(j)) { G.cloudSync(function (e, what) { cb(e && e !== 'busy' ? e : null, what); }, true); return; }
-      cb('Đã tạo tài khoản. Mở email xác nhận của Supabase rồi quay lại bấm Đăng nhập.');
+      cb('Đã tạo tài khoản nhưng chưa nhận được phiên đăng nhập. Hãy thử đăng nhập lại.');
     });
   };
   G.cloudSignOut = function () { putS(null); st.luc = ''; st.err = ''; };
 
-  /* Đăng nhập bằng Google (bật ở cloud_config.js khi đã cấu hình Google trong Supabase):
+  /* Đăng nhập bằng Google (tắt cho backend Cloudflare hiện tại):
      chuyển sang trang Google, xong quay về app kèm mã đăng nhập trong #… của địa chỉ */
   function appUrl() { return location.origin + location.pathname; }
   G.cloudGoogle = function () {
     try { sessionStorage.setItem('cl-google', '1'); } catch (e) { /* bỏ qua */ }
     location.href = base() + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(appUrl());
   };
-  /* Supabase đã bật đăng nhập Google chưa (GET /auth/v1/settings), nhớ kết quả trong máy để lần sau hiện ngay */
+  /* Kiểm tra nhà cung cấp đăng nhập ngoài */
   function googleOn() { if (G.CLOUD_GOOGLE === false) return false; try { return localStorage.getItem('cl-google-on') === '1'; } catch (e) { return false; } }
   function googleBox() {
     var box = G.el('div.cl-gbox');
@@ -216,7 +222,7 @@ var G = window.G || (window.G = {});
     o = o || {};
     var root = G.el('div.cgate'), box = G.el('div.cgate-box');
     var em = G.el('input.cl-in', { type: 'email', placeholder: 'Email của bạn', autocomplete: 'email' });
-    var pw = G.el('input.cl-in', { type: 'password', placeholder: 'Mật khẩu (ít nhất 6 ký tự)', autocomplete: 'new-password' });
+    var pw = G.el('input.cl-in', { type: 'password', placeholder: 'Mật khẩu (ít nhất 8 ký tự)', autocomplete: 'new-password' });
     var msg = G.el('div.small.cl-msg'), later = G.el('div');
     function done(what) {
       if (what === 'pulled') { G.toast('☁️ Đã lấy tiến độ của bạn về máy này.'); setTimeout(function () { location.reload(); }, 900); return; }
@@ -227,7 +233,7 @@ var G = window.G || (window.G = {});
     function go(signup) {
       var e = (em.value || '').replace(/^\s+|\s+$/g, ''), p = pw.value || '';
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { msg.textContent = 'Nhập email hợp lệ.'; return; }
-      if (p.length < 6) { msg.textContent = 'Mật khẩu cần ít nhất 6 ký tự.'; return; }
+      if (p.length < 8) { msg.textContent = 'Mật khẩu cần ít nhất 8 ký tự.'; return; }
       msg.textContent = 'Đang kết nối…';
       (signup ? G.cloudSignUp : G.cloudSignIn)(e, p, function (err, what) {
         if (!err) { done(what); return; }
@@ -266,13 +272,13 @@ var G = window.G || (window.G = {});
   /* hộp đăng nhập / tạo tài khoản */
   G.openCloudLogin = function (after) {
     var em = G.el('input.cl-in', { type: 'email', placeholder: 'Email', autocomplete: 'email', value: '' });
-    var pw = G.el('input.cl-in', { type: 'password', placeholder: 'Mật khẩu (ít nhất 6 ký tự)', autocomplete: 'current-password' });
+    var pw = G.el('input.cl-in', { type: 'password', placeholder: 'Mật khẩu Cloudflare của tài khoản', autocomplete: 'current-password' });
     var msg = G.el('div.small.cl-msg');
     var wrap;
     function go(signup) {
       var e = (em.value || '').replace(/^\s+|\s+$/g, ''), p = pw.value || '';
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { msg.textContent = 'Nhập email hợp lệ.'; return; }
-      if (p.length < 6) { msg.textContent = 'Mật khẩu cần ít nhất 6 ký tự.'; return; }
+      if (p.length < 8) { msg.textContent = 'Mật khẩu cần ít nhất 8 ký tự.'; return; }
       msg.textContent = 'Đang kết nối…';
       (signup ? G.cloudSignUp : G.cloudSignIn)(e, p, function (err, what) {
         if (err) { msg.textContent = err; return; }
