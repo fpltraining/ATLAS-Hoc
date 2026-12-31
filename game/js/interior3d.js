@@ -797,7 +797,7 @@ var G = window.G || (window.G = {});
     while(j<dist.length-1 && d>dist[j])j++;
     var prev=dist[j-1]||0,k=(d-prev)/(dist[j]-prev||1);
     var p=points[j],q=points[j+1],dx=q[0]-p[0],dz=q[1]-p[1];
-    return [p[0]+dx*k,p[1]+dz*k,Math.abs(dx)>Math.abs(dz)?(dx>0?'right':'left'):(dz>0?'down':'up')];
+    return [p[0]+dx*k,p[1]+dz*k,Math.abs(dx)>Math.abs(dz)?(dx>0?'right':'left'):(dz>0?'down':'up'),dx,dz];
   }
   function schoolDay(s,now,dt,busy) {
     var clock=G.schoolClock(now),t=clock.t,cycle=clock.day;
@@ -820,9 +820,34 @@ var G = window.G || (window.G = {});
     var door=hall && (doors.find(function(d){return d.open;})||doors[0]);
     var teacher=hall?(door && G.ROOM_TEACHER[s.doors[door.i].room]):s.teacher;
     teacher=teacher||(zh?'wang':'nora');
+    // Only bend the visible route in the open corridor. Keep arrival times,
+    // doorway alignment and the lift/stair animations on the shared clock.
+    var walkers=hall?[cast.me.g.position]:null;
+    function passInHall(c,p){
+      var len=Math.hypot(p[3],p[4])||1,nx=-p[4]/len,nz=p[3]/len;
+      var space=ease((p[1]-5.45)/.85)*ease((p[0]-1.45)/.95)*ease((13.98-p[0])/.95);
+      var recent=c.hallKey===key&&now-c.hallTime<220&&Math.abs(t-c.hallTick)<.35;
+      var x=recent?c.sideX:0,z=recent?c.sideZ:0,goal=0;
+      for(var j=0;j<walkers.length;j++){
+        var dx=p[0]-walkers[j].x,dz=p[1]-walkers[j].z;
+        var side=dx*nx+dz*nz,ahead=dz*nx-dx*nz;
+        if(Math.abs(side)>.78||Math.abs(ahead)>1.95)continue;
+        var sign=Math.abs(side)<.13?(x*nx+z*nz<0?-1:1):(side<0?-1:1);
+        var shift=sign*(.78-Math.abs(side))*ease((1.95-Math.abs(ahead))/1.34);
+        if(Math.abs(shift)>Math.abs(goal))goal=shift;
+      }
+      var blend=recent?1-Math.exp(-12*dt):1;
+      c.sideX=x+(nx*goal*space-x)*blend;
+      c.sideZ=z+(nz*goal*space-z)*blend;
+      c.hallTime=now;c.hallTick=t;c.hallKey=key;
+      c.g.position.x+=c.sideX;c.g.position.z+=c.sideZ;
+      walkers.push(c.g.position);
+    }
     function walk(id,look,i,pts,f){
       var p=pathAt(pts,f);
-      return actor(id,p[0],p[1],p[2],true,false,0,i,dt,look);
+      var c=actor(id,p[0],p[1],p[2],true,false,0,i,dt,look);
+      if(hall)passInHall(c,p);
+      return c;
     }
     function ease(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
     // Relative time starts at the landing. Reverse the journey for arrivals.
