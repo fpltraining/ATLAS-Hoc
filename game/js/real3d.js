@@ -18,8 +18,7 @@ var G = window.G || (window.G = {});
   /* Hình đẹp (bản thử, anh Han 29/12/2026: "nhìn thật hơn"): ánh sáng kiểu phim (ACES) và kính cửa sổ phản trời thật.
      Bật bằng ?dep=1 (tắt ?dep=0), nhớ theo máy (localStorage cl-dep). Không thêm lưới, không thêm đèn: chỉ thêm vài phép tính trong shader. */
   var HQ = (function () {
-    try { var q = /[?&]dep=([01])/.exec(location.search); if (q) localStorage.setItem('cl-dep', q[1]); var saved = localStorage.getItem('cl-dep');
-      return saved !== null ? saved === '1' : !G.calm() && (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 8) >= 4; } catch (e) { return false; }
+    try { var q = /[?&]dep=([01])/.exec(location.search); if (q) localStorage.setItem('cl-dep', q[1]); return localStorage.getItem('cl-dep') === '1'; } catch (e) { return false; }
   })();
   R3.hq = function () { return HQ; };
   R3.people = function () { return PEOPLE3D && !VR.fail; };
@@ -895,7 +894,6 @@ var G = window.G || (window.G = {});
       C.blocks.forEach(function (b) {
         var far = /low-detail/.test(b.m), tint = b.sub ? 0 : CITY_TINT[Math.floor(b.tint * CITY_TINT.length)], lit = far || b.sub ? 0 : b.lit;
         var bm = HQ && !far && !b.sub && /^w\//.test(b.m) ? REAL_FILL[Math.floor(b.tint * 997) % REAL_FILL.length] : b.m;
-        if (HQ && !far && b.sub && b.tint < 0.48) bm = b.tint < 0.24 ? 'h/house-troyes.glb' : 'h/timber-bourges.glb';
         if (bm !== b.m) { tint = 0; lit = 0; }
         var hasL = !far && LL[bm] && LL[bm].indexOf(1) >= 0;
         glb(bm, function (o) {
