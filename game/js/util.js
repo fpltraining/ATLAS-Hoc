@@ -125,10 +125,10 @@ var G = window.G || (window.G = {});
   };
   // ô nhập có nhãn nhìn thấy được (taste-skill: chữ mờ trong ô không thay được nhãn)
   G.field = function (label, input) { return G.el('label.fld', G.el('span', label), input); };
-  /* thông báo dạng thẻ (mẫu "notify"): emoji đầu câu đổi thành icon 3D */
+  /* thông báo dạng thẻ (mẫu "notify"): emoji đầu câu đổi thành biểu tượng nét */
   var TOAST_IC = { '☁️': 'cloud', '✅': 'check', '✓': 'check', '🔒': 'lock', '📍': 'pin', '🎉': 'star', '⭐': 'star', '🔥': 'fire', '🎓': 'grad', '🔔': 'bell', '📖': 'book', '🎤': 'mic' };
-  // tiêu đề bảng: emoji đầu câu đổi thành icon 3D (hoặc bỏ), theo luật taste-skill
-  var TITLE_IC = { '📖': 'book', '🔁': 'repeat', '📝': 'memo', '📒': 'speak', '📋': 'calendar', '💡': 'speak', '🗣': 'mic', '🎓': 'grad', '📚': 'books' };
+  // tiêu đề bảng: emoji đầu câu đổi thành biểu tượng nét (hoặc bỏ), theo luật taste-skill
+  var TITLE_IC = { '📖': 'book', '🔁': 'repeat', '📝': 'memo', '📒': 'speak', '📋': 'calendar', '💡': 'bulb', '🗣': 'mic', '🎓': 'grad', '📚': 'books' };
   G.panelGen = 0;
   /* bảng gen còn đang mở không (tải xong muộn mà người học đã đóng hoặc mở bảng khác thì thôi, không ghi đè) */
   G.panelLive = function (gen) { var p = document.getElementById('panel'); return gen === G.panelGen && !!p && p.classList.contains('open'); };

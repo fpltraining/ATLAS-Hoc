@@ -177,7 +177,7 @@ var G = window.G || (window.G = {});
       wrap.innerHTML = '';
       var bar = G.el('i'); bar.style.transform = 'scaleX(' + (p.done / p.all) + ')';
       wrap.appendChild(G.el('div.qs-h',
-        G.el('div.qs-ht', G.el('b', 'Nhiệm vụ hôm nay'), G.el('span', p.done + '/' + p.all + ' xong · ' + p.mins + '/' + p.goal + ' phút học')),
+        G.el('div.qs-ht', G.el('b', 'Nhiệm vụ hôm nay'), G.el('span', o.summary ? 'Đã hoàn thành ' + p.done + '/' + p.all : p.done + '/' + p.all + ' xong · ' + p.mins + '/' + p.goal + ' phút học')),
         o.more ? G.el('button.btn.sm.ghost', { onclick: G.openToday }, 'Chi tiết ›') : null));
       wrap.appendChild(G.el('span.qs-bar', bar));
       wrap.appendChild(G.el('div.qs-list', tasks().map(function (t) {
@@ -242,12 +242,12 @@ var G = window.G || (window.G = {});
     }
     var fire = G.S.chuoi.hienTai > 0 && G.lottieIc ? G.lottieIc('fire', 'td-fire', { loop: true }) : G.ic3('fire', 'td-fire'), sn = G.el('b.td-sn', String(G.S.chuoi.hienTai));
     body.appendChild(G.el('div.td-head', ring,
-      G.el('div.td-txt', G.el('b', p.mins + ' / ' + p.goal + ' phút'), G.el('div.small.faint', p.done + '/' + p.all + ' việc hôm nay')),
+      G.el('div.td-txt', G.el('b', p.mins + ' / ' + p.goal + ' phút'), G.el('div.small.faint', 'Thời gian học')),
       G.el('div.td-streak', fire, G.el('div', sn, G.el('span', 'ngày học liên tiếp'),
         G.el('span.td-freeze', { title: 'Mỗi 7 ngày học liên tiếp được 1 băng (giữ tối đa 2). Lỡ một ngày học, băng tự giữ chuỗi.' }, G.ic3('ice', 'ic3-s'), (G.S.chuoi.bang || 0) + ' băng giữ chuỗi')))));
-    body.appendChild(G.el('div.small.faint.td-freeze-n', 'Băng giữ chuỗi: học đủ 7 ngày liên tiếp được 1 băng (giữ tối đa 2). Lỡ một ngày học trong lịch, băng tự giữ chuỗi cho bạn.'));
+    body.appendChild(G.el('div.small.faint.td-freeze-n', 'Học 7 ngày liên tiếp để nhận 1 băng giữ chuỗi. Băng tự dùng khi bạn lỡ buổi học. Tối đa 2 băng.'));
     // nhiệm vụ hôm nay ngay dưới vòng %: việc cần làm là trung tâm của bảng
-    body.appendChild(G.questList({ onChange: function () { G.openToday(); } }));
+    body.appendChild(G.questList({ tap: true, summary: true, onChange: function () { G.openToday(); } }));
     var wk = G.weekStudy();
     var rest = G.isStudyDay && !G.isStudyDay();
     if (G.planLine) body.appendChild(G.el('div.td-plan', G.el('b.td-plan-h', G.ic3((G.goalOf() && G.goalOf().ic3) || 'calendar'), 'Tiến độ theo mốc'), G.el('div.small', G.planLine()),
