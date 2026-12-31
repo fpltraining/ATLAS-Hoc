@@ -2228,8 +2228,8 @@ var G = window.G || (window.G = {});
       ctx.setTransform(dpr * pr.k * 1.1, 0, 0, dpr * pr.k * 1.1, dpr * pr.x, dpr * pr.y); bubble(0, 0, w.say[0], Math.min(1, w.sayT * 2));
     }
     if (G.S.ten && !riding) {   // tắt (xem trên)
-      pr = G.W3D.project(sceneId, P.x, P.y, raining() ? 160 : 112);
-      if (pr && pr.vis) { ctx.setTransform(dpr * pr.k, 0, 0, dpr * pr.k, dpr * pr.x, dpr * pr.y); nameTag(G.S.ten, 0, -22); }
+      pr = G.W3D.project(sceneId, P.x, P.y, raining() ? 160 : 112,true);
+      if (pr && pr.vis) { ctx.setTransform(dpr * pr.k, 0, 0, dpr * pr.k, dpr * pr.x, dpr * pr.y); nameTag(G.S.ten, 0, -16); }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (wx.rain > 0.02) drawRain(wx.rain);

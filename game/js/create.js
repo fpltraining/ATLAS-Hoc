@@ -14,6 +14,11 @@ var G = window.G || (window.G = {});
   /* ---------- Tạo nhân vật 3D (anh Han 18/12/2026): nam / nữ, 13 kiểu tóc, áo / váy, quần, giày, 11 kiểu nón, nét mặt, màu;
      nhân vật xem trước xoay được (G.R3.preview). Phần ghép từ các mẫu VRoid (data/avatar_parts.js, assets3d/av). Máy không có
      WebGL hoặc tắt thành phố 3D thật thì dùng màn chọn nhân vật có sẵn như cũ. ---------- */
+  var labels={
+    ao:{a:'Cardigan',b:'Áo bóng chày',d:'Kẻ ngang',bf:'Quả trám',sh:'Ca rô',hf:'Tay phồng',e:'Vườn hoa',f:'Ánh sao',g:'Hoa đào',c:'Áo gió',bm:'Kẻ ngang',hm:'Hoodie',sk:'Quả trám'},
+    quan:{a:'Quần short',b:'Váy xếp ly',d:'Váy kẻ',bf:'Váy ca rô',sh:'Váy quả trám',c:'Túi hộp',bm:'Kẻ ngang',hm:'Ca rô',sk:'Sọc mảnh'},
+    giay:{a:'Giày lười',b:'Thể thao',d:'Da bóng',e:'Bốt dây',f:'Bốt neon',g:'Đế xuồng',bf:'Bốt cao cổ',hf:'Bốt trắng',sh:'Bốt cổ ngắn',c:'Bốt địa hình',bm:'Da cổ điển',hm:'Bốt cổ ngắn',sk:'Giày lười'}
+  };
   var HAIRS = ['a', 'b', 'd', 'e', 'f', 'g', 'hf', 'sh', 'c', 'bm', 'hm', 'sk', 'bf'];
   var OUT = {
     f: { ao: ['a', 'b', 'd', 'bf', 'sh', 'hf', 'e', 'f', 'g'], quan: ['a', 'b', 'd', 'bf', 'sh'], giay: ['a', 'b', 'd', 'e', 'f', 'g', 'bf', 'hf', 'sh'] },
@@ -130,7 +135,7 @@ var G = window.G || (window.G = {});
           else if (S.id === 'mu') HATS.forEach(function (h) { grid.appendChild(pickBtn(h[1], (N.mu || '') === h[0], function () { N.mu = h[0]; })); });
           else OUT[N.g][part].forEach(function (id, i) {
             var isD = part === 'ao' && dress(id);
-            grid.appendChild(pickBtn((isD ? 'Váy ' : 'Kiểu ') + (i + 1), N[part] === id, function () { N[part] = id; if (part === 'ao' && !isD && !N.quan) N.quan = OUT[N.g].quan[0]; }, isD ? 'váy liền' : null));
+            grid.appendChild(pickBtn(labels[part][id], N[part] === id, function () { N[part] = id; if (part === 'ao' && !isD && !N.quan) N.quan = OUT[N.g].quan[0]; }, isD ? 'váy liền' : null));
           });
           body.appendChild(grid);
         }

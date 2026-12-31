@@ -70,22 +70,76 @@ var G = window.G || (window.G = {});
     image.src=base+'800.webp';
     root.insertBefore(image,box);
   }
+  // The two opening choices never contribute to the placement score.
+  function firstTrip(kind,finish,back) {
+    var zh=G.lang()==='zh',kid=kind==='child',test=kind==='target';
+    var city=zh?'Trường Lạc trấn':'Brightford';
+    var trips=zh?[
+      ['Ghé quán trà','Chủ quán hỏi “你想喝什么？”','Bạn muốn uống trà. Bạn sẽ nói gì?',['我要茶。','我要水。'],0,'我要茶。','Tôi muốn uống trà.'],
+      ['Đi tàu đến trường','Bạn đang đứng trước máy bán vé.','Bạn cần chọn chữ nào để mua vé?',['出口','买票'],1,'买票','Mua vé.']
+    ]:[
+      ['Đến ga tàu',test?'The train leaves at eight. It’s a quarter to eight now.':'Bạn muốn mua một vé tàu.',test?'Bạn còn bao nhiêu phút trước khi tàu chạy?':'Bạn sẽ nói gì với người bán vé?',test?['15 phút','45 phút']:['One ticket, please.','One coffee, please.'],0,test?'A quarter to eight.':'One ticket, please.',test?'Bảy giờ bốn mươi lăm. Còn 15 phút nữa tàu chạy.':'Cho tôi một vé.'],
+      ['Ghé quán cà phê',test?'Would you like that to go?':'Bạn muốn uống nước lọc.',test?'Bạn muốn ngồi tại quán. Bạn trả lời thế nào?':'Bạn sẽ gọi món thế nào?',test?['Yes, to go, please.','For here, please.']:['Coffee, please.','Water, please.'],1,test?'For here, please.':'Water, please.',test?'Tôi dùng tại quán. “To go” nghĩa là mang đi.':'Cho tôi nước lọc.']
+    ];
+    if(zh&&test){
+      trips[0]=['Ghé quán trà','您要热茶还是冰茶？','Bạn muốn uống trà nóng. Bạn trả lời thế nào?',['我要冰茶。','我要热茶。'],1,'我要热茶。','Tôi muốn uống trà nóng.'];
+      trips[1]=['Đi tàu đến trường','下一站是汉语学院。','Bạn muốn đến Học viện Hán ngữ. Khi nào nên xuống?',['Ga kế tiếp','Hai ga nữa'],0,'下一站是汉语学院。','Ga tiếp theo là Học viện Hán ngữ.'];
+    }
+    function page(title,note,prev,step){
+      if(G.hush)G.hush();screen();arrival(zh?'zh':'en');
+      box.appendChild(G.el('button.pl-back.btn.ghost',{onclick:prev},'‹ Quay lại'));
+      head(city+' · '+step,title,note);
+      box.querySelector('h1').setAttribute('tabindex','-1');box.querySelector('h1').focus();
+    }
+    function option(label,fn,icon){
+      var b=G.el('button.hw-answer',{onclick:fn},label);
+      if(icon){var im=G.el('img',{src:'assets/ic3_'+icon+'.webp',alt:''});b.insertBefore(im,b.firstChild);}
+      box.appendChild(b);
+    }
+    function listen(word){if(G.say)G.say(word,zh?'zh':'en',.88);}
+    function first(){
+      page(kid?'Bé muốn mang gì đến lớp?':'Bạn muốn ghé đâu trước?',kid?'Chạm vào một hình bé thích.':test?'Thử một tình huống trước khi làm bài xếp lớp. Câu này không tính điểm.':'Chọn một nơi để thử nói câu đầu tiên. Cô sẽ giúp nếu bạn chưa biết. ',back,'Câu 1 / 2');
+      if(kid){option('Quả táo',function(){second(0);},'apple');option('Quyển sách',function(){second(1);},'book');}
+      else trips.forEach(function(t,i){option(t[0],function(){second(i);},!zh&&!i?'ticket':null);});
+    }
+    function second(i){
+      var t=trips[i],word=i?'book':'apple';
+      page(kid?'Bé nghe thấy từ nào?':t[1],kid?'Chạm vào hình bé vừa chọn.':t[2],first,'Câu 2 / 2');
+      if(kid){
+        option('Nghe lại',function(){listen(word);});
+        option('Quyển sách',function(){answer(i===1);},'book');
+        option('Quả táo',function(){answer(i===0);},'apple');listen(word);
+      }else{
+        t[3].forEach(function(s,k){option(s,function(){answer(k===t[4]);});});
+        option('Tôi chưa biết, nghe câu mẫu',function(){answer(null);});
+      }
+      function answer(ok){
+        var sample=kid?word:t[5];
+        page(sample,kid?(i?'Book là quyển sách.':'Apple là quả táo.'):t[6],function(){second(i);},ok?'Đúng rồi!':ok===null?'Cùng nghe câu mẫu':'Cùng thử lại nhé');
+        option('Nghe lại',function(){listen(sample);},kid?(i?'book':'apple'):null);
+        if(ok!==true)option('Thử lại',function(){second(i);});
+        option(test?'Bắt đầu kiểm tra trình độ':kid?'Vào Góc của Bé':'Xem bài đầu tiên',function(){if(G.hush)G.hush();finish();});
+        box.lastChild.classList.add('primary');listen(sample);
+      }
+    }
+    return first;
+  }
   function zhWho() {
     screen();
     var b = backLang(); if (b) box.appendChild(b);
     if (b) arrival('zh');
     head('Tiếng Trung · Trường Lạc trấn', 'Bạn đã biết tiếng Trung chưa?', 'Chọn bài đầu tiên hoặc kiểm tra trình độ để tìm lớp phù hợp.');
     box.appendChild(G.el('div.pl-whos',
-      G.el('button.big.pl-who', { onclick: function () {
+      G.el('button.big.pl-who', { onclick: firstTrip('seedling',function () {
         G.S.dauVao = { lv: 0, tv: 0, nghe: 0, doc: 0, noi: null, luc: G.vnNow(), ban: 2, zh: 1, tuChon: 1 };
         G.S.zhStart = 'zh-py'; G.save();
         if (G.track) G.track('dau_vao_zh', { lv: 0, tuChon: 1 });
         close();
-      } }, G.el('b', 'Mới bắt đầu, chưa biết tiếng Trung'), G.el('span', 'Khỏi làm bài đo. Học từ phòng Phát âm: pinyin và 4 thanh, rồi lên HSK 1.')),
-      G.el('button.big.pl-who', { onclick: function () {
+      },zhWho) }, G.el('b', 'Mới bắt đầu, chưa biết tiếng Trung'), G.el('span', 'Khỏi làm bài đo. Học từ phòng Phát âm: pinyin và 4 thanh, rồi lên HSK 1.')),
+      G.el('button.big.pl-who', { onclick: firstTrip('target',function () {
         root.style.display = 'none'; root.innerHTML = ''; G._placementOpen = false;
         G.openZhPlacement(function () { if (done) done(); }, { first: !opts.lobby });
-      } }, G.el('b', 'Đã học tiếng Trung rồi'), G.el('span', 'Đo trình độ 8–12 phút (Từ vựng, Nghe, Đọc theo cấp HSK) để vào đúng bài, khỏi học lại cái đã biết.'))));
+      },zhWho) }, G.el('b', 'Đã học tiếng Trung rồi'), G.el('span', 'Đo trình độ 8–12 phút (Từ vựng, Nghe, Đọc theo cấp HSK) để vào đúng bài, khỏi học lại cái đã biết.'))));
   }
   /* Sảnh: thứ tiếng đang học chưa đo trình độ → hỏi như lần đầu (không đổi thứ tiếng) */
   G.openStartLang = function (lang, cb) {
@@ -99,7 +153,7 @@ var G = window.G || (window.G = {});
     var bk = backLang(); if (bk) box.appendChild(bk);
     if (opts.pickLang) arrival('en');
     head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới Hello Worlds', 'Chọn cách học', 'Bạn có thể đổi cách học bất cứ lúc nào ở Sảnh.');
-    var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
+    var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: firstTrip(ic,go,who) }, G.bigIc(ic, t), G.el('span', s)); };
     var zh=G.lang()==='zh';
     if(!opts.school&&!G.S.nhanVat&&!opts.pickLang){
       box.appendChild(G.el('button.btn.ghost',{onclick:function(){
@@ -125,7 +179,7 @@ var G = window.G || (window.G = {});
       return;
     }
     box.appendChild(G.el('div.pl-whos',
-      opt('seedling', 'Bắt đầu từ số 0', 'Vào thẳng buổi đầu tiên của lớp H1. Cô giáo hướng dẫn bằng tiếng Việt.', function () { begin('moi'); }),
+      opt('seedling', 'Bắt đầu từ số 0', 'Thử nói một câu rồi học từ bài đầu tiên. Cô hướng dẫn bằng tiếng Việt.', function () { begin('moi'); }),
       opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
       opt('target', 'Kiểm tra trình độ của tôi', !opts.quick ? 'Dành 4–15 phút làm bài xếp lớp theo khung CEFR để học tiếp từ trình độ hiện tại.'
         : 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
@@ -144,25 +198,63 @@ var G = window.G || (window.G = {});
     if (G.track) G.track('dau_vao', { lv: 0, tuChon: kind });
     screen();
     if (kind === 'be') {
+      arrival('en');
       var s1 = G.KID_EN && G.KID_EN.sessions[0];
       var b2 = G.KID_EN && G.KID_EN.b2 && G.KID_EN.b2[0], cap2 = !!(G.S.be && G.S.be.cap === 2);
-      head('Bé bắt đầu ở đây', cap2 && b2 ? 'Góc của Bé · Bé 2 · Buổi 1: ' + b2.name : 'Góc của Bé · Bé 1 · Buổi 1' + (s1 ? ': ' + s1.name : ''), cap2 ? 'Bé 2: chữ cái, đọc từ, hỏi đáp, truyện ngắn. Mỗi buổi khoảng 12 phút.' : '16 buổi, mỗi buổi khoảng 10 phút. Không cần biết đọc: bé nghe, chạm vào hình, rồi nói theo.');
-      box.appendChild(G.el('div.pl-plan', G.el('b', 'Lộ trình của bé:'), G.el('ul',
-        G.el('li', (cap2 ? 'Bé 1 (bỏ qua vì bé đã biết): ' : 'Bé 1 · Nghe và nói (4–7 tuổi): ') + '16 buổi, khoảng 130 từ quen thuộc (chào hỏi, màu, số, con vật, gia đình, đồ ăn…) và 16 câu ngắn như “I like apples.”.'),
-        G.el('li', 'Bé 2 · Chữ cái và đọc (6–9 tuổi): 16 buổi, chữ cái A–Z, đọc từ, hỏi đáp, truyện ngắn. Xong Bé 2 là lên Tầng 1 Nền tảng như người lớn.'),
-        G.el('li', 'Mỗi ngày 3 việc nhỏ, khoảng 20 phút: học 1 buổi, chơi trò ôn hình, nói tiếng Anh (cả khi đi dạo Brightford). Bố mẹ đổi số phút và ngày học ở Góc của Bé.'))));
-      if (!cap2 && b2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { st0().cap = 2; G.save(); begin('be'); } }, 'Bé đã biết màu, số, con vật bằng tiếng Anh? Bắt đầu ở Bé 2 ›'));
-      if (cap2) box.appendChild(G.el('button.btn.ghost.pl-cap2', { onclick: function () { delete st0().cap; G.save(); begin('be'); } }, 'Bắt đầu lại từ Bé 1'));
-      box.appendChild(G.el('p.small.faint', 'Bố mẹ ngồi cùng bé. Bé nói chưa rõ vẫn được khen và đi tiếp, không bị kẹt. Có micro thì máy nghe bé nói, không có thì bố mẹ bấm “Bé nói rồi”.'));
+      head('Góc của Bé',cap2&&b2?b2.name:s1?s1.name:'Chào hỏi','Bé nghe, chạm vào hình rồi nói theo. Bố mẹ có thể ngồi cùng bé khoảng 10 phút.');
+      if(cap2)box.appendChild(G.el('button.hw-answer',{onclick:function(){delete st0().cap;G.save();begin('be');}},'Học lại từ đầu'));
       box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp của bé ›' : opts.lobby ? 'Vào học ›' : 'Tiếp: chọn nhân vật cho bé ›'));
     } else {
-      var nl = G.nextLesson && G.nextLesson(), st = G.ROADMAP_EN && G.ROADMAP_EN[0];
-      head('Bạn bắt đầu ở đây', (st ? st.name : 'Tầng 1 · Nền tảng') + (nl ? ' · ' + nl.label : ''), 'Bắt đầu từ con số 0: phát âm cho chuẩn và những từ, câu dùng nhiều nhất.');
-      box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(0).map(function (t) { return G.el('li', t); }))));
-      box.appendChild(G.goalCard());
-      box.appendChild(G.el('p.small.faint', 'Học được một thời gian, thấy dễ thì làm bài đầu vào ở Sảnh để lên tầng cao hơn. Tiến độ không mất.'));
-      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp ›' : opts.lobby ? 'Vào học ›' : 'Tiếp: chọn nhân vật ›'));
+      simpleStart();
     }
+  }
+  function simpleStart(){
+    var goal,days,months;
+    function layout(title,hint,prev){
+      screen();arrival('en');
+      if(prev)box.appendChild(G.el('button.btn.pl-back.ghost',{onclick:prev},'‹ Quay lại'));
+      head('Tiếng Anh · Bài đầu tiên',title,hint);
+      var h=box.querySelector('h1');h.tabIndex=-1;h.focus();
+    }
+    function choice(text,fn,main){
+      box.appendChild(G.el('button.hw-answer'+(main?'.primary':''),{onclick:fn},text));
+    }
+    function start(){
+      layout('Bắt đầu với một câu ngắn','Cô giáo sẽ hướng dẫn bằng tiếng Việt. Bạn nghe từng câu rồi nói theo. Bạn có thể nghe lại nhiều lần.');
+      choice(opts.school?'Vào lớp':opts.lobby?'Vào học':'Chọn nhân vật để bắt đầu',close,true);
+      choice('Đặt lịch học (không bắt buộc)',why);
+    }
+    function why(){
+      layout('Bạn học để làm gì?','Chọn một việc bạn muốn làm bằng tiếng Anh.',start);
+      GOALS.forEach(function(g,i){
+        choice(['Trò chuyện hằng ngày','Đi du lịch','Giao tiếp ở nơi làm việc','Học cùng con','Thi lấy chứng chỉ hoặc đi du học'][i],function(){goal=g;when();});
+      });
+    }
+    function when(){
+      layout('Bạn rảnh những ngày nào?','Chọn lịch phù hợp. Bạn có thể đổi từng ngày trong Sảnh.',why);
+      [[0,2,4],[0,1,2,3,4],[5,6],[0,1,2,3,4,5,6]].forEach(function(ds,i){
+        choice(['Thứ hai, thứ tư và thứ sáu','Từ thứ hai đến thứ sáu','Thứ bảy và chủ nhật','Mỗi ngày'][i],function(){days=ds;pace();});
+      });
+    }
+    function pace(){
+      layout('Bạn muốn học trong bao lâu?','Số phút bên dưới là thời gian dự kiến cho mỗi ngày học.',when);
+      MOCS.forEach(function(m){
+        var need=Math.max(10,G.planNeed(m,goal.step,days.length));
+        if(need<=240)choice(m+' tháng · khoảng '+need+' phút mỗi ngày học',function(){months=m;confirmPlan(need);});
+      });
+      choice('Để sau, quay lại bài đầu tiên',start);
+    }
+    function confirmPlan(need){
+      layout('Lịch này có hợp với bạn không?',goal.name+' · '+days.length+' ngày mỗi tuần · khoảng '+need+' phút mỗi ngày học trong '+months+' tháng.',pace);
+      choice('Lưu lịch và tiếp tục',function(){
+        var cd=G.S.caiDat=G.S.caiDat||{};
+        G.S.mucTieu={id:goal.id,luc:G.vnNow()};cd.ngayHoc=days;cd.ngayTuan=days.length;
+        G.setPlan(months);start();
+        box.insertBefore(G.el('p.hw-saved',{role:'status'},'Đã lưu lịch học của bạn.'),box.firstChild);
+      },true);
+      choice('Chọn lại ngày học',when);
+    }
+    start();
   }
   function close() {
     if (assessmentStartedAt && !assessmentDone && G.track) G.track('xep_lop_roi', { kieu: assessmentMode, giay: Math.max(0, Math.round((Date.now() - assessmentStartedAt) / 1000)) });
@@ -705,7 +797,7 @@ var G = window.G || (window.G = {});
       var det = {}; pronRes.loi.forEach(function (x) { det[x.tag] = x.heard; });
       box.appendChild(G.pronCard(function () { G.openPronPractice(function () {}); }, det));
     }
-    box.appendChild(G.goalCard());
+    box.appendChild(G.el('details',G.el('summary','Đặt lịch học (không bắt buộc)'),G.goalCard()));
     box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(lv).map(function (t) { return G.el('li', t); }))));
     box.appendChild(G.el('p.small.faint', 'Học khoảng 30 ngày thì làm lại ở Sảnh → “Trình độ đầu vào” để xem mình lên cấp chưa.'));
     box.appendChild(G.el('button.btn.big1.pl-go' + (moveBtn ? '' : '.seal'), { onclick: close }, opts.school ? 'Vào lớp ›' : opts.lobby ? 'Vào học ›' : opts.first ? 'Tiếp: chọn nhân vật ›' : opts.canSkip ? 'Xong ›' : 'Vào học ›'));

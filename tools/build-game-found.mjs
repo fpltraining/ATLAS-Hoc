@@ -85,7 +85,7 @@ for (let n = 1; n <= 30; n++) {
     title: 'Buổi ' + n + ' · ' + g.t,
     teacher: 'nora',
     intro: ['Hi! Ready for lesson ' + NUM[n] + '?',
-      'Buổi ' + n + ': luyện âm "' + c.sounds[snd].title + '", học ngữ pháp "' + g.t + '" và 20 từ mới. Bấm 1 · Học để bắt đầu.'],
+      n === 1 ? 'Buổi một. Hôm nay mình luyện cách phát âm phụ âm cuối, học cách đặt câu với to be và học hai mươi từ mới. Em bấm vào mục Học để bắt đầu nhé.' : 'Buổi ' + n + ': luyện âm "' + c.sounds[snd].title + '", học ngữ pháp "' + g.t + '" và 20 từ mới. Bấm 1 · Học để bắt đầu.'],
     sound: snd,
     gram: { t: g.t, b: g.b, ex: gex },
     items,

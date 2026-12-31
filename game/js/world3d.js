@@ -1454,10 +1454,15 @@ var G = window.G || (window.G = {});
   };
   /* toạ độ màn hình (px CSS trong khung game) của điểm (x, y) px cảnh id, cao h px (trên tấm giấy ngả) */
   var V = null;
-  W3.project = function (id, x, y, h) {
+  W3.project = function (id, x, y, h, followHead) {
     var d = id ? G.WORLD3D[id] : { ox: 0, oy: 0 }; if (!d || !CAM) return null;
     if (!V) V = new THREE.Vector3();
     var uv = upv((h || 0) * U), X = (d.ox + x) * U + uv[0], Y = uv[1], Z = (d.oy + y) * U + uv[2];
+    if(followHead&&G.R3&&G.R3.nameAnchor&&G.real3dOn&&G.real3dOn()){
+      var anchor=G.R3.nameAnchor(V);
+      if(anchor===null)return null;
+      if(anchor){X=V.x;Y=V.y;Z=V.z;}
+    }
     V.set(X, Y, Z).project(CAM); var sx = (V.x + 1) / 2 * Wc, sy = (1 - V.y) / 2 * Hc, front = V.z < 1;
     V.set(X + 0.1 * Math.cos(YAW), Y, Z - 0.1 * Math.sin(YAW)).project(CAM); var k = Math.abs((V.x + 1) / 2 * Wc - sx) / 10;
     return { x: sx, y: sy, k: k, vis: front };

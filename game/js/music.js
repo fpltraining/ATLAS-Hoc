@@ -61,7 +61,8 @@ var G = window.G || (window.G = {});
     if (part === 'sang') return ['sang', 'cider', 'blue', 'stones', 'daisy'];
     return ['pho', 'cider', 'catmint', 'stones', 'sunset', 'lcat'];
   }
-  function playlist() { var s = station(); return s === 'auto' ? autoList() : ST[s].t; }
+  var gapT=0;
+  function playlist() { var list=autoList().filter(function(k){return FILES[k];});return list.length?list:['pho']; }
   function outdoors() { return visible('play') && !visible('lobby'); }
 
   /* đi qua WebAudio để chỉnh được âm lượng trên iPhone/iPad (Safari bỏ qua audio.volume) */
@@ -78,16 +79,16 @@ var G = window.G || (window.G = {});
 
   /* tải cả tệp một lần (service worker giữ lại, mất mạng vẫn nghe được), phát từ bộ nhớ */
   function load(key) {
-    var tr = T[key]; if (!tr) return;
+    var tr = FILES[key]; if (!tr) return;
     if (blobs[key]) { el.src = blobs[key]; cur = key; return; }
     if (loading === key) return;
     loading = key;
     var x = new XMLHttpRequest();
-    x.open('GET', 'music/' + tr.f); x.responseType = 'blob';
+    x.open('GET', tr); x.responseType = 'blob';
     x.onload = function () {
       loading = '';
       if (x.status !== 200 || !x.response) return;
-      try { blobs[key] = URL.createObjectURL(x.response); } catch (e) { blobs[key] = 'music/' + tr.f; }
+      try { blobs[key] = URL.createObjectURL(x.response); } catch (e) { blobs[key] = tr; }
       if (loading === '' && (!cur || el.paused || cur === key)) { el.src = blobs[key]; cur = key; tick(); }
     };
     x.onerror = function () { loading = ''; };
@@ -101,13 +102,13 @@ var G = window.G || (window.G = {});
   }
   el.addEventListener('ended', function () {
     // đài Tự chọn ngoài phố: lặng một quãng rồi mới sang bài (như game thế giới mở), đài người học chọn thì phát liền
-    gapT = station() === 'auto' && outdoors() ? 20 + Math.random() * 40 : 1.5;
+    gapT = outdoors() ? 20 + Math.random() * 40 : 1.5;
     var k = nextKey(); cur = ''; load(k); cur = k;
     if (G._musicUi) G._musicUi();
   });
 
   function tick() {
-    var want = enabled() && mix.music>0 && !quietNow();
+    gapT=Math.max(0,gapT-.7); var want = !gapT && enabled() && mix.music>0 && !quietNow();
     var target = want ? (G.voiceBusy && G.voiceBusy() ? DUCK : VOL)*G.mixLevel('music') : 0;
     if (want) {
       var pl = playlist();

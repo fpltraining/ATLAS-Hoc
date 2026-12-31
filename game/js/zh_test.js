@@ -147,7 +147,7 @@ var G = window.G || (window.G = {});
     var body = panelOpen('Đo trình độ tiếng Trung');
     body.appendChild(G.el('div.small.faint', 'Đang tải…'));
     loadExam(function () {
-      if(onboarding&&!document.getElementById('panel').classList.contains('open'))return;
+      if(o.first&&!document.getElementById('panel').classList.contains('open'))return;
       var b = panelOpen('Đo trình độ tiếng Trung');
       b.appendChild(G.el('div.wcard', G.el('b', 'Khoảng 8–12 phút, 3 phần'),
         G.el('p', '1. Từ vựng: nhìn chữ Hán, chọn nghĩa (từ HSK 1 lên HSK 5, chưa biết thì chọn "Chưa biết").'),

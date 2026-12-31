@@ -1170,8 +1170,13 @@ var G = window.G || (window.G = {});
   /* màu riêng cho mỗi người: nhuộm lại ảnh áo, quần, tóc theo độ sáng (giữ nếp vải, bóng tóc;
      chi tiết có màu như nơ, khuy giữ nguyên). Ảnh gốc áo VRoid màu đen / kem nên nhân màu không đổi được */
   var MCACHE = {}, TCACHE = {};
-  function recolor(tex, rgb, all) {
-    var key = tex.uuid + '_' + rgb + (all ? 'h' : '');
+  var wardrobe={
+    top:{d:[0x334973,'stripe'],bf:[0x973b50,'diamond'],sh:[0x24756d,'check'],bm:[0x37516c,'stripe'],sk:[0x88462e,'diamond'],hm:[0x76849c,'band'],b:[0x564567,'band']},
+    bottom:{a:[0x476d96],b:[0xd49299],d:[0x384b71,'stripe'],bf:[0x8f3348,'check'],sh:[0x246861,'diamond'],c:[0x57604b],bm:[0x394c68,'stripe'],hm:[0x996e4c,'check'],sk:[0x555368,'fine']},
+    shoes:{d:[0x873a41],bf:[0x412934],sh:[0x805438],bm:[0x784632],hm:[0x272c43],sk:[0x476277]}
+  };
+  function recolor(tex, rgb, all, print) {
+    var key = tex.uuid + '_' + rgb + (all ? 'h' : '')+(print||'');
     if (TCACHE[key]) return TCACHE[key];
     var im = tex.image, w = im && (im.width || im.videoWidth), h = im && im.height;
     if (!w || !h) return tex;
@@ -1190,6 +1195,13 @@ var G = window.G || (window.G = {});
       // Preserve colourful trim gradually, without a hard mask across dark folds.
       var keep=all?0:Math.max(0,Math.min(1,(mx-mn-.31*mx)/48))*Math.max(0,Math.min(1,(mx-42)/64));
       var l = (r * 0.3 + g * 0.59 + b * 0.11 - lo) / (hi - lo); l = l < 0 ? 0 : l > 1 ? 1 : l;
+      if(print && keep<.4){
+        var u=(i/4%w)/w*16,v=Math.floor(i/4/w)/h*16,dx=u%1,dy=v%1;
+        var ink=print==='diamond'?((Math.floor(u+v)+Math.floor(u-v))&1?-.24:.15):
+          print==='check'?(dx<.1||dy<.1?.37:dx<.45||dy<.45?-.2:0):
+          print==='band'?(v%4<.36?.38:0):print==='fine'?(dx<.06?.29:0):dy<.14?.37:dy<.23?-.18:0;
+        l=Math.max(0,Math.min(1,l+ink));
+      }
       var f = 0.62 + 0.62 * l, wt = l > 0.74 ? (l - 0.72) * 1.6 : 0;
       d[i] = Math.min(255, r*keep+(1-keep)*(tr * f * (1 - wt) + 250 * wt));
       d[i + 1] = Math.min(255, g*keep+(1-keep)*(tg * f * (1 - wt) + 246 * wt));
@@ -1207,13 +1219,18 @@ var G = window.G || (window.G = {});
       head.scale.x*=age==='young'?1.055:mature?1.018:1;
       head.scale.y*=age==='young'?.975:mature?1.055:1;
     }
-    if (!age&&!L.skin&&key === m + '1_1_1_1_1') return;
+    if (!L.av&&!age&&!L.skin&&key === m + '1_1_1_1_1') return;
     var cache = L.av ? {} : MCACHE[key] || (MCACHE[key] = {});
     o.traverse(function (x) {
       if (!x.isMesh) return;
       var arr = Array.isArray(x.material) ? x.material : [x.material];
       var out = arr.map(function (mt) {
         var nm = mt.name || '', hair = /HAIR/.test(nm), c = hair ? L.hair : /Tops|Onepice|Accessory/.test(nm) ? L.top : /Bottoms/.test(nm) ? L.bottom : /Shoes/.test(nm) ? L.shoes : /EyeIris/.test(nm) ? L.eye : null;
+        // Preserve hair ornaments even when the source labels every material HAIR.
+        if(hair && L.av && /^(f_03|e_03|d_02|sh_02|b_0[3456]|hf_EAR)$/.test(L.av.toc+'_'+nm.split('_').pop())) return mt;
+        var slot=kindOf(nm),design=L.av&&wardrobe[slot]&&wardrobe[slot][L.av[slot==='top'?'ao':slot==='bottom'?'quan':'giay']];
+        if(/Accessory/.test(nm))return mt;
+        if(design&&!c)c=design[0];
         var skin=/Face_00_SKIN|Body_00_SKIN/i.test(nm)&&(L.skin||mature);
         if (!c&&!skin) return mt;
         if (cache[mt.uuid]) return cache[mt.uuid];
@@ -1243,8 +1260,8 @@ var G = window.G || (window.G = {});
           skinMaps[mt.map.uuid]=n.map;
           }
           if(mt.shadeTexture)n.shadeTexture=n.map;
-        }else if (mt.map) n.map = recolor(mt.map, c, hair || /EyeIris/.test(nm));
-        if (!skin&&mt.shadeTexture) n.shadeTexture = mt.shadeTexture === mt.map ? n.map : recolor(mt.shadeTexture, c, hair);
+        }else if (mt.map) n.map = recolor(mt.map, c, hair || /EyeIris/.test(nm),design&&design[1]);
+        if (!skin&&mt.shadeTexture) n.shadeTexture = mt.shadeTexture === mt.map ? n.map : recolor(mt.shadeTexture, c, hair,design&&design[1]);
         n.shouldApplyUniforms = true;
         if (n.updateVRMMaterials) n.updateVRMMaterials(0);   // MToon: đẩy ảnh, màu mới vào shader
         cache[mt.uuid] = n;
@@ -1334,9 +1351,11 @@ var G = window.G || (window.G = {});
         var g = got[id]; if (!g || g.fail) return;
         local = {}; if (/_hair$/.test(id)) hairBones = local;
         var list = []; g.scene.traverse(function (x) { if (x.isSkinnedMesh) list.push(x); });
-        list.forEach(function (m) {
+        list.forEach(function (m,partIndex) {
           var k = kindOf(matOf(m).name || '') || id.split('_')[1], mt = mtoonFrom(base[k] || base.top, m.material);
-          mt.name = (base[k] && base[k].name) || mt.name;
+          mt.name = k==='hair'||k==='top' ? matOf(m).name : (base[k] && base[k].name) || mt.name;
+          // First six primitives of hf include both outer ears and inserts.
+          if(id==='hf_hair'&&partIndex<6)mt.name+='_EAR';
           var nm = new THREE.SkinnedMesh(m.geometry, mt);
           nm.name = m.name; nm.frustumCulled = false; nm.castShadow = true;
           o.add(nm); o.updateMatrixWorld(true);
@@ -1357,37 +1376,60 @@ var G = window.G || (window.G = {});
           });
         });
       });
+      if(/^(bf|sh|hm)$/.test(AV.giay)){
+        var tall=AV.giay==='bf',len=tall?.232:AV.g==='m'?.125:.105;
+        var leather=new THREE.MeshStandardMaterial({color:AV.bootColor||wardrobe.shoes[AV.giay][0],roughness:.55});
+        if(leather.color.convertSRGBToLinear&&!THREE.SRGBColorSpace)leather.color.convertSRGBToLinear();
+        var trim=new THREE.MeshStandardMaterial({color:0xb59356,metalness:.35});
+        ['leftFoot','rightFoot'].forEach(function(side){
+          var foot=to(v.humanoid.getBoneNode(side));if(!foot)return;
+          var boot=new THREE.Group(),wide=AV.g==='m'?.063:tall?.056:.042;
+          boot.position.copy(foot.position);
+          boot.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),foot.position.clone().normalize().negate());
+          function section(y,h,r,t,m){
+            var tube=new THREE.Mesh(new THREE.CylinderGeometry(r,t,h,24),m);
+            tube.scale.z=1.12;tube.position.y=y;boot.add(tube);
+          }
+          section(len/2-.014,len+.028,wide,AV.g==='m'?.053:.036,leather);
+          section(len-.006,.021,wide+.003,wide+.003,leather);
+          section(len-.015,.004,wide+.004,wide+.004,trim);
+          foot.parent.add(boot);
+        });
+      }
       if (got.hat && !got.hat.fail) hatOn(o, names, AV, got.hat);
       cb(sb, !!kinds.hair);
     }
   }
   /* nét mặt: hình mặt VRoid (Fcl_ALL_…) giữ ở mức nhẹ; chớp mắt vẫn chạy riêng */
-  R3.FACES = { binh: null, vui: ['Fun', 0.75], cuoi: ['Joy', 0.6], ngac: ['Surprised', 0.5], ngau: ['Angry', 0.35], tram: ['Sorrow', 0.45] };
-  function face(c, AV) {
-    var F = R3.FACES[AV.mat];
-    c.o.traverse(function (x) {
-      if (!x.isMesh || !x.morphTargetDictionary) return;
-      x.morphTargetInfluences = x.morphTargetInfluences.slice();
-      for (var nm in x.morphTargetDictionary) {
-        var m = /Fcl_ALL_(Joy|Fun|Angry|Sorrow|Surprised)$/.exec(nm);
-        if (m) x.morphTargetInfluences[x.morphTargetDictionary[nm]] = F && F[0] === m[1] ? F[1] : 0;
-      }
+  // Use only morphs retained in the mobile VRM export.
+  R3.FACES={binh:{},vui:{ALL_Joy:.43,MTH_I:.52},cuoi:{ALL_Joy:.94},
+    ngac:{MTH_O:.95,MTH_A:.18},ngau:{EYE_Close_L:.96,MTH_I:.18},
+    tram:{EYE_Close_L:.68,EYE_Close_R:.68,MTH_U:.34}};
+  function face(c,AV){
+    var F=R3.FACES[AV.mat]||{};
+    c.o.traverse(function(x){
+      if(!x.isMesh||!x.morphTargetDictionary)return;
+      x.morphTargetInfluences=x.morphTargetInfluences.slice();
+      Object.keys(x.morphTargetDictionary).forEach(function(n){
+        var key=n.split('Fcl_')[1];
+        if(key)x.morphTargetInfluences[x.morphTargetDictionary[n]]=F[key]||0;
+      });
     });
   }
   /* nón: chuẩn rộng 1, đáy giữa ở gốc (tools/art/hat2glb.py); s rộng so với đầu, y cao trên xương đầu, z lùi, rx nghiêng, c màu */
   // Head-local fit. The cap mesh runs along X, the other brims along Z.
   var HAT = {
     cap:{s:.35,y:.132,z:-.044,ry:-Math.PI/2},
-    beret:{s:.266,y:.135,z:0,rx:-.08},
+    beret:{s:.26,y:.119,z:0,rx:-.08},
     cloche:{s:.296,y:.122,z:0},
     straw:{s:.433,y:.124,z:0,c:0xe2c48a},
-    tophat:{s:.338,y:.136,z:0},
-    grad:{s:.337,y:.132,z:0},
+    tophat:{s:.338,y:.125,z:0},
+    grad:{s:.337,y:.116,z:0},
     phones:{s:.245,y:-.014,z:0},
     hardhat:{s:.322,y:.114,z:0},
-    flatcap:{s:.345,y:.118,z:-.018,c:0x6a5a48},
-    elf:{s:.255,y:.131,z:0},
-    nonla:{s:.36,y:.081,z:0}
+    flatcap:{s:.325,y:.084,z:-.018,c:0x6a5a48},
+    elf:{s:.255,y:.116,z:0},
+    nonla:{s:.36,y:.052,z:0}
   };
   R3.HAT = HAT;
   var HAT_GRAY_MAPS = {};
@@ -1417,9 +1459,30 @@ var G = window.G || (window.G = {});
   }
   // Constrain only the crown after skinning so loose ends can still swing.
   function fitCrown(root,av) {
-    if(!av || !HAT[av.mu] || av.mu==='phones')return;
+    if(!av)return;
+    var style=av.toc||(av.g==='m'?'c':'a'),covered=!!HAT[av.mu]&&av.mu!=='phones';
+    var shape={
+      c:'hp.x*=1.10;hp.x+=.015*smoothstep(.13,.20,hp.y);hp.y+=.019*smoothstep(.145,.20,hp.y);',
+      bm:'float lift=smoothstep(.135,.20,hp.y);hp.xz*=1.08;hp.y+=lift*(.043+.007*sin(hp.x*100.));hp.x-=lift*.018;',
+      hm:'hp.y+=.042*smoothstep(.11,.21,hp.y);hp.x*=1.12;',
+      sk:'hp.x+=.044*smoothstep(.11,.20,hp.y);hp.y+=.034*smoothstep(.07,.20,hp.y)*(.55+.45*sin(60.*hp.x));'
+    }[style];
     var head=root.getObjectByName('J_Bip_C_Head');
-    if(!head || !head.getObjectByName('avatarHat'))return;
+    if(!head)return;
+    if(!covered&&style==='bf'){
+      var mat=new THREE.MeshStandardMaterial({color:av.dye||0xa9a9a9,roughness:.82});
+      if(mat.color.convertSRGBToLinear&&!THREE.SRGBColorSpace)mat.color.convertSRGBToLinear();
+      var ball=new THREE.SphereGeometry(1,24,16);
+      [-1,1].forEach(function(side){
+        for(var i=-2;i<=2;i++){
+          var knot=new THREE.Mesh(ball,mat),size=.055-.005*i*i;
+          knot.scale.set(size,.027,size);
+          knot.position.set(side*(.092+i*.006),.171+i*.017,.034);
+          knot.rotation.z=-side*.34;head.add(knot);
+        }
+      });
+    }
+    if(!covered&&!shape)return;
     root.traverse(function(mesh){
       if(!mesh.isSkinnedMesh || !/HAIR/.test(matOf(mesh).name))return;
       var matrix=new THREE.Matrix4(), back=new THREE.Matrix4(), before=mesh.onBeforeRender;
@@ -1430,16 +1493,16 @@ var G = window.G || (window.G = {});
       };
       function fit(m){
         var copy=m.clone(), compile=m.onBeforeCompile;
-        copy.customProgramCacheKey=function(){return m.customProgramCacheKey()+'-crown';};
+        copy.customProgramCacheKey=function(){return m.customProgramCacheKey()+'-crown-'+(covered?'hat':style);};
         copy.onBeforeCompile=function(sh,renderer){
           compile.call(copy,sh,renderer);
           sh.uniforms.intoHead={value:matrix};sh.uniforms.outOfHead={value:back};
           sh.vertexShader='uniform mat4 intoHead, outOfHead;\n'+sh.vertexShader.replace('#include <skinning_vertex>',[
             '#include <skinning_vertex>',
             'vec3 hp=(intoHead*vec4(transformed,1.)).xyz;',
-            'float tuck=smoothstep(.075,.135,hp.y);',
-            'hp.xz*=mix(1.,min(1.,.095/max(.001,length(hp.xz))),tuck);',
-            'hp.y=min(hp.y,.172);',
+            covered?'float tuck=smoothstep(.095,.138,hp.y);':shape,
+            covered?'hp.xz*=mix(1.,min(1.,.093/max(.001,length(hp.xz))),tuck);':'',
+            covered?'hp.y=min(hp.y,.157);':'',
             'transformed=(outOfHead*vec4(hp,1.)).xyz;'
           ].join('\n'));
         };
@@ -1463,11 +1526,11 @@ var G = window.G || (window.G = {});
         } else if (H.c && m.color) { m.color.setHex(H.c); m.needsUpdate = true; }
       });
     } });
-    h.scale.setScalar(H.s); h.rotation.set(H.rx || 0, H.ry || 0, 0);
+    h.scale.setScalar(H.s); if(AV.mu==='beret')h.scale.y*=1.25; h.rotation.set(H.rx || 0, H.ry || 0, 0);
     // Allow room for long fringes without moving the brim down over the eyes.
-    var fringe = /^(sk|hm|f)$/.test(AV.toc) && AV.mu !== 'phones';
-    if (fringe) { h.scale.x *= 1.08; h.scale.z *= AV.toc === "sk" ? 1.22 : 1.12; }
-    w.add(h); w.position.set(0, H.y + (fringe ? .018 : 0), H.z);
+    var fringe = /^(sk|hm|f)$/.test(AV.toc) && /^(hardhat|cap|cloche|flatcap)$/.test(AV.mu);
+    if (fringe) { h.scale.x *= 1.025; h.scale.z *= 1.04; }
+    w.add(h); w.position.set(0, H.y + (fringe ? .003 : 0), H.z);
     w.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0,'YXZ')));
     head.updateWorldMatrix(true,false);
     w.name='avatarHat'; head.add(w);
@@ -1577,6 +1640,7 @@ var G = window.G || (window.G = {});
         var keys=x.morphTargetDictionary,part={mesh:x};
         Object.keys(keys).forEach(function(n){
           if(/EYE_Close$/.test(n))part.lid=keys[n];
+          if(/MTH_O$/.test(n))part.o=keys[n];
           if(/MTH_A$/.test(n))part.lip=keys[n];
           if(/MTH_I$/.test(n))part.wide=keys[n];
           if(/MTH_U$/.test(n))part.round=keys[n];
@@ -1620,11 +1684,13 @@ var G = window.G || (window.G = {});
     c.warm=(c.warm||0)*(1-soft)+(smiling?.13:0)*soft;
     for(var j=0;j<c.features.length;j++){
       var f=c.features[j],weights=f.mesh.morphTargetInfluences;
+      var pose=c.L.av&&R3.FACES[c.L.av.mat],rest=pose?Math.max(0,1-c.voice*4):0;
       weights[f.lid]=lid;
-      if(f.lip!==undefined)weights[f.lip]=c.voice;
-      if(f.wide!==undefined)weights[f.wide]=mouth?mouth.i:0;
-      if(f.round!==undefined)weights[f.round]=mouth?mouth.u:0;
-      if(f.smile!==undefined&&!(c.L.av&&c.L.av.mat==='cuoi'))weights[f.smile]=c.warm;
+      if(f.o!==undefined)weights[f.o]=rest?rest*(pose.MTH_O||0):0;
+      if(f.lip!==undefined)weights[f.lip]=c.voice+(rest?rest*(pose.MTH_A||0):0);
+      if(f.wide!==undefined)weights[f.wide]=mouth?mouth.i:rest?rest*(pose.MTH_I||0):0;
+      if(f.round!==undefined)weights[f.round]=mouth?mouth.u:rest?rest*(pose.MTH_U||0):0;
+      if(f.smile!==undefined)weights[f.smile]=pose?(pose.ALL_Joy||0)*rest:c.warm;
     }
   }
   function play(c, k) {
@@ -2122,7 +2188,7 @@ var G = window.G || (window.G = {});
     var base = N.g === 'm' ? 'c' : 'a';
     function own(id) { return id === base ? '' : id; }   // phần của chính thân mẫu: khỏi tải lại
     return { m: base, ageStyle:N.ageStyle, skin:N.skin, hair: N.mauToc || 0, top: N.mauAo || 0, bottom: N.mauQuan || 0, shoes: N.mauGiay || 0, eye: N.mauMat || 0,
-      av: { g: N.g, toc: own(N.toc), ao: own(N.ao), quan: own(N.quan), giay: own(N.giay), mu: N.mu || '', mauMu: N.mauMu || 0, mat: N.mat || 'binh' } };
+      av: { bootColor:N.mauGiay, dye:N.mauToc, g: N.g, toc: own(N.toc), ao: own(N.ao), quan: own(N.quan), giay: own(N.giay), mu: N.mu || '', mauMu: N.mauMu || 0, mat: N.mat || 'binh' } };
   };
   R3.neighbor=function(n,x,z){return char(R3.avLook(n),x/A.U,z/A.U,null);};
   R3.retire = function (c) {
@@ -2291,6 +2357,15 @@ var G = window.G || (window.G = {});
       ik(c,L[arm],L[arm+1],L[arm+2],wrist,.45*sign,-1,-.4);
     }
   }
+  // Project the animated skull, including the rider's forward lean.
+  R3.nameAnchor=function(v){
+    if(!ME||!ME.head)return false;
+    if(!ME.g.visible||!ME.o.visible)return null;
+    var av=ME.L.av||{},hat=av.mu;
+    var y=hat&&hat!=='phones'?(/^(grad|elf|tophat|cloche)$/.test(hat)?.31:.245):.208;
+    v.set(0,y,0).applyMatrix4(ME.head.matrixWorld);
+    return true;
+  };
   R3.bikeOn = function () { return !!(ME && ME.bike); };
   // Keep the actual mesh in the scene between dismount and collection.
   var garage={},lot=null,selectedKey;
@@ -3148,6 +3223,7 @@ var G = window.G || (window.G = {});
     if(!metro)return;
     metro.trip=null;metro.cars[1].children[0].position.z=-.25;metro.cars[1].children[1].position.z=.25;
   };
+  function metroSole(n){return n && /^(f|g|hf)$/.test(n.giay)?.044:0;}
   R3.metroCamera=function(cam){
     if(!metro||!metro.trip)return;
     var car=metro.cars[1],v=car.position,a=car.rotation.y;
@@ -3157,7 +3233,7 @@ var G = window.G || (window.G = {});
     car.children[0].position.z=-.25-.49*opening;car.children[1].position.z=.25+.49*opening;
     if(ME&&ME.g){
       ME.blob.visible=false;ME.g.visible=f>.01;
-      ME.g.position.set(v.x+(f*1.83+.08)*Math.cos(a),v.y+.15,v.z-(f*1.83+.08)*Math.sin(a));
+      ME.g.position.set(v.x+(f*1.83+.08)*Math.cos(a),v.y+.15+metroSole(G.S.ngoai),v.z-(f*1.83+.08)*Math.sin(a));
       ME.g.rotation.y=a+(exit?1:-1)*Math.PI/2;
     }
     var radius=cam.aspect<1?11:8;

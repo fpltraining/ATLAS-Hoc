@@ -2041,3 +2041,13 @@ dialog.hw-metro.travelling{top:auto;bottom:max(12px,env(safe-area-inset-bottom))
 dialog.hw-metro.travelling::backdrop{background:transparent}
 dialog.hw-metro progress{width:100%;accent-color:#8ae7d7}
 body:has(.hw-metro.travelling[open]) #play > :not(#world3d){visibility:hidden!important}
+#placement .hw-answer{display:flex;align-items:center;justify-content:flex-start;gap:18px;text-align:left;font:inherit;font-weight:650;font-size:clamp(18px,1.24vw,24px);line-height:1.4;padding:16px 22px;min-height:60px;border:1px solid #b2cbd6;border-radius:16px;background:white;color:#142f42}
+#placement .hw-answer img{width:64px;height:64px;object-fit:contain}
+#placement .hw-answer:is(:focus-visible,:hover){background:#e0f6f4;border-color:#16746a}
+#placement .hw-answer.primary{background:#11665f;color:white;justify-content:center;text-align:center}
+#placement .hw-answer.primary:hover{background:#074c46}
+#placement .hw-saved{color:#125b4e;font-weight:bold}
+#placement .pl-head h1:focus{outline:none}
+@media(max-width:620px){#placement .hw-answer{padding:13px 16px;gap:12px}#placement .hw-answer img{width:48px;height:48px}}
+#hud-title .h-location{display:block;font-size:.88em;line-height:1.35}
+.h-class-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 0}.h-class-banner progress{max-width:100%;accent-color:#23978a}button.study-shelf{display:inline-flex;align-items:center;gap:10px;background:#20364e;color:white;border:1px solid #536b80;border-radius:14px;padding:10px 14px;margin:8px 0;cursor:pointer}.study-strip{display:flex}.study-strip img{width:36px;height:36px;object-fit:cover;border-radius:8px}
