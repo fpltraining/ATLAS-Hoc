@@ -112,12 +112,14 @@ var G = window.G || (window.G = {});
       box(dx+.39,.798,z+.04,.019,.018,.29,0xce7135,0,-.32);
     });
   }
+  var glazing,fixtures,publicLights=[];
   function windows(x,z) {
+    glazing=group();
     for(var i=0;i<4;i++) {
       var zz=z+1.2+i*2.45;
-      box(x,1.96,zz,.1,3.92,2.46,0x9fcbd4);
+      box(x,1.96,zz,.1,3.92,2.46,0x9fcbd4,0,0,0,glazing);
       for(var j=0;j<4;j++) {
-        box(x+.06,1.11,zz-.88+j*.58,.04,1.33+.55*Math.cos(i+j),.55,0x779d8b);
+        box(x+.06,1.11,zz-.88+j*.58,.04,1.33+.55*Math.cos(i+j),.55,0x779d8b,0,0,0,glazing);
       }
       box(x+.11,2.02,zz-1.18,.18,4.04,.15,white);
       box(x+.11,1.84,zz,.12,2.63,.051,white);
@@ -146,17 +148,37 @@ var G = window.G || (window.G = {});
     box(x,2.84,z,1.62,.48,.14,gold);
     inscription((floor===5?'T5':'H'+floor)+' · '+label,x,2.84,z+.075,1.53,.41,open?'#154945':'#5b3932','#fff1c5');
   }
+  // Two shared, unshadowed lights per public room. Keep the light count
+  // constant across dusk so no shader variant is compiled at sunset.
+  function wallLights(z){
+    fixtures=group();
+    [3.65,11.68].forEach(function(x){
+      box(x,3.94,z+.1,1.88,.2,.22,steel);
+      box(x,3.92,z+.22,1.7,.115,.085,0xffedce,0,0,0,fixtures);
+      var lamp=new T.PointLight(0xffd397,0,9,1.45);
+      lamp.position.set(x,3.57,z+1.85);staticRoot.add(lamp);publicLights.push(lamp);
+    });
+  }
   var skyLight,sunLight,homeLights=[];
   function interiorTime(sc,now){
     var hour=G.schoolClock(now).hour,home=sc.venue==='flat'||sc.venue==='dorm';
     var night=Math.max(0,Math.min(1,hour<12?(7-hour)/2.25:(hour-17)/2.25));
     var dawn=Math.max(0,1-Math.abs(hour-6)/1.5);
-    var darkness=home?night:night*.53;
+    var sunset=Math.max(0,1-Math.abs(hour-17.8)/1.45);
+    var darkness=home?night:night*.78;
+    var panes=glazing.children[0].material;
+    panes.color.setRGB(1-.95*night,1-.91*night,1-.78*night);
+    panes.emissive.setRGB(.065*(1-night)+.28*sunset,.09*(1-night)+.073*sunset,.13*(1-night)+.024*night);
+    if(fixtures){
+      var lit=night*night*(3-2*night);
+      fixtures.children[0].material.emissive.setRGB(1.3*lit,.86*lit,.46*lit);
+      publicLights.forEach(function(l){l.intensity=1.46*lit;});
+    }
     scene.background.setRGB(.827-.73*night+.22*dawn,.902-.76*night+.035*dawn,.93-.68*night-.09*dawn);
     skyLight.intensity=.81-.46*darkness;
     sunLight.intensity=.79-.64*darkness;
     skyLight.color.setRGB(1-.29*night,.96-.19*night,.92+.02*night);
-    sunLight.color.setRGB(1,.88-.18*dawn,.725-.26*dawn);
+    sunLight.color.setRGB(1,.88-.18*dawn-.24*sunset,.725-.26*dawn-.33*sunset);
     homeLights.forEach(function(l){l.intensity=.12+darkness*1.54;});
   }
   var ball;
@@ -555,6 +577,8 @@ var G = window.G || (window.G = {});
       box(14.14,3.57,z-.14,1.54,2.08,.26,white);
     }
     windows(.06,z);
+    publicLights=[];fixtures=null;
+    if(state.sc.venue!=='flat'&&state.sc.venue!=='dorm')wallLights(z);
     box(15.48,2,z+5,.19,4,10,white);
     box(15.34,.61,z+5,.17,1.22,10,trim);
     for(i=0;i<6;i++) {
