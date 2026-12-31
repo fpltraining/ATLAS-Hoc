@@ -827,7 +827,7 @@ var G = window.G || (window.G = {});
   }
   // One clock across both sides of a classroom door. No changes to lesson progress.
   var periodLabel,lastPeriod,asking=-1,viewButton,portrait='',subjects=[];
-  var talkButton,teachButton,seatCursor=0;
+  var greeted=false,talkButton,teachButton,seatCursor=0;
   function stopPortrait(){
     if(teachButton){if(teachButton.dataset.live==='1')G.stopClassLine();teachButton.hidden=true;}
     if(talkButton){if(talkButton.dataset.active==='1'&&G.stopClassLine)G.stopClassLine();talkButton.hidden=true;}
@@ -1072,7 +1072,7 @@ var G = window.G || (window.G = {});
         document.body.appendChild(link);link.click();link.remove();
       }catch(e){G.toast('Không thể lưu ảnh. Bạn có thể chụp màn hình.');}
     },
-    hide:function(){ closeView();if(viewButton)viewButton.hidden=true; if(periodLabel)periodLabel.hidden=true; if(canvas)canvas.style.display='none'; key=null; },
+    hide:function(){ if(greeted){G.stopClassLine();greeted=false;}closeView();if(viewButton)viewButton.hidden=true; if(periodLabel)periodLabel.hidden=true; if(canvas)canvas.style.display='none'; key=null; },
     point:function(x,y,w,h){
       var ray=new T.Raycaster(), hit=new T.Vector3();
       ray.setFromCamera({x:x*2/w-1,y:1-y*2/h},camera);
@@ -1106,7 +1106,12 @@ var G = window.G || (window.G = {});
         scene.remove(cast.me.g); delete cast.me;
       }
       tuneInterior(now,gap,fresh||resized,w,h);
-      if(fresh){closeView();key=tag;lecture=0;build(s);}
+      if(fresh){
+        closeView();key=tag;lecture=0;build(s);
+        if(s.sc.kind==='classroom'&&G.greetRoom)G.greetRoom(s.room);
+        else if(greeted)G.stopClassLine();
+        greeted=s.sc.kind==='classroom';
+      }
       asking=s.left>0?s.hand:-1;
       interiorTime(s.sc,now);
       var x=s.p.x/100,z=s.p.y/100;

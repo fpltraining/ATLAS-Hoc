@@ -113,13 +113,28 @@ var G = window.G || (window.G = {});
   // Analyse only local classroom speech. The analyser never sees the microphone,
   // background music or sound effects. Leave the ordinary audio player untouched.
   var lessonAudio, meter, samples, bins, speaker='', lineId=0, finished;
-  function clearLine(){
+  var teacherIndex={},finishTurn=null;
+  if(window.fetch)fetch('sfx/co-giao/index.json',{cache:'no-cache'}).then(function(r){
+    return r.ok?r.json():{};
+  }).then(function(index){teacherIndex=index;}).catch(function(){});
+  var speechTurn=0, utterance=null, wordAt=0, wordShape='';
+  function clearLine(natural){
+    if(natural!==true){
+      speechTurn++;
+      var reset=finishTurn;finishTurn=null;if(reset)reset();
+    }
+    if(utterance){utterance=null;window.speechSynthesis.cancel();}
     if(lessonAudio)lessonAudio.pause();
     speaker='';lineId++;
-    var cb=finished;finished=null;if(cb)cb();
+    var cb=finished;finished=null;if(cb)cb(natural===true);
   }
   G.stopClassLine=clearLine;
   G.classSpeech=function(id){
+    if(id==='teacher'&&utterance&&wordAt){
+      var age=(performance.now()-wordAt)/1000;
+      var strength=.38*Math.max(0,Math.sin(Math.min(1,age/.27)*Math.PI));
+      return {a:strength*.72,i:/[eiêy]/i.test(wordShape)?strength:0,u:/[uôoư]/i.test(wordShape)?strength:0};
+    }
     if(!id||id!==speaker||!meter||lessonAudio.paused||lessonAudio.ended||lessonAudio.readyState<2)return null;
     meter.getByteTimeDomainData(samples);
     var power=0,i;
@@ -129,17 +144,18 @@ var G = window.G || (window.G = {});
     var open=Math.min(.68,Math.max(0,Math.sqrt(power/samples.length)-.007)*4.8);
     if(!open)return null;
     meter.getByteFrequencyData(bins);
-    var low=0,mid=0,unit=ctx.sampleRate/meter.fftSize;
+    var low=0,mid=0,high=0,unit=ctx.sampleRate/meter.fftSize;
     for(i=1;i<bins.length&&i*unit<3500;i++){
-      if(i*unit<850)low+=bins[i];else mid+=bins[i];
+      var energy=Math.pow(bins[i]/255,4);
+      if(i*unit<450)low+=energy;else if(i*unit<1100)mid+=energy;else high+=energy;
     }
-    var bright=mid/(mid+low*2+1);
-    return {a:open*(1-bright*.54),i:open*bright,u:open*Math.max(0,.48-bright)};
+    var sum=.01+low+mid+high,wide=high/sum,round=low/sum;
+    return {a:open*(.38+.62*mid/sum),i:open*wide,u:open*round*(1-wide)};
   };
-  G.playClassLine=function(url,id,rate,done){
+  G.playClassLine=function(url,id,rate,done,queued){
     if(!url)return false;
-    G.hush();
-    var token=lineId;
+    if(!queued)G.hush();
+    var token=++lineId;
     if(!lessonAudio){
       lessonAudio=new Audio();
       try{
@@ -154,11 +170,39 @@ var G = window.G || (window.G = {});
     }
     if(ctx&&ctx.state==='suspended')ac();
     speaker=id;finished=done;
-    function stop(){if(token===lineId)clearLine();}
+    function stop(){if(token===lineId)clearLine(true);}
     lessonAudio.onended=stop;lessonAudio.onerror=stop;
     lessonAudio.src=url;lessonAudio.playbackRate=rate||1;
     var run=lessonAudio.play();if(run&&run.catch)run.catch(stop);
     return true;
+  };
+  // A new action invalidates pending pauses as well as the current clip.
+  G.teach=function(parts,done){
+    G.hush();
+    var turn=speechTurn,pos=0;finishTurn=done;
+    function next(){
+      if(turn!==speechTurn)return;
+      if(pos>=parts.length){finishTurn=null;if(done)done();return;}
+      var part=parts[pos++];
+      if(!part){next();return;}
+      var key=part.text&&!part.lang?G.audioKey('vi',part.text):'';
+      var url=part.file||(key&&teacherIndex[key]?'sfx/co-giao/'+key+'.mp3':part.lang&&G.audioUrl(part.text,part.lang));
+      function later(){setTimeout(next,210);}
+      if(url){
+        G.playClassLine(url,'teacher',1,function(ok){if(ok)later();},true);
+        return;
+      }
+      var synth=window.speechSynthesis,language=part.lang||'vi';
+      var voices=synth?synth.getVoices().filter(function(v){return v.lang.slice(0,2)===language;}):[];
+      if(!voices.length||!part.text){next();return;}
+      var u=new SpeechSynthesisUtterance(part.text);
+      u.voice=voices.filter(function(v){return /HoaiMy|Hoài My|Southern|Sài Gòn/i.test(v.name);})[0]||voices[0];
+      u.lang=u.voice.lang;u.rate=.92;utterance=u;wordAt=0;
+      u.onstart=u.onboundary=function(e){if(u===utterance){wordAt=performance.now();wordShape=u.text.slice(e.charIndex,e.charIndex+4);}};
+      u.onend=u.onerror=function(){if(u===utterance){utterance=null;later();}};
+      synth.speak(u);
+    }
+    next();
   };
   G.say = function (text, lang, slow, sequence) {
     clearLine();

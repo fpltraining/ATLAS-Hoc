@@ -21,6 +21,32 @@ var G = window.G || (window.G = {});
   function closePanel() { if(G.stopClassLine)G.stopClassLine();panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose(); }
   G.closeLesson = closePanel;
 
+  function guide(n){return {file:'sfx/co-giao/'+n+'.mp3'};}
+  function vi(text){return text?{text:text}:null;}
+  function example(text,l){return text?{text:text,lang:l||lang}:null;}
+  function narrate(parts){
+    var btn=G.el('button.btn.vi-coach',{type:'button',onclick:function(){
+      if(btn.dataset.live==='1'){G.stopClassLine();reset();}else play();
+    }},'Nghe lại lời giảng');
+    function reset(){btn.dataset.live='';btn.textContent='Nghe lại lời giảng';}
+    function play(){
+      G.stopClassLine();btn.dataset.live='1';btn.textContent='Dừng lời giảng';
+      G.teach(parts,reset);
+    }
+    play();
+    return btn;
+  }
+  G.greetRoom=function(id){
+    var room=G.ROOMS[G.curSession(id)||id];
+    if(!room||!room.intro){
+      if(/^zh-/.test(id)&&G.zhLoadRoom){
+        G.teach([guide(0)]);
+        G.zhLoadRoom(id,function(){});
+      }
+      return;
+    }
+    G.teach([guide(id==='zh-py'?5:0),example(room.intro[0],room.lang),vi(room.intro[1])]);
+  };
   function teacher() { return G.NPCS[R.teacher]; }
   /* chữ của ngôn ngữ đang học (tiếng Anh hoặc chữ Hán) và pinyin */
   function T(it) { return it.en || it.zh; }
@@ -82,6 +108,7 @@ var G = window.G || (window.G = {});
     document.getElementById('panel-py').style.display = 'none';
     body.innerHTML = ''; lastStep = -1; G.viewIn(body);
     var cur = G.curSession(g.id);
+    G.teach([vi(g.intro[1]),example(g.intro[0])]);
     body.appendChild(banner(g.group.length + ' buổi học', g.group.filter(G.roomPassed).length, g.group.length));
     body.appendChild(teacherLine(g.intro[1], null));
     body.appendChild(G.el('div.tline.small', G.el('div.tbubble.en', G.el('div', g.intro[0]), speakBtn(g.intro[0]))));
@@ -128,7 +155,7 @@ var G = window.G || (window.G = {});
     body.appendChild(banner(R.items.length + (lang === 'zh' ? ' từ và mẫu câu' : ' mục luyện tập'), G.roomPassed(R.id) ? 3 : d.luyenXong ? 2 : d.hocXong ? 1 : 0, 3));
     body.appendChild(teacherLine(R.intro[1], null));
     body.appendChild(G.el('div.tline.small', G.el('div.tbubble.en', G.el('div', R.intro[0]), pyEl(R.introPy), speakBtn(R.intro[0]))));
-    say(R.intro[0]);
+    body.appendChild(narrate([vi(R.intro[1]),example(R.intro[0])]));
     // chỉ tô cam bước nên làm tiếp: chưa học thì Học, học rồi thì Luyện, luyện rồi thì Kiểm tra (taste-skill: một nút chính)
     var nx = !d.hocXong ? 0 : !d.luyenXong ? 1 : 2;
     body.appendChild(G.el('div.menu3',
@@ -186,7 +213,8 @@ var G = window.G || (window.G = {});
       G.shadowBtn ? G.shadowBtn(it.ex) : null
     );
     body.appendChild(card);
-    say(T(it));
+    card.appendChild(narrate([i===0?guide(3):i%5===0&&it.ex?guide(4):null,example(T(it)),vi(it.vi),vi(it.note),
+      it.ex&&it.ex!==T(it)?example(it.ex):null,vi(it.exVi)]));
     body.appendChild(G.el('div.row',
       i > 0 || grams().length ? G.el('button.btn', { onclick: function () { if (i > 0) learn(i - 1); else gramPage(grams().length - 1); } }, i > 0 ? '‹ Trước' : '‹ Ngữ pháp') : G.el('span'),
       i < R.items.length - 1
@@ -205,12 +233,8 @@ var G = window.G || (window.G = {});
     body.appendChild(head(0, 'Âm hôm nay · nghe từng cặp ba lần rồi tự đọc to'));
     body.appendChild(G.el('div.wcard',
       G.el('div.wbig', s.title),
-      R.sound===0?G.el('button.btn.vi-coach',{type:'button',onclick:function(){
-        var b=this;
-        if(b.dataset.live==='1'){G.stopClassLine();return;}
-        b.dataset.live='1';b.textContent='Dừng lời giảng';
-        G.playClassLine('sfx/co-giao-am-cuoi.mp3','teacher',1,function(){b.dataset.live='';b.textContent='Nghe cô giảng';});
-      }},'Nghe cô giảng'):null,
+      narrate(R.sound===0?[{file:'sfx/co-giao-am-cuoi.mp3'},example(s.pairs[0][0]),example(s.pairs[0][1])]:
+        [guide(2),vi(s.why),vi(s.how),example(s.pairs[0][0]),example(s.pairs[0][1])]),
       G.el('p.gram-b', G.el('b', 'Vì sao quan trọng: '), s.why),
       G.el('p.gram-b', G.el('b', 'Cách làm: '), s.how),
       G.el('div.snd-pairs', pairs)
@@ -229,7 +253,9 @@ var G = window.G || (window.G = {});
       g.d ? G.el('p.gram-b.small.gram-d', g.d) : null,
       G.el('div.gram-ex', (g.ex || []).map(function (e) { return G.el('div', G.el('div', e[0], speakBtn(e[0])), pyEl(e[2]), G.el('div.faint', e[1])); }))
     ));
-    if (g.ex && g.ex[0]) say(g.ex[0][0]);
+    var lines=[guide(1),vi(g.b),vi(g.d)];
+    (g.ex||[]).forEach(function(e){lines.push(example(e[0]),vi(e[1]));});
+    body.querySelector('.wcard').appendChild(narrate(lines));
     body.appendChild(G.el('div.row',
       gi > 0 ? G.el('button.btn', { onclick: function () { gramPage(gi - 1); } }, '‹ Trước')
         : R.sound !== undefined ? G.el('button.btn', { onclick: function () { learn(-2); } }, '‹ Âm hôm nay') : G.el('span'),
@@ -285,6 +311,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- 2. Luyện: 4 trò ---------- */
   function practice() {
+    G.stopClassLine();
     var games = R.pyQuiz ? [
       { name: 'Nghe chọn pinyin', make: qPinyin },
       { name: 'Nghe chọn nghĩa', make: qListen }
@@ -381,6 +408,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- 3. Kiểm tra ---------- */
   function test() {
+    G.stopClassLine();
     var pool = G.shuffle(R.items).slice(0, TN());
     while (pool.length < TN()) pool = pool.concat(G.shuffle(R.items)).slice(0, TN());   // phòng ít mục (bộ thủ): mục lặp lại hỏi kiểu khác
     var makers = R.pyQuiz ? [qPinyin, qListen, qWord] : [qListen, qMeaning, qWord];

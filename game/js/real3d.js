@@ -1443,7 +1443,7 @@ var G = window.G || (window.G = {});
       else {tintMats(o, L.m, L);if(indoor)indoorSkin(o);}
       if (!c.sb) c.sb = springs(v, k.to);
       c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
-      c.fingers=[];
+      c.fingers=[];c.indexBase=[];
       if(indoor){
         ['left','right'].forEach(function(side){
           ['Index','Middle','Ring','Little'].forEach(function(digit){
@@ -1451,6 +1451,7 @@ var G = window.G || (window.G = {});
               var bone=v.humanoid.getBoneNode(side+digit+joint);
               if(bone){
                 var finger=k.to(bone);
+                if(digit==='Index'&&joint==='Proximal')c.indexBase[side==='left'?0:1]=finger;
                 c.fingers.push({bone:finger,rest:finger.quaternion.clone(),base:finger.quaternion.clone(),right:side==='right'});
               }
             });
@@ -1501,7 +1502,7 @@ var G = window.G || (window.G = {});
       var eye=c.eyes[ei];eye.node.quaternion.copy(eye.base);
       eye.node.rotateY(c.eyeX);eye.node.rotateX(c.eyeY);
     }
-    var soft=1-Math.exp(-dt*22),mouth=G.classSpeech&&G.classSpeech(c.speaker);
+    var soft=1-Math.exp(-dt*36),mouth=G.classSpeech&&G.classSpeech(c.speaker);
     c.voice=mouth?(c.voice||0)*(1-soft)+mouth.a*soft:0;
     c.warm=(c.warm||0)*(1-soft)+(smiling?.13:0)*soft;
     for(var j=0;j<c.features.length;j++){
@@ -1722,7 +1723,7 @@ var G = window.G || (window.G = {});
     c.relaxed=v>.01;
     if(c.relaxed)c.fingers.forEach(function(f){
       f.base.copy(f.bone.quaternion);
-      f.bone.quaternion.slerp(f.rest,v*(f.right?.74+.22*Math.min(1,Math.max(0,raise)):.94));
+      f.bone.quaternion.slerp(f.rest,v*.99);
     });
     c.g.position.y=me?(G.jumpLift*.81-G.jumpBend*.12):0;
     c.g.updateMatrixWorld(true);
@@ -1743,13 +1744,24 @@ var G = window.G || (window.G = {});
         var foot=L[j+4].getWorldPosition(new THREE.Vector3()).lerp(toe,v);
         ik(c,L[j*2],L[j*2+1],L[j+4],foot,.07*sign,.25,1);
         var note=writing*Math.sin(c.phase*8.9), lift=Math.sin(f*Math.PI);
-        var reach=new THREE.Vector3(sign*(.154+.24*f+.11*lift)+.025*note*j,
-          .882+.008*note*j+.515*f,.43-.334*f+.104*lift+.018*glance);
+        var reach=new THREE.Vector3(sign*(.185+.19*f+.08*lift)+.011*note*j,
+          .844+.003*note*j+.553*f,.313-.217*f+.104*lift+.006*glance);
         reach.applyQuaternion(c.g.quaternion);
         reach.x+=c.g.position.x;reach.z+=c.g.position.z;
         var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(reach,v);
-        ik(c,L[arm],L[arm+1],L[arm+2],wrist,sign*(.24+.7*f),-1,-.58);
-        if(L[16+j])directBone(c,arm+2,16+j,-sign*.26,-.18+1.17*f,1-.86*f);
+        ik(c,L[arm],L[arm+1],L[arm+2],wrist,sign*(.46+.48*f),-1,-.42);
+        if(L[16+j]){
+          directBone(c,arm+2,16+j,-sign*.32,-.07+1.06*f,1-.86*f);
+          // Roll around the wrist axis until the index finger faces the book spine.
+          if(c.indexBase[j]&&f<.95){
+            var center=L[16+j].getWorldPosition(new THREE.Vector3());
+            var axis=center.clone().sub(L[arm+2].getWorldPosition(new THREE.Vector3())).normalize();
+            var edge=c.indexBase[j].getWorldPosition(new THREE.Vector3()).sub(center).projectOnPlane(axis).normalize();
+            var inward=new THREE.Vector3(-sign,.06,0).applyQuaternion(c.g.quaternion).projectOnPlane(axis).normalize();
+            var roll=Math.atan2(axis.dot(edge.clone().cross(inward)),edge.dot(inward));
+            aim(L[arm+2],edge,edge.clone().applyAxisAngle(axis,roll*(1-f)*v));
+          }
+        }
       }
         } else if(c.point) {
       var gesture=c.point;
