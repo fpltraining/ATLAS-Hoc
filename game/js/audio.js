@@ -29,7 +29,13 @@ var G = window.G || (window.G = {});
   }
   loadIndex();
 
+  // Isolated Mandarin tones, resynthesized from the female 麻 in 这是麻。
+  // Keep natural connected speech intact, including tone sandhi.
+  var maTone = { '妈': 1, '麻': 2, '马': 3, '骂': 4 };
   G.audioUrl = function (text, lang) {
+    if (lang === 'zh' && Object.prototype.hasOwnProperty.call(maTone, text)) {
+      return 'sfx/mandarin/ma' + maTone[text] + '.mp3';
+    }
     if (!index || !index[lang]) return null;
     var k = G.audioKey(lang, text);
     if (!index[lang][k]) return null;

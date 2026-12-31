@@ -151,6 +151,7 @@ var G = window.G || (window.G = {});
   // The chart and playback share both their text and their native audio keys.
   function toneChart(parts, only) {
     var grid=G.el('div.tone-chart', {role:'group','aria-label':'Bốn thanh của âm ma khi đọc riêng'});
+    var samples=[];
     var curves=['M8 9 H104','M8 36 Q53 34 104 7','M8 22 Q40 58 64 41 T104 12','M8 7 L104 45'];
     var meanings=['mẹ','cây gai','con ngựa','mắng'];
     R.toneLines.forEach(function(text,i){
@@ -164,9 +165,20 @@ var G = window.G || (window.G = {});
         G.el('span.tone-help',text));
       var explain=vi(text),sample=example(it.zh,'zh');
       explain.cue=sample.cue=card;
+      samples.push(sample);
       parts.push(explain,sample);
       grid.appendChild(card);
     });
+    if(only===undefined){
+      var compare=G.el('button.btn.tone-compare',{type:'button',onclick:function(){
+        if(compare.dataset.playing==='1'){G.stopClassLine();return;}
+        G.teach(samples,function(){
+          compare.dataset.playing='';compare.textContent='Nghe liền 4 thanh';
+        });
+        compare.dataset.playing='1';compare.textContent='Dừng nghe';
+      }},'Nghe liền 4 thanh');
+      grid.appendChild(compare);
+    }
     return grid;
   }
   function showHome() {

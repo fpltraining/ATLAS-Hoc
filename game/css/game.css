@@ -2416,3 +2416,6 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 .h-study .h-class-banner:has(+.tline+.tone-chart) progress{height:5px}
 .h-study .tone-chart+.tline.small .tbubble{font-size:16px}
 .h-study .tone-chart+.tline.small .py{font-size:14px}
+
+.tone-chart .tone-compare{grid-column:1/-1;min-height:44px;color:#a9edda;background:#14313d;border:1px solid #38636c}
+.tone-chart .tone-compare:focus-visible{outline:2px solid #a9edda;outline-offset:2px}
