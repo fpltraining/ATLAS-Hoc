@@ -217,7 +217,23 @@ var G = window.G || (window.G = {});
     return true;
   };
   // A new action invalidates pending pauses as well as the current clip.
+  // Resolve only reviewed curriculum keys. Never split learner text, Mandarin
+  // lessons, or already native examples. Share the original highlight and turn.
+  G.teacherParts=function(parts){
+    if(!G.teacherEnglish || (G.lang&&G.lang()==='zh'))return parts;
+    var result=[];
+    parts.forEach(function(p){
+      var key=p&&p.text&&!p.lang&&!p.file&&G.audioKey('vi',p.text);
+      var series=key&&G.teacherEnglish[key];
+      if(!series){result.push(p);return;}
+      series.forEach(function(line,i){
+        result.push({text:line.text,lang:line.lang,cue:p.cue,file:line.file,joined:i<series.length-1});
+      });
+    });
+    return result;
+  };
   G.teach=function(parts,done){
+    parts=G.teacherParts(parts);
     G.hush();
     var turn=speechTurn,pos=0;finishTurn=done;
     function next(){
@@ -227,8 +243,8 @@ var G = window.G || (window.G = {});
       if(!part){next();return;}
       cue(part.cue);
       var key=part.text&&!part.lang?G.audioKey('vi',part.text):'';
-      var url=part.file||(key&&teacherIndex[key]?'sfx/co-giao/'+key+'.mp3?v=200':part.lang&&G.audioUrl(part.text,part.lang));
-      function later(){setTimeout(next,210);}
+      var url=part.file||(key&&teacherIndex[key]?'sfx/co-giao/'+key+'.mp3?v=178':part.lang&&G.audioUrl(part.text,part.lang));
+      function later(){setTimeout(next,part.joined?65:210);}
       if(url){
         G.playClassLine(url,'teacher',1,function(ok){if(ok)later();},true);
         return;
@@ -238,6 +254,7 @@ var G = window.G || (window.G = {});
       if(!voices.length||!part.text){next();return;}
       var u=new SpeechSynthesisUtterance(part.text);
       u.voice=voices.filter(function(v){return /HoaiMy|Hoài My|Southern|Sài Gòn/i.test(v.name);})[0]||voices[0];
+      if(language==='en')u.voice=voices.find(function(v){return /Samantha|Jenny|Aria|Google US English/i.test(v.name);})||voices.find(function(v){return /^en-US/i.test(v.lang);})||voices[0];
       u.lang=u.voice.lang;u.rate=.92;utterance=u;wordAt=0;
       u.onstart=u.onboundary=function(e){if(u===utterance){wordAt=performance.now();wordShape=u.text.slice(e.charIndex,e.charIndex+4);}};
       u.onend=u.onerror=function(){if(u===utterance){utterance=null;later();}};
