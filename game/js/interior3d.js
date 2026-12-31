@@ -799,6 +799,19 @@ var G = window.G || (window.G = {});
     var p=points[j],q=points[j+1],dx=q[0]-p[0],dz=q[1]-p[1];
     return [p[0]+dx*k,p[1]+dz*k,Math.abs(dx)>Math.abs(dz)?(dx>0?'right':'left'):(dz>0?'down':'up'),dx,dz];
   }
+  // Staff arrive before visitors. Use the back aisle to clear desks and benches.
+  function venueShift(t,dt,id,look,index,start,end,route,duration,dir,seated){
+    if(t<start||t>=end)return;
+    var remaining=end-t, elapsed=t-start;
+    if(elapsed<duration||remaining<duration){
+      var leaving=remaining<duration;
+      var p=pathAt(leaving?route.slice().reverse():route,leaving?1-remaining/duration:elapsed/duration);
+      actor(id,p[0],p[1],p[2],true,false,0,index,dt,look);
+    }else{
+      var seat=route[route.length-1];
+      actor(id,seat[0],seat[1],dir,false,seated&&remaining>duration+.55,0,index,dt,look);
+    }
+  }
   function schoolDay(s,now,dt,busy) {
     var clock=G.schoolClock(now),t=clock.t,cycle=clock.day;
     var phase=t<34?0:t<78?1:t<120?2:t<190?3:4;
@@ -995,13 +1008,15 @@ var G = window.G || (window.G = {});
       }
       if(s.sc.venue==='court'){
         playCourt(hero,s.drill);
-        actor('coach',12.93,4.56,'left',false,false,0,1,dt,'tom');
-        actor('fan',1.76,4.93,'right',false,true,0,2,dt,'mai');
+        var gymTime=G.schoolClock(now).t;
+        venueShift(gymTime,dt,'coach','tom',1,3,126,[[7.68,11.3],[12.93,9.2],[12.93,4.56]],7,'left',false);
+        venueShift(gymTime,dt,'fan','mai',2,78,117,[[7.68,11.3],[2.45,9.3],[2.45,4.93],[1.76,4.93]],7,'right',true);
       }
       if(s.sc.venue==='library'){
-        actor('librarian',7.68,2.25,'down',false,false,0,0,dt,'mai');
-        actor('reader1',3.43,6.85,'up',false,true,0,1,dt,'tom');
-        actor('reader2',10.63,6.85,'up',false,true,0,2,dt,'mai');
+        var libTime=G.schoolClock(now).t;
+        venueShift(libTime,dt,'librarian','mai',0,0,148,[[7.68,11.3],[7.68,4.32],[5.19,4.32],[5.19,2.25],[7.68,2.25]],9,'down',false);
+        venueShift(libTime,dt,'reader1','tom',1,12,132,[[7.68,11.3],[7.68,8.12],[3.43,8.12],[3.43,6.85]],6,'up',true);
+        venueShift(libTime,dt,'reader2','mai',2,74,113,[[7.68,11.3],[7.68,8.12],[10.63,8.12],[10.63,6.85]],5.5,'up',true);
         if(hero.seatK){
           hero.g.position.x+=(4.71-x)*hero.seatK;
           hero.g.position.z+=(6.85-z)*hero.seatK;
