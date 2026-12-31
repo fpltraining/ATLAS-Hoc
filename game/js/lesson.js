@@ -181,6 +181,77 @@ var G = window.G || (window.G = {});
     el.style.backgroundPosition=(i%4*100/3)+'% '+(Math.floor(i%16/4)*100/3)+'%';
     return el;
   }
+
+  function sceneFor(word,vi,py) {
+    if(!word)return null;
+    var old=pictureId(word), found=old<0&&G.lessonScene&&G.lessonScene(word,vi);
+    if(old<0&&!found)return null;
+    return {id:old>=0?old:48+found.id,word:word,vi:vi,py:py,detail:found&&found.detail};
+  }
+  function illustration(scene) {
+    if(scene.id<48)return picture(scene.id);
+    var slot=scene.id-48;
+    var tile=G.el('span.word-scene',{'aria-hidden':'true'});
+    tile.style.backgroundImage='url("img/lesson204/'+G.lessonSheets[Math.floor(slot/16)]+'.webp")';
+    tile.style.backgroundPosition=(slot%4*100/3)+'% '+(Math.floor(slot%16/4)*100/3)+'%';
+    return tile;
+  }
+  function scenesInRoom() {
+    var scenes=[],seen={};
+    function add(w,v,py){
+      var scene=sceneFor(w,v,py);
+      if(scene&&!seen[scene.id]){seen[scene.id]=true;scenes.push(scene);}
+    }
+    R.items.forEach(function(it){add(T(it),it.vi,it.py);});
+    R.items.forEach(function(it){add(it.ex,it.exVi,it.exPy);});
+    grams().forEach(function(g){(g.ex||[]).forEach(function(e){add(e[0],e[1],e[2]);});});
+    return scenes;
+  }
+  function viewScenes(list,start) {
+    var index=start||0, dialog=G.el('dialog.study-view',{'aria-label':'Học qua hình'});
+    var box=G.el('div.study-body',{'aria-live':'polite'}), count=G.el('span');
+    var prev=G.el('button.btn',{onclick:function(){show(index-1);}},'‹ Trước');
+    var next=G.el('button.btn',{onclick:function(){show(index+1);}},'Tiếp ›');
+    function show(n){
+      index=Math.max(0,Math.min(list.length-1,n));
+      var scene=list[index];
+      count.textContent='Học qua hình  ·  '+(index+1)+' / '+list.length;
+      prev.disabled=!index;next.disabled=index===list.length-1;
+      box.textContent='';
+      box.appendChild(G.el('div.study-focus',illustration(scene),
+        scene.detail?G.el('small',scene.detail):null,
+        G.el('strong',scene.word),scene.py&&G.S.caiDat.hienPinyin!==false?G.el('span',scene.py):null,
+        G.el('p',scene.vi||'')));
+      box.scrollTop=0;
+    }
+    var close=G.el('button.btn',{'aria-label':'Đóng',onclick:function(){dialog.close();}},'×');
+    dialog.appendChild(G.el('div.study-tools',count,close));
+    dialog.appendChild(box);
+    dialog.appendChild(G.el('div.study-tools',list.length>1?prev:null,
+      G.el('button.btn.seal',{onclick:function(){if(G.stopClassLine)G.stopClassLine();say(list[index].word);}},'Nghe mẫu'),
+      list.length>1?next:null));
+    dialog.addEventListener('close',function(){dialog.remove();});
+    dialog.addEventListener('keydown',function(e){
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault();e.stopPropagation();show(index+(e.key==='ArrowLeft'?-1:1));
+      }
+    });
+    document.body.appendChild(dialog);show(index);dialog.showModal();
+  }
+  function sceneButton(scene,compact) {
+    if(!scene)return null;
+    return G.el('button.study-picture'+(compact?'.is-small':''),{
+      type:'button','aria-label':'Phóng to hình · '+scene.word,
+      onclick:function(){viewScenes([scene]);}
+    },illustration(scene),scene.detail?G.el('small',scene.detail):null);
+  }
+  function pictureShelf(){
+    var list=scenesInRoom();
+    if(!list.length)return;
+    body.appendChild(G.el('button.study-shelf',{type:'button',onclick:function(){viewScenes(list);}},
+      G.el('span.study-strip',list.slice(0,3).map(illustration)),
+      G.el('b','Học qua hình'),G.el('span',list.length+' hình  ›')));
+  }
   function toneChart(parts, only) {
     var grid=G.el('div.tone-chart', {role:'group','aria-label':'Bốn thanh của âm ma khi đọc riêng'});
     var samples=[];
@@ -228,6 +299,7 @@ var G = window.G || (window.G = {});
     var nativeLine=example(R.intro[0]);nativeLine.cue=body.lastChild;
     lines.push(nativeLine);
     body.appendChild(narrate(lines));
+    pictureShelf();
     // chỉ tô cam bước nên làm tiếp: chưa học thì Học, học rồi thì Luyện, luyện rồi thì Kiểm tra (taste-skill: một nút chính)
     var nx = !d.hocXong ? 0 : !d.luyenXong ? 1 : 2;
     body.appendChild(G.el('div.menu3',
@@ -274,15 +346,16 @@ var G = window.G || (window.G = {});
     body.innerHTML = ''; body.scrollTop = 0;
     body.appendChild(head(0, 'Thẻ ' + (i + 1) + '/' + R.items.length + ' · bấm loa để nghe, nói to theo'));
     body.appendChild(G.el('progress.h-cards', { max: R.items.length, value: i + 1, 'aria-label': 'Tiến độ thẻ' }));
+    var mainScene=sceneFor(T(it),it.vi,it.py), exScene=sceneFor(it.ex,it.exVi,it.exPy);
     var card = G.el('div.wcard',
-      R.toneLines && i<4 ? null : picture(pictureId(T(it))),
+      R.toneLines && i<4 ? null : sceneButton(mainScene),
       G.el('div.wbig', T(it), speakBtn(T(it))),
       pyEl(it.py),
       it.ipa ? G.el('div.wipa', it.ipa) : null,
       G.el('div.wvi', it.vi),
       it.hv ? G.el('div.small.wr-hvl', 'Hán Việt: ' + it.hv) : null,
       it.note ? G.el('div.small.faint.wnote', it.note) : null,
-      it.ex && it.ex !== T(it) ? G.el('div.wex', G.el('div', it.ex, speakBtn(it.ex)), pyEl(it.exPy), G.el('div.faint', it.exVi)) : null,
+      it.ex && it.ex !== T(it) ? G.el('div.wex', exScene&&(!mainScene||mainScene.id!==exScene.id)?sceneButton(exScene,true):null, G.el('div', it.ex, speakBtn(it.ex)), pyEl(it.exPy), G.el('div.faint', it.exVi)) : null,
       G.shadowBtn ? G.shadowBtn(it.ex) : null
     );
     body.appendChild(card);
@@ -329,7 +402,7 @@ var G = window.G || (window.G = {});
       G.el('div.wbig', g.t),
       g.b ? G.el('p.gram-b', g.b) : null,
       g.d ? G.el('p.gram-b.small.gram-d', g.d) : null,
-      G.el('div.gram-ex', (g.ex || []).map(function (e) { return G.el('div', G.el('div', e[0], speakBtn(e[0])), pyEl(e[2]), G.el('div.faint', e[1])); }))
+      G.el('div.gram-ex', (g.ex || []).map(function (e) { return G.el('div', sceneButton(sceneFor(e[0],e[1],e[2]),true), G.el('div', e[0], speakBtn(e[0])), pyEl(e[2]), G.el('div.faint', e[1])); }))
     ));
     var lines=[vi(g.b),vi(g.d)];
     (g.ex||[]).forEach(function(e){lines.push(example(e[0]),vi(e[1]));});

@@ -142,10 +142,11 @@ var G = window.G || (window.G = {});
     return 'zh-l001';
   }
   G.zhStartFor = startFor;
-  G.openZhPlacement = function (after) {
+  G.openZhPlacement = function (after, onboarding) {
     var body = panelOpen('Đo trình độ tiếng Trung');
     body.appendChild(G.el('div.small.faint', 'Đang tải…'));
     loadExam(function () {
+      if(onboarding&&!document.getElementById('panel').classList.contains('open'))return;
       var b = panelOpen('Đo trình độ tiếng Trung');
       b.appendChild(G.el('div.wcard', G.el('b', 'Khoảng 8–12 phút, 3 phần'),
         G.el('p', '1. Từ vựng: nhìn chữ Hán, chọn nghĩa (từ HSK 1 lên HSK 5, chưa biết thì chọn "Chưa biết").'),
@@ -199,6 +200,10 @@ var G = window.G || (window.G = {});
           var x = res[k[0]];
           return G.el('div.pl-skill', G.el('span.pl-sk-name', k[1]), G.el('span.pl-bar', [1, 2, 3, 4, 5].map(function (j) { return G.el('i' + (x >= j ? '.on' : '')); })), G.el('b.pl-sk-lv', LV_NAME[x]));
         }))));
+      if(onboarding){
+        body.appendChild(G.el('button.btn.seal',{onclick:function(){G.closeLesson();}},G.S.nhanVat?'Tiếp tục':'Tiếp › Chọn tuổi và nhân vật'));
+        return;
+      }
       body.appendChild(G.el('div.row', G.el('button.btn', { onclick: function () { G.closeLesson(); if (after) after(); else G.goLobby(); } }, 'Về Sảnh'),
         G.el('button.btn.seal', { onclick: function () { G.zhOpen(start); } }, 'Bắt đầu học ›')));
     }

@@ -66,6 +66,7 @@ var G = window.G || (window.G = {});
     var v = G.S.viTri, sv = v && G.SCENES[v.canh];
     if (sv && sv.city === id && sv.kind !== 'classroom' && (!zh || G.WORLD3D[v.canh])) G.enterScene(v.canh, { x: v.x, y: v.y, dir: 'down' });
     else G.enterScene(zh ? 'oldtown_zh' : 'home_en');
+    if(G.workPending){G.workPending=false;G.visitVenue('work');return;}
     if (G.schoolPending) { G.schoolPending = false; G.schoolTrip(); return; }
     var sc = G.S.viTri.canh;
     G.kaiSay(sc === 'home_en' ? 'Chào ' + G.playerName() + '! Đi học thôi: đi bộ theo đường mòn bên phải, qua cầu ở Bờ sông sang Trung tâm rồi xuống trường. Muốn nhanh thì gọi xe đưa đón ở góc dưới.'
@@ -107,12 +108,13 @@ var G = window.G || (window.G = {});
   function mustTest(after) {
     // bài đầu vào bắt buộc chỉ cho tiếng Anh; hồ sơ tiếng Trung bắt đầu từ Phát âm ở Học viện Hán ngữ
     if ((G.lang && G.lang() === 'zh') || G.S.dauVao || G._placementOpen) { if (after) after(); return; }
-    G.openPlacement(after, { mandatory: true });
+    G.openPlacement(after, { mandatory: true, first:true });
   }
 
   G.goLobby = function () {
     if (G._newVer) { G._newVer = false; G.save(); location.reload(); return; }   // bản app mới / tiến độ từ máy khác: nạp lại khi về Sảnh (tiến độ đã lưu)
     document.documentElement.classList.remove('in-city');
+    if(G.neighborStop)G.neighborStop();
     G.stopEngine();
     document.getElementById('create').style.display = 'none';
     G.closeLesson();
@@ -307,6 +309,7 @@ var G = window.G || (window.G = {});
   function afterCreate() {
     if (G.isKid && G.isKid()) { G.goLobby(); setTimeout(function () { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); }, 700); return; }
     // đã làm bài xếp lớp trước khi chọn nhân vật (anh Han 29/12/2026): ra phố luôn, cô Luna và ghim đỏ dẫn làm nhiệm vụ hôm nay
+    if(G.studyGuide){G.studyGuide();return;}
     G.introStory(function () { G.goCity('en'); });
   }
   /* bài xếp lớp ở Trường Anh ngữ (anh Han 18/12/2026: chọn nhân vật → đi phố → tới lớp làm bài → xếp lớp):

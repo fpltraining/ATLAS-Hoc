@@ -209,6 +209,7 @@ var G = window.G || (window.G = {});
       actions.appendChild(link('Sau giờ học',plan));
     }
     actions.appendChild(link('Bạn bè',contacts));
+    if(G.neighborSettings&&!(G.isKid&&G.isKid()))actions.appendChild(link('Gặp bạn trên phố',G.neighborSettings));
     actions.appendChild(link('Túi đồ',function(){open('bag');}));
     var audio=button(sound.textContent,function(){sound.click();audio.textContent=sound.textContent;});
     actions.appendChild(audio);actions.appendChild(link('Âm lượng',mixer));
@@ -246,15 +247,16 @@ var G = window.G || (window.G = {});
       G.visitVenue(which); return;
     }
     if(tab!==which)section='';
+    if(tab==='work'&&pane&&pane.querySelector('.ns-sign,.ns-speech'))G.hush();
     tab = which; serial++;
     if (!box) {
       box = el('dialog.h-dialog', { 'aria-label': 'Đại học H' });
       document.body.appendChild(box);
-      box.addEventListener('close', function () { serial++; });
+      box.addEventListener('close', function () { serial++;if(pane&&pane.querySelector('.ns-sign,.ns-speech'))G.hush(); });
     }
     box.innerHTML = '';
     var tabs = el('div.h-tabs');
-    [['bag','Túi đồ'],['work','Việc làm'],['shop','Cửa hàng'],['rank','Bậc học']].forEach(function (row) {
+    [['bag','Túi đồ'],['work','Làm thêm'],['shop','Cửa hàng'],['rank','Bậc học']].forEach(function (row) {
       var b = button(row[1], function () { open(row[0]); }, row[0] === which);
       b.insertBefore(G.campusIcon({bag:14,work:2,shop:3,rank:15}[row[0]]),b.firstChild);
       b.setAttribute('aria-pressed', String(which === row[0])); tabs.appendChild(b);
@@ -353,6 +355,9 @@ var G = window.G || (window.G = {});
     ['Soạn hàng', 'star', 'Lấy đúng món trong đơn', 40, [
       ['A navy jacket','深蓝色外套','Áo khoác xanh đậm'],['White shoes','白鞋','Giày trắng'],['A red skirt','红裙子','Váy đỏ'],['Black trousers','黑裤子','Quần đen'],['A yellow hat','黄帽子','Mũ vàng']]]
   ];
+  // Append only. Existing unpaid shifts store their one-based position.
+  var nailJob=['Tiệm nail','nails','Hỏi khách, chọn màu và tạo dáng móng',45,[]];
+  shifts.push(nailJob);
   function experience(w,job){
     var key=G.lang()+'-'+job[1];
     return (w.career||{})[key]||{paid:0};
@@ -415,8 +420,24 @@ var G = window.G || (window.G = {});
       if(missing>0)say(item[0]+' · Còn thiếu '+missing+' xu.');
       else pane.appendChild(button('Đến cửa hàng · '+item[0],function(){box.close();G.visitVenue('shop');},true));
     }
-    say('Minh · Giao đủ ba đơn rồi gặp tôi nhận lương. Mỗi nghề có hồ sơ riêng cho từng ngôn ngữ.');
+    say('Minh · Chọn một nghề, hoàn thành ca rồi quay lại đây nhận lương.');
+    var paid=experience(wallet(),nailJob),tier=capacity(paid);
+    var salon=el('section.h-career.ns-invite',el('div.ns-sign',el('b','Tiệm nail'),el('span','3 khách · '+wage(nailJob,tier)+' xu/ca')));
+    salon.appendChild(button('Vào tiệm nail',function(){
+      var session=++serial,lang=G.lang();
+      function valid(){
+        return session===serial&&box.open&&tab==='work'&&G.atCounter('work')&&G.lang()===lang&&!wallet().due;
+      }
+      G.nailStudio(pane,box,paid.paid,tier,valid,function(){
+        if(!valid())return;
+        var w=wallet();w.due=shifts.indexOf(nailJob)+1;w.orderSize=tier;w.orderLang=lang;w.firstItem=0;
+        G.save();payout();
+      },function(){G.hush();open('work');});
+    },true));
+    salon.appendChild(el('small','32 chủ đề hội thoại · '+paid.paid+' ca đã nhận lương'));
+    pane.appendChild(salon);
     shifts.forEach(function(job,index){
+      if(job===nailJob)return;
       var record=experience(wallet(),job),size=capacity(record);
       var info=size===1?'Xong ca đầu để mở đơn đôi':size===2?'Đơn ba cần H2 và 3 ca đã nhận lương':'Đã mở đủ ba mức';
       var card=el('section.h-career',el('div.h-line',G.campusIcon(index),
@@ -435,7 +456,7 @@ var G = window.G || (window.G = {});
     var pay=wage(job,size),lang=w.orderLang==='en'||w.orderLang==='zh'?w.orderLang:G.lang();
     var key=lang+'-'+job[1],due=w.due;
     pane.innerHTML='';
-    pane.appendChild(el('div.h-line',G.campusIcon(due-1),el('b','Đã giao 3/3 đơn · '+job[0]+' · '+(lang==='zh'?'Tiếng Trung':'Tiếng Anh'))));
+    pane.appendChild(el('div.h-line',job===nailJob?null:G.campusIcon(due-1),el('b',(job===nailJob?'Đã phục vụ 3/3 khách · ':'Đã giao 3/3 đơn · ')+job[0]+' · '+(lang==='zh'?'Tiếng Trung':'Tiếng Anh'))));
     say('Minh · Cảm ơn bạn. Đây là tiền công của ca vừa rồi.');
     pane.appendChild(button('Nhận lương · '+pay+' xu',function(){
       if(w.due!==due||!G.atCounter('work')||!box.open||tab!=='work'||!pane.contains(this))return;
@@ -444,7 +465,7 @@ var G = window.G || (window.G = {});
       w.career[key]={paid:paid,last:w.firstItem};
       w.due=0;delete w.orderSize;delete w.orderLang;delete w.firstItem;
       w.coins+=pay;w.shifts=(w.shifts||0)+1;G.save();G.sfx('quest');
-      open('work');pane.insertBefore(el('div.h-paid','Đã nhận '+pay+' xu · Ví còn '+w.coins+' xu'+(paid===1?' · Đã mở đơn đôi cho nghề '+job[0]:'')),pane.firstChild);
+      open('work');pane.insertBefore(el('div.h-paid','Đã nhận '+pay+' xu · Ví còn '+w.coins+' xu'+(paid===1?(job===nailJob?' · Đã mở ca nâng cao':' · Đã mở đơn đôi cho nghề '+job[0]):'')),pane.firstChild);
     },true));
     box.scrollTop=0;
   }
@@ -576,7 +597,7 @@ var G = window.G || (window.G = {});
     say(bag?'Đồ đã mua · '+Object.keys(w.owned).length+' món. Để mua thêm, ra phố và chọn cửa hàng trên bản đồ.':'Mai · Mua xong, bạn có thể mặc hoặc dùng món đồ trong túi.');
     if(bag && !Object.keys(w.owned).length) {
       pane.appendChild(el('div.h-line',G.campusIcon(14),el('b','Túi còn trống')));
-      say('Chọn Việc làm để đến trung tâm nhận ca, sau đó ghé cửa hàng.');
+      say('Chọn Làm thêm để đến trung tâm nhận ca, sau đó ghé cửa hàng.');
       return;
     }
     var filters=el('div.h-categories'),groups=[''];
@@ -611,7 +632,7 @@ var G = window.G || (window.G = {});
         if (!box.open || tab!==(bag?'bag':'shop'))return;
         if (!w.owned[key]) {
           if(bag || !G.atCounter('shop'))return;
-          if (w.coins < item[5]) { feedback.textContent = 'Cần thêm ' + (item[5] - w.coins) + ' xu. Vào Việc làm để nhận ca.'; return; }
+          if (w.coins < item[5]) { feedback.textContent = 'Cần thêm ' + (item[5] - w.coins) + ' xu. Vào Làm thêm để nhận ca.'; return; }
           w.coins -= item[5]; w.owned[key]=true;if(w.wish===key)w.wish='';G.save();open('shop');
           pane.insertBefore(el('div.h-paid','Đã cất '+item[0].toLowerCase()+' vào túi.'),pane.firstChild);return;
         }

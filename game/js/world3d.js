@@ -1365,6 +1365,7 @@ var G = window.G || (window.G = {});
     CAM.position.copy(camPos); CAM.lookAt(camLook);
   }
   W3.show = function (on) {
+    if(!on&&G.neighborStop)G.neighborStop();
     W3.active = !!on;
     if (!on && R3ON && G.R3.bikeOn()) G.R3.leaveVehicle();   // rời bản đồ: xuống xe đạp, đi bộ lại tốc độ thường
     var c = document.getElementById('world3d'), s = document.getElementById('sky3d'), gl = document.getElementById('glare3d'), tl = document.getElementById('tilt3d');
@@ -1413,6 +1414,7 @@ var G = window.G || (window.G = {});
     var d = G.WORLD3D[st.id];
     if (SH && SH.phase !== 'come') { FX = SH.x * U; FZ = SH.y * U; } else { FX = (d.ox + st.P.x) * U; FZ = (d.oy + st.P.y) * U; }
     drawPlayer(st);
+    if(R3ON&&G.neighborFrame)G.neighborFrame(dt,P3);
     if (P3 && P3.base !== 'r3') P3.g.position.y += G.jumpLift * 0.7;
     updateNpcs(dt, st); if (R3ON) G.R3.frame(dt, FX, FZ, P3, YAW, K3 && K3.g.visible ? TOWN.concat([K3]) : TOWN); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
     var wind = 1 + wxNow.gather * 2 + wxNow.rain * 1.4;   // gió mạnh trước cơn mưa: cây lắc nhiều hơn

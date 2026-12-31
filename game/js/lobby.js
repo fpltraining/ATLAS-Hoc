@@ -183,6 +183,7 @@ var G = window.G || (window.G = {});
     tabBar.style.setProperty('--n', TABS.length);
     root.appendChild(tabBar);
     PANES.forEach(function (k) { P[k] = G.el('section.lb-pane', { hidden: k !== curTab }); root.appendChild(P[k]); });
+    if(G.welcomeTools)G.welcomeTools(P.home);
     function pill(i, from) { tabPill.style.opacity = i < 0 ? '0' : ''; if (i >= 0) G.pillTo(tabPill, i, TABS.length, from >= 0 ? from : undefined); }
     pill(tabIdx(curTab));
     function showTab(k) {

@@ -2437,3 +2437,81 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
  .tone-unit>.word-scene{width:52px;height:52px}
 }
 .word-scene.scene-three{background-image:url('../img/lesson203/position.webp')}
+
+/* Shared illustrated vocabulary, examples and dialog. */
+.study-shelf,.study-picture,.study-view{font:inherit;color:inherit}
+.study-shelf,.study-picture{cursor:pointer;border:0;background:none}
+.study-shelf{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;margin:14px 0;background:#172a42;color:#f6f7fa;border:1px solid #38516a;border-radius:14px;text-align:left}
+.study-shelf>span:last-child{margin-left:auto;font-size:14px;font-weight:650;color:#adeddc;white-space:nowrap}
+.study-strip{display:flex;padding-left:8px}
+.study-strip .word-scene{width:42px;height:42px;margin-left:-8px;border:2px solid #14253a}
+.study-picture{display:inline-flex;flex-direction:column;align-items:center;gap:5px;max-width:100%;margin:0 auto 10px;padding:0;vertical-align:middle}
+.study-picture .word-scene{width:clamp(118px,22vh,200px);height:clamp(118px,22vh,200px);border-radius:16px}
+.study-picture.is-small{display:flex;width:fit-content;margin:6px auto}
+.study-picture.is-small .word-scene{width:92px;height:92px;border-radius:12px}
+.study-picture small,.study-focus small{color:#a4e8d8;font-weight:600;font-size:14px}
+.study-shelf:hover,.study-picture:hover .word-scene{outline:2px solid #90decc}
+.study-view{width:min(430px,94vw);box-sizing:border-box;max-height:92vh;max-height:92dvh;border:1px solid #425873;border-radius:20px;padding:14px;background:#101e32;color:#f5f7fc;box-shadow:0 16px 64px #02081899}
+.study-view[open]{display:flex;flex-direction:column;gap:12px}
+.study-view::backdrop{background:#050d1dc9}
+.study-tools{display:flex;flex:none;align-items:center;justify-content:space-between;gap:6px;color:#b3eadd;font-weight:700}
+.study-tools .btn{margin:0;min-height:42px;min-width:42px;padding:8px 12px;font-size:15px}
+.study-tools .btn:only-child{margin:auto}
+.study-tools .btn:disabled{opacity:.4}
+.study-tools:first-child .btn{font-size:22px}
+.study-body{overflow:auto;min-height:0;overscroll-behavior:contain}
+.study-focus{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;overflow-wrap:anywhere}
+.study-focus .word-scene{width:min(100%,38vh,310px);height:auto;aspect-ratio:1;border-radius:16px}
+.study-focus strong{font-size:clamp(20px,4vw,26px);line-height:1.28;color:#fff3d6}
+.study-focus>span:not(.word-scene){color:#ffd58e}
+.study-focus p{margin:0;color:#d6e1f2;line-height:1.45}
+@media(max-width:460px){
+ .study-shelf{gap:7px;padding:7px;font-size:14px}
+ .study-strip .word-scene{width:34px;height:34px}
+ .study-shelf>span:last-child{font-size:12px}
+ .study-tools .btn{padding:7px 9px;font-size:14px}
+}
+
+/* Nail salon inside the existing jobs counter. */
+.ns-sign{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;background:linear-gradient(90deg,#150e1de8,transparent 84%),url('../img/lesson204/salon.webp') center 42%/cover;min-height:114px;padding:18px;border-radius:14px;margin:8px 0;color:white}
+.ns-sign b{font-size:26px;line-height:1.2}
+.ns-sign span{font-size:14px;font-weight:700;color:#ffe3d6}
+.ns-invite small{display:block;padding-top:8px;color:#bad3e5}
+.ns-top{display:flex;align-items:center;justify-content:space-between;margin:9px 0}
+.ns-speech{position:relative;padding:12px 84px 12px 14px;margin:10px 0;background:#16354a;border-radius:16px;overflow-wrap:anywhere}
+.ns-speech+.ns-speech{background:#412939;margin-left:16px}
+.ns-speech small,.ns-speech b,.ns-speech span,.ns-options small{display:block}
+.ns-speech small{color:#9ce6d9;font-size:14px;font-weight:700}
+.ns-speech+.ns-speech small{color:#ffc4cb}
+.ns-speech b,.ns-options b{font-size:19px;line-height:1.45}
+.ns-speech span,.ns-options small{font-size:15px;line-height:1.45;color:#cfdeef;font-weight:500}
+.ns-speech button{position:absolute;right:10px;top:12px}
+.ns-feedback{color:#ffdead;font-weight:600}
+.ns-options,.ns-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.ns-options{grid-template-columns:1fr}
+.ns-options button,.ns-grid button{display:flex;align-items:center;text-align:left;gap:10px;justify-content:flex-start;line-height:1.4;font-size:16px;padding:11px}
+.ns-tip{flex:none;background:linear-gradient(100deg,#ffffff10,#ffffff82 32%,transparent 50%,#0001),#e7a6a7;width:24px;height:36px;border-radius:12px 12px 9px 9px;box-shadow:inset 0 0 0 1px #fff4}
+.ns-t5.ns-v0{height:24px}.ns-t5.ns-v2{height:50px}
+.ns-t7.ns-v0{height:26px}.ns-t7.ns-v1{border-radius:2px 2px 9px 9px}
+.ns-t7.ns-v2{border-radius:55% 55% 36% 36% / 78% 78% 22% 22%}
+.ns-t7.ns-v3{border-radius:50%}.ns-t7.ns-v4{border-radius:6px 6px 9px 9px}
+.ns-t7.ns-v5{clip-path:polygon(22% 0,78% 0,100% 80%,95% 100%,5% 100%,0 80%);border-radius:0 0 8px 8px}
+.ns-t7.ns-v6{clip-path:polygon(50% 0,100% 80%,90% 100%,10% 100%,0 80%)}
+.ns-t16{width:20px;height:20px;border-radius:50%;background:conic-gradient(#fff,#87abe3,#fff,#ab9cd9,#fff)}
+.ns-t16.ns-v0{width:10px;height:10px}.ns-t16.ns-v2{width:30px;height:30px}
+.ns-hand{display:flex;align-items:flex-end;gap:2px;height:44px;border-bottom:12px solid #b69483;border-radius:5px;flex:none}
+.ns-left{transform:scaleX(-1)}
+.ns-hand i{width:8px;height:27px;border-radius:8px 8px 0 0;background:#b69483}
+.ns-hand i:first-child{height:18px;transform:rotate(-24deg);transform-origin:bottom}
+.ns-hand i:nth-child(3){height:32px}.ns-hand i:last-child{height:21px}
+.ns-hand i.active{background:#ffdb93;box-shadow:inset 0 10px #f35472,0 0 0 1px #fff}
+@media(max-width:500px){.ns-grid .h-action{font-size:15px;gap:7px;padding:9px}.ns-sign{min-height:90px}.ns-speech b{font-size:17px}.ns-hand{zoom:.8}}
+.welcome-tools,.welcome-actions,.cr3-grid.age-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.welcome-tools button,.welcome-actions button,.age-choices button{min-height:52px;font-size:17px;white-space:normal}
+dialog.welcome-guide{position:fixed;inset:0;margin:auto;width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:22px;background:#101d31;border:1px solid #39516d;border-radius:20px;color:#eef5ff;font:18px/1.55 system-ui;box-sizing:border-box}
+.welcome-guide::backdrop{background:#061021ba}
+.welcome-guide h2,.welcome-guide p{margin:0 0 12px}
+.welcome-guide section{border-top:1px solid #354960;padding-top:10px}
+.welcome-guide b{color:#9de6d7}
+.welcome-guide input{display:block;font:inherit;margin:10px 0;width:100%;padding:10px;border-radius:10px;box-sizing:border-box;background:#fff;color:#122233}
+@media(max-width:520px){.welcome-actions,.welcome-tools{grid-template-columns:1fr}.welcome-guide .welcome-actions{position:sticky;bottom:0;background:#101d31;padding:6px 0}}

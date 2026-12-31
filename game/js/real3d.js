@@ -1203,19 +1203,50 @@ var G = window.G || (window.G = {});
   }
   function tintMats(o, m, L) {
     var key = m + (L.hair || 1) + '_' + (L.top || 1) + '_' + (L.bottom || 1) + '_' + (L.shoes || 1) + '_' + (L.eye || 1);
-    if (key === m + '1_1_1_1_1') return;
+    var skinMaps={},age=L.ageStyle,head=age&&o.getObjectByName('J_Bip_C_Head'),mature=age==='mid'||age==='older';
+    if(head&&!head.userData.ageApplied){
+      head.userData.ageApplied=true;
+      head.scale.x*=age==='young'?1.055:mature?1.018:1;
+      head.scale.y*=age==='young'?.975:mature?1.055:1;
+    }
+    if (!age&&!L.skin&&key === m + '1_1_1_1_1') return;
     var cache = L.av ? {} : MCACHE[key] || (MCACHE[key] = {});
     o.traverse(function (x) {
       if (!x.isMesh) return;
       var arr = Array.isArray(x.material) ? x.material : [x.material];
       var out = arr.map(function (mt) {
         var nm = mt.name || '', hair = /HAIR/.test(nm), c = hair ? L.hair : /Tops|Onepice|Accessory/.test(nm) ? L.top : /Bottoms/.test(nm) ? L.bottom : /Shoes/.test(nm) ? L.shoes : /EyeIris/.test(nm) ? L.eye : null;
-        if (!c) return mt;
+        var skin=/Face_00_SKIN|Body_00_SKIN/i.test(nm)&&(L.skin||mature);
+        if (!c&&!skin) return mt;
         if (cache[mt.uuid]) return cache[mt.uuid];
         var n = mt.clone();
         ['map', 'shadeTexture', 'normalMap', 'rimTexture', 'sphereAdd', 'emissiveMap', 'outlineWidthTexture', 'receiveShadowTexture', 'shadingGradeTexture', 'uvAnimMaskTexture'].forEach(function (k) { if (mt[k]) n[k] = mt[k]; });
-        if (mt.map) n.map = recolor(mt.map, c, hair || /EyeIris/.test(nm));
-        if (mt.shadeTexture) n.shadeTexture = mt.shadeTexture === mt.map ? n.map : recolor(mt.shadeTexture, c, hair);
+        if(skin&&mt.map){
+          if(skinMaps[mt.map.uuid])n.map=skinMaps[mt.map.uuid];
+          else {
+          var pic=mt.map.image,cn=document.createElement('canvas'),ctx=cn.getContext('2d');
+          cn.width=Math.min(pic.width,1024);cn.height=Math.min(pic.height,1024);
+          ctx.scale(cn.width,cn.height);ctx.drawImage(pic,0,0,1,1);
+          if(L.skin){ctx.globalCompositeOperation='multiply';ctx.fillStyle='#'+('000000'+L.skin.toString(16)).slice(-6);ctx.fillRect(0,0,1,1);}
+          if(mature&&/Face/i.test(nm)){
+            ctx.globalCompositeOperation='source-over';ctx.lineCap='round';ctx.lineWidth=.0028;
+            ctx.strokeStyle=age==='older'?'rgba(114,57,44,.31)':'rgba(126,64,45,.17)';
+            [1,-1].forEach(function(s){
+              ctx.save();ctx.translate(.5,0);ctx.scale(s,1);
+              function arc(a,b,d,e,f,g){ctx.beginPath();ctx.moveTo(a,b);ctx.quadraticCurveTo(d,e,f,g);ctx.stroke();}
+              arc(.21,.563,.229,.565,.244,.579);arc(.209,.575,.221,.58,.232,.595);
+              arc(.048,.694,.083,.72,.083,.772);
+              if(age==='older'){arc(.104,.61,.16,.639,.194,.607);arc(.005,.389,.07,.38,.123,.397);}
+              ctx.restore();
+            });
+          }
+          ctx.globalCompositeOperation='destination-in';ctx.drawImage(pic,0,0,1,1);
+          n.map=mt.map.clone();if(THREE.Source)n.map.source=new THREE.Source(cn);else n.map.image=cn;n.map.needsUpdate=true;
+          skinMaps[mt.map.uuid]=n.map;
+          }
+          if(mt.shadeTexture)n.shadeTexture=n.map;
+        }else if (mt.map) n.map = recolor(mt.map, c, hair || /EyeIris/.test(nm));
+        if (!skin&&mt.shadeTexture) n.shadeTexture = mt.shadeTexture === mt.map ? n.map : recolor(mt.shadeTexture, c, hair);
         n.shouldApplyUniforms = true;
         if (n.updateVRMMaterials) n.updateVRMMaterials(0);   // MToon: đẩy ảnh, màu mới vào shader
         cache[mt.uuid] = n;
@@ -1981,9 +2012,10 @@ var G = window.G || (window.G = {});
   R3.avLook = function (N) {
     var base = N.g === 'm' ? 'c' : 'a';
     function own(id) { return id === base ? '' : id; }   // phần của chính thân mẫu: khỏi tải lại
-    return { m: base, hair: N.mauToc || 0, top: N.mauAo || 0, bottom: N.mauQuan || 0, shoes: N.mauGiay || 0, eye: N.mauMat || 0,
+    return { m: base, ageStyle:N.ageStyle, skin:N.skin, hair: N.mauToc || 0, top: N.mauAo || 0, bottom: N.mauQuan || 0, shoes: N.mauGiay || 0, eye: N.mauMat || 0,
       av: { g: N.g, toc: own(N.toc), ao: own(N.ao), quan: own(N.quan), giay: own(N.giay), mu: N.mu || '', mauMu: N.mauMu || 0, mat: N.mat || 'binh' } };
   };
+  R3.neighbor=function(n,x,z){return char(R3.avLook(n),x/A.U,z/A.U,null);};
   R3.retire = function (c) {
     var i = CHARS.indexOf(c);
     if (i >= 0) CHARS.splice(i, 1);

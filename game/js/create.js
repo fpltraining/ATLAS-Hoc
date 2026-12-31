@@ -61,7 +61,17 @@ var G = window.G || (window.G = {});
 
   /* Chia từng bước (anh Han 30/12/2026: "đừng có đùng một cái xuất hiện nguyên đống này"): mỗi màn một câu hỏi, một nhóm lựa chọn.
      Giới tính → Tóc → Nét mặt → Trang phục (Áo / Quần / Giày) → Nón → Tên. Màu là lớp thứ hai của bước, chỉ hiện khi bấm "Màu". */
+  var ages=[['young','Dưới 18','Trẻ trung'],['adult','18–34','Thanh niên'],['mid','35–54','Trung niên'],['older','55+','Lớn tuổi']];
+  function ageStyle(n,age){
+    var male=n.g==='m',which=age==='older'?3:age==='mid'?2:age==='adult'?1:0;
+    n.ageStyle=age;n.mauToc=[0x422d24,0x33211d,0x493b34,0xa8a39e][which];
+    n.toc=(male?['hm','c','bm','c']:['a','d','sh','b'])[which];
+    n.mat=which>1?'binh':'vui';
+    wear(n,SETS[n.g][which===0?0:which===1?1:which===2?2:male?4:5]);
+    return n;
+  }
   var STEPS = [
+    { id:'age',t:'Chọn tuổi nhân vật',s:'Chọn nhóm tuổi gần với bạn hoặc kiểu nhân vật bạn thích. Không ảnh hưởng đến lớp học.',zoom:1 },
     { id: 'gt', t: 'Bạn là nam hay nữ?', s: 'Đổi sau vẫn được.' },
     { id: 'toc', t: 'Chọn kiểu tóc', s: 'Vuốt nhân vật để xem từ phía sau.', zoom: 1, mau: ['mauToc', 'Màu tóc'] },
     { id: 'mat', t: 'Chọn nét mặt', zoom: 1, mau: ['mauMat', 'Màu mắt'] },
@@ -78,6 +88,8 @@ var G = window.G || (window.G = {});
     document.getElementById('play').style.display = 'none';
     root.style.display = 'block'; root.innerHTML = '';
     var N = G.S.ngoai ? JSON.parse(JSON.stringify(G.S.ngoai)) : def('f');
+    if(!N.ageStyle&&G.S.ngoai)N.ageStyle="adult";
+    if(!N.ageStyle)ageStyle(N,G.isKid&&G.isKid()?'young':'adult');
     var step = 0, mode = 'kieu', part = 'set', pv = null, stage = null, cv = G.el('canvas.cr3-cv', { 'aria-label': 'Nhân vật của bạn, vuốt ngang để xoay' });
     var wait = G.el('div.cr3-wait', 'Đang dựng nhân vật 3D…');
     var nameIn = G.el('input.cr-name', { type: 'text', maxLength: 14, placeholder: 'Tên nhân vật của bạn', value: G.S.ten || '',
@@ -89,8 +101,9 @@ var G = window.G || (window.G = {});
       if (pv) pv.set(G.R3.avLook(N));
     }
     function swapG(g) {   // đổi giới tính: giữ tóc, nón, nét mặt, màu
-      var d = def(g), k = ['toc', 'mauToc', 'mat', 'mauMat', 'mu', 'mauMu'];
-      if (N.toc === def(N.g).toc) k.shift();
+      var d = ageStyle(def(g),N.ageStyle), k = ['toc', 'mauToc', 'mat', 'mauMat', 'mu', 'mauMu'];
+      d.skin=N.skin||0;
+      if (N.toc === ageStyle(def(N.g),N.ageStyle).toc) k.shift();
       for (var i = 0; i < k.length; i++) if (N[k[i]] !== undefined) d[k[i]] = N[k[i]];
       return d;
     }
@@ -133,11 +146,16 @@ var G = window.G || (window.G = {});
 
       body.innerHTML = '';
       var grid = G.el('div.cr3-grid'), ck = null, cl = null, list = null, segs = G.el('div.cr3-segs');
-      if (S.id === 'gt') {
+      if(S.id==='age'){
+        grid.className='cr3-grid age-choices';
+        ages.forEach(function(a){grid.appendChild(pickBtn(a[1],N.ageStyle===a[0],function(){ageStyle(N,a[0]);},a[2]));});
+        body.appendChild(grid);
+      } else if (S.id === 'gt') {
         grid.className = 'cr3-grid big';
         grid.appendChild(pickBtn('Nữ', N.g === 'f', function () { if (N.g !== 'f') N = swapG('f'); }));
         grid.appendChild(pickBtn('Nam', N.g === 'm', function () { if (N.g !== 'm') N = swapG('m'); }));
         body.appendChild(grid);
+        body.appendChild(G.el('b','Màu da'));body.appendChild(swatches([0,0xffede2,0xf6d1ae,0xddab89,0xb87b59,0x875643],'skin'));
       } else if (S.id === 'ten') {
         body.appendChild(G.el('label.cr-label', 'Tên của bạn', nameIn));
       } else {
@@ -180,7 +198,7 @@ var G = window.G || (window.G = {});
       var last = step === n - 1;
       foot.appendChild(G.el('div.cr3-nav',
         step > 0 ? G.el('button.btn.ghost.cr3-back', { onclick: function () { go(step - 1); } }, '‹ Quay lại') : null,
-        last ? G.el('button.btn.seal.big1.cr-go', { onclick: finish }, 'Vào thành phố ›')
+        last ? G.el('button.btn.seal.big1.cr-go', { onclick: finish }, G.S.nhanVat?'Lưu nhân vật':'Tiếp › Hướng dẫn vào lớp')
           : G.el('button.btn.seal.big1.cr3-next', { onclick: function () { go(step + 1); } }, 'Tiếp ›')));
       if (step === 0) {
         foot.appendChild(G.el('div.cr3-alt',
@@ -193,7 +211,7 @@ var G = window.G || (window.G = {});
     function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
     function random() {   // ngẫu nhiên cả bộ rồi nhảy tới bước đặt tên: ai muốn sửa thì bấm Quay lại
       var g = rnd(['f', 'm']), o = OUT[g];
-      N = { g: g, toc: rnd(HAIRS), ao: rnd(o.ao), quan: rnd(o.quan), giay: rnd(o.giay), mu: Math.random() < 0.4 ? rnd(HATS)[0] : '', mat: rnd(FACES)[0],
+      N = { ageStyle:N.ageStyle, skin:N.skin, g: g, toc: rnd(HAIRS), ao: rnd(o.ao), quan: rnd(o.quan), giay: rnd(o.giay), mu: Math.random() < 0.4 ? rnd(HATS)[0] : '', mat: rnd(FACES)[0],
         mauToc: rnd(C_HAIR), mauAo: rnd(C_CLOTH), mauQuan: rnd(C_CLOTH), mauGiay: rnd([0, 0, 0x2a2e38, 0xf0ece4, 0x8a6040]), mauMu: rnd(C_CLOTH), mauMat: rnd(C_EYE) };
       show(); go(STEPS.length - 1);
     }
@@ -251,6 +269,7 @@ var G = window.G || (window.G = {});
     root.appendChild(G.el('div.cr-wrap',
       G.el('div.cr-top', G.el('div.kicker', 'Bắt đầu'), G.el('h1', 'Chọn nhân vật của bạn'),
         G.el('p.small.faint', 'Nhân vật sẽ sống ở Brightford, đi bộ hoặc đi xe buýt, xe đưa đón tới trường và học tiếng Anh mỗi ngày.')),
+      G.el('label.cr-label','Nhóm tuổi nhân vật',G.el('select.cr-name',{onchange:function(){G.S.avatarAge=this.value;}},ages.map(function(a){return G.el('option',{value:a[0],selected:a[0]===(G.S.avatarAge||'adult')},a[1]+' · '+a[2]);}))),
       grid,
       G.el('label.cr-label', 'Tên của bạn (không bắt buộc)', nameIn),
       G.el('button.btn.seal.big1.cr-go', { onclick: finish }, 'Vào học ngay ›'),
@@ -266,6 +285,7 @@ var G = window.G || (window.G = {});
   function finish() {
     var c = null; for (var i = 0; i < CHARS.length; i++) if (CHARS[i].id === pick) c = CHARS[i];
     G.S.nhanVat = pick;
+    if(!G.S.ngoai||G.S.avatarAge)G.S.ngoai=ageStyle(def(pick==='minh'?'m':'f'),G.S.avatarAge||'adult');
     G.S.ten = (nameIn.value || '').replace(/^\s+|\s+$/g, '') || c.name;
     G.save();
     close();
