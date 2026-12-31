@@ -7,7 +7,7 @@ G.ASSET_LIST = [
   'player_han_down.png', 'player_han_up.png', 'player_han_left.png',
   'player_han_down_w1.png', 'player_han_down_w2.png', 'player_han_up_w1.png', 'player_han_up_w2.png', 'player_han_left_w1.png', 'player_han_left_w2.png',
   'player_minh_down.png', 'player_minh_up.png', 'player_minh_left.png', 'kai_follow.png', 'kai_up.png', 'kai_left.png',
-  'card_city_en.webp', 'card_city_zh.webp', 'card_city_ja.webp', 'card_city_ko.webp', 'card_city_fr.webp', 'lobby_hero.webp', 'lobby_title.png', 'paper_tile.webp',
+  'card_city_en.webp', 'card_city_zh.webp', 'card_city_ja.webp', 'card_city_ko.webp', 'card_city_fr.webp', 'lobby_hero.webp', 'lobby_title.png', 'app_logo.png', 'paper_tile.webp',
   'map_home_en_p.png', 'map_street_en.png',
   /* kiểu mô hình giấy: Khu phố Maple, Trung tâm, Phố mua sắm */
   'pc_airport.png', 'pc_school.png', 'pc_hospital.png', 'pc_market.png', 'pc_cafe.png', 'pc_fountain.png', 'pc_kiosk.png',

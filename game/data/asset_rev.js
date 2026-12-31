@@ -1,6 +1,7 @@
 /* Mã phiên bản từng hình (tạo bởi tools/asset-rev.mjs, đừng sửa tay): hình đổi nội dung thì mã đổi. */
 var G = window.G || (window.G = {});
-G.ASSET_REV = {"badge_1.webp":"4cd4eec0",
+G.ASSET_REV = {"app_logo.png":"e888f8ab",
+"badge_1.webp":"4cd4eec0",
 "badge_10.webp":"a07fc854",
 "badge_11.webp":"94ecceee",
 "badge_12.webp":"dbc0fd2d",
