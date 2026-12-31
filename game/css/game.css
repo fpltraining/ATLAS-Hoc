@@ -2373,3 +2373,46 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
  #panel-body .td-head ~ .qs .qs-row, #panel-body .td-head ~ .qs .qs-chest { grid-template-columns: 24px minmax(0,1fr) auto; gap: 8px; padding: 9px 8px; }
  #panel-body .td-head ~ .qs .qs-ic > .ic3, #panel-body .td-head ~ .qs .qs-chest > .ic3 { width: 22px; height: 22px; }
 }
+
+/* Listening lesson: pitch contours are schematic, ordered from left to right. */
+.h-study .tpic:has(>.ic3){width:36px;padding:9px 0;text-align:center}
+.h-study .tline.small{padding-left:46px}
+.h-study .tline .tbubble{flex:1}
+.h-study .tline.teaching-now .tbubble{box-shadow:inset 3px 0 #83dfc6}
+.tone-chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+.tone-unit{display:flex;align-items:center;flex-direction:column;gap:3px;background:#13263b;color:#eff6fc;border:1px solid #38506a;border-radius:13px;padding:12px 9px;cursor:pointer;font:inherit}
+.tone-unit:is(:focus-visible,:hover,.teaching-now){background:#14363f;border-color:#91dfcf;outline-offset:3px}
+.tone-word{display:flex;align-items:center;gap:9px;font-size:19px;color:#ffce92}
+.tone-word b{font:600 29px/1.35 "Microsoft YaHei",sans-serif;color:white}
+.tone-meaning{font-size:14px}
+.tone-line{display:block;width:min(100%,118px);color:#91dfcf}
+.tone-line svg{display:block;width:100%}
+.tone-help{font-size:13px;line-height:1.5;color:#c7d7e6}
+.tone-chart:has(>:only-child){display:block}
+.tone-chart .tone-unit:only-child{margin:auto;width:100%;max-width:380px;display:grid;grid-template-columns:1fr 1fr}
+.tone-unit:only-child .tone-word,.tone-unit:only-child .tone-meaning{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .teaching-now .tone-track{stroke-dasharray:1;animation:trace-pitch 1.35s ease-out both}
+ @keyframes trace-pitch{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}
+@media(max-width:620px){
+ .tone-chart{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .tone-unit{padding:7px}
+ .tone-line{width:82px}
+ .tone-help{font-size:12px}
+ .h-study .tline.small{padding-left:0}
+ .h-study .tpic:has(>.ic3){display:none}
+}
+.h-tabs .campus-symbol{width:20px;height:20px;margin:0 6px 0 0}
+.h-action.primary .campus-symbol,.btn.seal .ic3{filter:brightness(.24)}
+@media(max-width:540px){.h-tabs .campus-symbol{display:block;margin:0 auto 4px}}
+
+
+
+.ic3.ride-symbol,.ic3.voice-symbol{width:26px;height:26px;flex:none;margin:6px}
+.tline .tpic:has(>.ic3){width:34px;text-align:center}
+.h-study .h-class-banner:has(+.tline+.tone-chart){padding:12px 16px;gap:2px}
+.h-study .h-class-banner:has(+.tline+.tone-chart) strong{font-size:21px}
+.h-study .h-class-banner:has(+.tline+.tone-chart) progress{height:5px}
+.h-study .tone-chart+.tline.small .tbubble{font-size:16px}
+.h-study .tone-chart+.tline.small .py{font-size:14px}

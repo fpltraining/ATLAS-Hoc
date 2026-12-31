@@ -19,27 +19,12 @@ from vieneu import Vieneu
 parser = argparse.ArgumentParser()
 parser.add_argument("reference", type=Path)
 parser.add_argument("--limit", type=int)
-parser.add_argument("--out", type=Path, default=Path("scratch/teacher-export"))
+parser.add_argument("--out", type=Path, default=Path("scratch/teacher-v2"))
 args = parser.parse_args()
 out = args.out
 out.mkdir(exist_ok=True, parents=True)
-lines = json.loads(Path("scratch/teacher-lines.json").read_text(encoding="utf8"))
-scripts = {
-    "7f248c9f": "Buổi đầu tiên, cô trò mình sẽ luyện âm cuối, học cách giới thiệu bản thân và làm quen với hai mươi từ mới nha.",
-    "bc30b5d5": "Cô là cô Vương. Thanh một thì cao và đều. Thanh hai đi lên. Thanh ba hạ xuống rồi lên lại. Còn thanh bốn đi xuống thật nhanh. Mình cùng nghe thử nha.",
-    "1260af79": "Hôm nay mình học cách chào hỏi, hỏi thăm sức khỏe và giới thiệu bản thân nha.",
-    "b558b1f8": "Để giới thiệu một người, em đặt từ có nghĩa là, là, giữa hai danh từ.",
-    "514f5d92": "Khi giới thiệu mình là ai, em nhớ chọn dạng động từ phù hợp với chủ ngữ. Muốn đặt câu hỏi, mình chuyển động từ đó lên đầu câu nha.",
-    "51434bff": "Bên trái là bộ nhân đứng, cho mình biết chữ này liên quan đến người.",
-}
-def script(key, text):
-    if key in scripts:
-        return scripts[key]
-    text = re.sub(r'Bấm 1 · Học.*$', '', text)
-    text = re.sub(r'[\u3400-\u9fff]+', ' chữ này ', text)
-    text = re.sub(r'\s+', ' ', text.replace('·', ', ').replace('→', ' thành ')).strip()
-    return ('Nghĩa là ' + text if len(text.split()) < 3 else text).rstrip('.,') + '.'
-
+lines = json.loads(Path("scratch/teacher-lines-v2.json").read_text(encoding="utf8"))
+# The displayed curriculum is the sole source of narration.
 tts = Vieneu(backend="onnx", precision="int8")
 index = out / "index.json"
 ready = json.loads(index.read_text()) if index.exists() else {}
@@ -66,7 +51,7 @@ for key, text in pending():
         continue
     tmp = out / "voice.wav"
     try:
-        audio = tts.infer(script(key, text), ref_audio=str(args.reference), denoise=False)
+        audio = tts.infer(text, ref_audio=str(args.reference), denoise=False)
     except Exception as error:
         print("Skipped", key, error, flush=True)
         continue

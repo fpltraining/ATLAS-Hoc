@@ -113,14 +113,19 @@ var G = window.G || (window.G = {});
   // Analyse only local classroom speech. The analyser never sees the microphone,
   // background music or sound effects. Leave the ordinary audio player untouched.
   var lessonAudio, meter, samples, bins, speaker='', lineId=0, finished;
-  var teacherIndex={},finishTurn=null;
-  if(window.fetch)fetch('sfx/co-giao/index.json',{cache:'no-cache'}).then(function(r){
+  var teacherIndex={},finishTurn=null,teachingCue=null;
+  function cue(node){
+    if(teachingCue)teachingCue.classList.remove('teaching-now');
+    teachingCue=node||null;
+    if(node)node.classList.add('teaching-now');
+  }
+  if(window.fetch)fetch('sfx/co-giao/index.json?v=200',{cache:'no-cache'}).then(function(r){
     return r.ok?r.json():{};
   }).then(function(index){teacherIndex=index;}).catch(function(){});
   var speechTurn=0, utterance=null, wordAt=0, wordShape='';
   function clearLine(natural){
     if(natural!==true){
-      speechTurn++;
+      speechTurn++;cue(null);
       var reset=finishTurn;finishTurn=null;if(reset)reset();
     }
     if(utterance){utterance=null;window.speechSynthesis.cancel();}
@@ -182,11 +187,12 @@ var G = window.G || (window.G = {});
     var turn=speechTurn,pos=0;finishTurn=done;
     function next(){
       if(turn!==speechTurn)return;
-      if(pos>=parts.length){finishTurn=null;if(done)done();return;}
+      if(pos>=parts.length){cue(null);finishTurn=null;if(done)done();return;}
       var part=parts[pos++];
       if(!part){next();return;}
+      cue(part.cue);
       var key=part.text&&!part.lang?G.audioKey('vi',part.text):'';
-      var url=part.file||(key&&teacherIndex[key]?'sfx/co-giao/'+key+'.mp3':part.lang&&G.audioUrl(part.text,part.lang));
+      var url=part.file||(key&&teacherIndex[key]?'sfx/co-giao/'+key+'.mp3?v=200':part.lang&&G.audioUrl(part.text,part.lang));
       function later(){setTimeout(next,210);}
       if(url){
         G.playClassLine(url,'teacher',1,function(ok){if(ok)later();},true);

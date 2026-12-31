@@ -305,7 +305,7 @@ var G = window.G || (window.G = {});
   G.openHome = function () {
     var body = panelOpen('Nhà của bạn');
     var d = today(), momDone = !!(d.sang && d.sang['en-home']);
-    body.appendChild(G.questList({ more: true, onChange: G.openHome }));
+    body.appendChild(G.questList({ tap: true, more: true, onChange: G.openHome }));
     var extra = [
       G.LIFE['en-home'] ? G.el('button.big.bic' + (momDone ? '.done' : ''), { onclick: function () { G.openLife('en-home'); } },
         G.bigIc(momDone ? 'check' : 'talk', 'Nói chuyện với mẹ'), G.el('span', 'Buổi sáng ở nhà: thức dậy, ăn sáng, chuẩn bị đi học')) : null,

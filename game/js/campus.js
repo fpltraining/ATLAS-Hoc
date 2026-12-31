@@ -15,6 +15,8 @@ var G = window.G || (window.G = {});
     });
   });
   G.campusIcon=function(index){
+    var symbol={0:'coffee',1:'books',2:'briefcase',3:'store',14:'bags',15:'grad'}[index];
+    if(symbol)return G.ic3(symbol,'campus-symbol');
     var icon=el('span.h-photo',{'aria-hidden':'true'});
     icon.style.backgroundPosition=(index%4*100/3)+'% '+(Math.floor(index/4)*100/3)+'%';
     return icon;

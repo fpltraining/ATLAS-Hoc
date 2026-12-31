@@ -28,8 +28,7 @@ G.lifeBase = function (L) { var a = []; for (var i = 0; i < L.talks.length; i++)
   function hint(t) { if (zh()) G.toast(t); else G.kaiSay(t); }
   function npcLine(text, vi, py) {
     var n = npc(), pic = G.el('div.tpic');
-    if (n.img) pic.appendChild(G.imgEl(n.img.replace('.png', '_talk.png'), 'tpic-img', n.img));   // có ảnh riêng thì dùng ảnh
-    else if (n.av) pic.appendChild(G.avatarCanvas(n.av, 56, 'down', 'tpic-img'));   // chưa có: ghép từ lớp hình
+    pic.appendChild(G.ic3('talk'));
     var hide = G.S.caiDat && G.S.caiDat.chiNgheNoi && vi;   // chế độ chỉ nghe: ẩn chữ, đáp xong mới hiện
     var bub = G.el('div.tbubble' + (hide ? '.hidetext' : ''), G.el('b', n.name), hide ? G.el('div.small.listen-tag', G.ic3('headphone', 'ic3-s'), ' Nghe rồi chọn câu đáp') : null, G.el('div.en', text), pyLine(py), vi ? G.el('div.small.faint', vi) : null, speak(text));
     if (hide) lastHidden = bub;

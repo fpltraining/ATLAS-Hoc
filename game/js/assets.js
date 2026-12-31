@@ -163,6 +163,8 @@ G.ASSET_LIST = [
     return iconCache[id];
   }
   G.assetUrl = function (name) {
+    var voiceIcon = {'ic_mic.png':'mic','ic_speak.png':'speak','ic_mic_ok.png':'check','ic_lips.png':'talk'}[name];
+    if(voiceIcon)return symbolUrl(voiceIcon,false);
     var icon = /^ic3_([a-z_]+)\.webp$/.exec(name);
     if (icon) return symbolUrl(icon[1], true);
     var v = G.ASSET_REV && G.ASSET_REV[name];
