@@ -39,7 +39,7 @@ var G = window.G || (window.G = {});
   function pickLang() {
     screen();
     root.classList.add('pl-start');
-    head('CONNECTLIFE', 'Hôm nay, bạn muốn đi đâu?', 'Chọn một thành phố để bắt đầu học qua những cuộc trò chuyện hằng ngày.');
+    head('HELLO WORLDS', 'Hôm nay, bạn muốn đi đâu?', 'Chọn một thành phố để bắt đầu học qua những cuộc trò chuyện hằng ngày.');
     box.appendChild(G.el('div.pl-whos.pl-lang-grid', LANGS.map(function (l) {
       return G.el('button.big.pl-who.pl-lang', { 'aria-label': 'Học ' + l[1], onclick: function () {
         if (G.setLang) G.setLang(l[0]);
@@ -64,6 +64,7 @@ var G = window.G || (window.G = {});
   function zhWho() {
     screen();
     var b = backLang(); if (b) box.appendChild(b);
+    if (b) box.appendChild(G.el('div.city-strip.zh'));
     head('Tiếng Trung · Trường Lạc trấn', 'Bạn đã biết tiếng Trung chưa?', 'Chọn một ô, app đưa bạn tới đúng bài.');
     box.appendChild(G.el('div.pl-whos',
       G.el('button.big.pl-who', { onclick: function () {
@@ -87,7 +88,8 @@ var G = window.G || (window.G = {});
   function who() {
     screen();
     var bk = backLang(); if (bk) box.appendChild(bk);
-    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
+    if (opts.pickLang) box.appendChild(G.el('div.city-strip.en'));
+    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : opts.pickLang ? 'Tiếng Anh · Brightford' : 'Chào mừng tới Hello Worlds', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
     var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
     var zh=G.lang()==='zh';
     if(!opts.school&&!G.S.nhanVat&&!opts.pickLang){
@@ -484,7 +486,7 @@ var G = window.G || (window.G = {});
   var MOCS = [3, 6, 9, 12, 18, 24];
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function fmtDay(s) { var a = s.split('-'); return +a[2] + '/' + +a[1] + '/' + a[0]; }
-  function stepOf() { var g = G.goalOf(); return g ? g.step : 4; }   // chưa chọn mục tiêu: tới Tốt nghiệp ConnectLife (nói, đọc hiểu, nghe trôi chảy)
+  function stepOf() { var g = G.goalOf(); return g ? g.step : 4; }   // chưa chọn mục tiêu: tới Tốt nghiệp Hello Worlds (nói, đọc hiểu, nghe trôi chảy)
   function hoursTo(step, dpw) { if (!G.etaPlan) return 0; var r = G.etaPlan(60, dpw)[step]; return r ? r.cum : 0; }
   function ceil5(x) { return Math.ceil(x / 5) * 5; }
   G.planNeed = function (months, step, dpw) { var h = hoursTo(step, dpw); return h <= 0 ? 0 : ceil5(h * 60 / (months * 30.4 * dpw / 7)); };
@@ -572,7 +574,7 @@ var G = window.G || (window.G = {});
       title.textContent = g ? g.name : 'Bạn học tiếng Anh để làm gì?';
       sub.textContent = !m ? 'Chọn mục tiêu, ngày học và thời gian. App tính mỗi ngày cần học bao lâu và giao đủ phần đó.' :
         pt && pt.xong ? 'Bạn đã đạt mục tiêu này. Chọn mục tiêu cao hơn để học tiếp.' :
-        (st.final ? 'Tốt nghiệp ConnectLife' : 'Đạt trình độ ' + lvOf(st)) + ' trước ' + fmtDay(m.den);
+        (st.final ? 'Tốt nghiệp Hello Worlds' : 'Đạt trình độ ' + lvOf(st)) + ' trước ' + fmtDay(m.den);
       var empty = !m || (pt && pt.xong);
       nMin.parentNode.className = 'pv-stat main' + (empty ? ' empty' : '');
       countTo(nMin, pt && !pt.xong ? pt.phut : 0, empty ? (m ? 'Đã đạt' : 'Chọn mốc') : undefined);

@@ -1,6 +1,6 @@
 {
-  "name": "H",
-  "short_name": "H",
+  "name": "Hello Worlds",
+  "short_name": "Hello Worlds",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
