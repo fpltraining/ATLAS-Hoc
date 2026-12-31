@@ -116,7 +116,20 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- giọng ---------- */
-  function say(t) { G.say(t, 'en', G.S.caiDat && G.S.caiDat.tocDo > 1 ? 1 : 0.85); }   // trẻ nhỏ: chậm hơn một chút, không bao giờ nhanh
+  var sampleTimer;
+  function queueSample(text, delay, gen) {
+    clearTimeout(sampleTimer);
+    var deadline = Date.now() + 12000;
+    sampleTimer = setTimeout(function waitForVoice() {
+      if (gen !== G.panelGen) return;
+      if (G.voiceBusy && G.voiceBusy() && Date.now() < deadline) {
+        sampleTimer = setTimeout(waitForVoice, 120);
+        return;
+      }
+      say(text);
+    }, delay);
+  }
+  function say(t) { clearTimeout(sampleTimer); G.say(t, 'en', G.S.caiDat && G.S.caiDat.tocDo > 1 ? 1 : 0.85); }   // trẻ nhỏ: chậm hơn một chút, không bao giờ nhanh
   /* lời dặn tiếng Việt cho bé: chỉ đọc khi máy có giọng tiếng Việt (iPhone, iPad có sẵn), không thì chỉ hiện chữ cho bố mẹ */
   function viVoice() {
     try { var vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; for (var i = 0; i < vs.length; i++) if (/^vi/i.test(vs[i].lang || '')) return true; } catch (e) { /* bỏ qua */ }
@@ -239,7 +252,7 @@ var G = window.G || (window.G = {});
       box.appendChild(G.el('div.kd-row',
         G.el('button.btn.kd-again', { onclick: function () { say(w.w); G.pop(p); } }, G.ic3('speaker', 'ic3-s'), 'Nghe lại'),
         G.el('button.btn.seal.kd-next', { onclick: function () { i++; if (i < s.words.length) show(); else next(); } }, i < s.words.length - 1 ? 'Tiếp ›' : 'Chơi trò chạm hình ›')));
-      setTimeout(function () { if (gen === G.panelGen) say(w.w); }, i ? 250 : 1600);
+      queueSample(w.w, i ? 250 : 1600, gen);
     }
     show();
   }
@@ -262,12 +275,12 @@ var G = window.G || (window.G = {});
           if (o.ic === w.ic) {
             locked = true; b.className += ' ok'; if (G.sfx) G.sfx('right'); G.pop(b);
             mark(w, !wrong); say(w.w);
-            setTimeout(function () { i++; if (i < order.length) round(); else next(); }, 1100);
+            setTimeout(function () { if (gen !== G.panelGen) return; i++; if (i < order.length) round(); else next(); }, 1100);
           } else {
             wrong++; res.sai++; b.className += ' no'; if (G.sfx) G.sfx('wrong');
             setTimeout(function () { b.className = b.className.replace(/ no/g, ''); }, 500);
             if (wrong >= 2) { var hit = grid.children[opts.indexOf(w)]; if (hit) hit.className += ' hint'; }   // sai 2 lần: hình đúng sáng lên
-            setTimeout(function () { say(w.w); }, 350);
+            queueSample(w.w, 350, gen);
           }
         } }, pic(o));
         grid.appendChild(b);
@@ -275,7 +288,7 @@ var G = window.G || (window.G = {});
       box.appendChild(grid);
       box.appendChild(G.el('div.kd-dots', order.map(function (x, k) { return G.el('i' + (k < i ? '.on' : k === i ? '.cur' : '')); })));
       G.enter(grid.children, { gap: 50, y: 10, dur: 260 });
-      setTimeout(function () { if (gen === G.panelGen) say(w.w); }, i ? 300 : 1900);
+      queueSample(w.w, i ? 300 : 1900, gen);
     }
     round();
   }
@@ -317,7 +330,7 @@ var G = window.G || (window.G = {});
       box.appendChild(G.el('p.small.faint.kd-note', 'Bé nói to theo máy, bố mẹ nghe rồi bấm “Bé nói rồi”.'));
     }
     box.appendChild(fb);
-    setTimeout(function () { if (gen === G.panelGen) say(text); }, delay || 400);
+    queueSample(text, delay || 400, gen);
   }
 
   /* 3. Bé nói: 4 từ của buổi (trò Bé nói: tất cả từ đã chọn) */
@@ -339,7 +352,7 @@ var G = window.G || (window.G = {});
     sayVi('Bé nói cả câu nhé.');
     var top = G.el('div.kd-card.still.kd-say', G.el('div.kd-pics', s.words.slice(0, 3).map(function (w) { return pic(w, 'kd-pic-m'); })),
       G.el('b.kd-word', s.say), G.el('span.kd-vi', s.sayVi));
-    setTimeout(function () { speakOne(s.say, top, box, res, next, gen); }, 1300);
+    setTimeout(function () { if (gen === G.panelGen) speakOne(s.say, top, box, res, next, gen); }, 1300);
   }
 
   /* ---------- Bé 2 ---------- */
@@ -361,7 +374,7 @@ var G = window.G || (window.G = {});
       box.appendChild(G.el('div.kd-row',
         G.el('button.btn.kd-again', { onclick: function () { say(line); G.pop(big); } }, G.ic3('speaker', 'ic3-s'), 'Nghe lại'),
         G.el('button.btn.seal.kd-next', { onclick: function () { i++; if (i < s.letters.length) show(); else next(); } }, i < s.letters.length - 1 ? 'Chữ tiếp ›' : 'Bé đọc từ ›')));
-      setTimeout(function () { if (gen === G.panelGen) say(line); }, i ? 250 : 1500);
+      queueSample(line, i ? 250 : 1500, gen);
     }
     show();
   }
@@ -416,7 +429,7 @@ var G = window.G || (window.G = {});
       var top = G.el('div.kd-card.still.kd-say', pic(w, 'kd-pic-big'),
         G.el('div.kd-q', G.el('button.kd-qbtn', { 'aria-label': 'Nghe câu hỏi', onclick: function () { say(qq); } }, G.ic3('speaker', 'ic3-s'), G.el('b', qq)), G.el('span.kd-vi', fill(q.qVi, w))),
         G.el('b.kd-word', aa), G.el('span.kd-vi', fill(q.aVi, w)));
-      setTimeout(function () { if (gen === G.panelGen) say(qq); }, 200);
+      say(qq);
       speakOne(aa, top, box, res, function () { mark(w, true); i++; one(); }, gen, 2300);
       box.appendChild(G.el('div.kd-dots', pool.map(function (x, k) { return G.el('i' + (k < i ? '.on' : k === i ? '.cur' : '')); })));
     }

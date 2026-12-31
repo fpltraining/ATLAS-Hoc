@@ -88,7 +88,9 @@ var G = window.G || (window.G = {});
   /* tắt giọng mẫu đang phát (trước khi bật micro, để micro không thu lại tiếng loa) */
   /* sau khi dùng micro, iPad chuyển âm thanh sang chế độ gọi (nhỏ hơn): tạo lại trình phát để về âm lượng thường */
   G.audioReset = function () { clearLine();try { player.pause(); } catch (e) { /* bỏ qua */ } player = new Audio(); player.preload = 'auto'; if (ctx && ctx.state === 'running' && ctx.suspend) { ctx.suspend().then(function () { ctx.resume(); }); } };
+  var playbackId = 0;
   G.hush = function () {
+    playbackId++;
     clearLine();
     try { player.pause(); } catch (e) { /* bỏ qua */ }
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e2) { /* bỏ qua */ }
@@ -244,11 +246,12 @@ var G = window.G || (window.G = {});
     next();
   };
   G.say = function (text, lang, slow, sequence) {
-    clearLine();
+    G.hush();
+    var requestId = playbackId;
     lang = lang || 'en';
     if (!slow && G.S && G.S.caiDat && G.S.caiDat.tocDo && G.S.caiDat.tocDo !== 1) slow = G.S.caiDat.tocDo;   // tốc độ chung (Cài đặt)
     // danh sách giọng AI chưa tải xong: chờ một chút thay vì đọc bằng giọng máy (to nhỏ khác nhau)
-    if (!index && (G._sayWait = (G._sayWait || 0) + 1) < 15) { setTimeout(function () { G.say(text, lang, slow, sequence); }, 200); return; }
+    if (!index && (G._sayWait = (G._sayWait || 0) + 1) < 15) { setTimeout(function () { if (requestId === playbackId) G.say(text, lang, slow, sequence); }, 200); return; }
     G._sayWait = 0;
     player.volume = 1;
     var url = G.audioUrl(text, lang);
@@ -265,7 +268,7 @@ var G = window.G || (window.G = {});
         player.defaultPlaybackRate = rate; player.playbackRate = rate;
       } catch (e) { /* máy cũ không đổi được tốc độ */ }
       var p = player.play();
-      if (p && p.catch) p.catch(function () { speakTts(text, lang, slow); kwStart(text, slow, false); });
+      if (p && p.catch) p.catch(function (err) { if (requestId !== playbackId || (err && err.name === "AbortError")) return; speakTts(text, lang, slow); kwStart(text, slow, false); });
       kwStart(text, slow, true);
     } else {
       if (window.__qaMiss) window.__qaMiss(lang, String(text));   // tools/qa-run.mjs: ghi câu chưa có giọng Kokoro
@@ -461,7 +464,7 @@ var G = window.G || (window.G = {});
   document.addEventListener('visibilitychange', function () { if (document.hidden) G.ambKill(); });
   /* đang có giọng đọc (để nhạc nền nhỏ lại) */
   G.voiceBusy = function () {
-    try { return (!player.paused && !player.ended) || !!(window.speechSynthesis && speechSynthesis.speaking); } catch (e) { return false; }
+    try { return (!player.paused && !player.ended) || !!(lessonAudio && !lessonAudio.paused && !lessonAudio.ended) || !!(window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)); } catch (e) { return false; }
   };
   window.addEventListener('touchstart', function () { ac(); }, { once: true, passive: true });
   window.addEventListener('mousedown', function () { ac(); }, { once: true });
