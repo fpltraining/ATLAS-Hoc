@@ -1878,17 +1878,17 @@ var G = window.G || (window.G = {});
       c.g.updateMatrixWorld(true);
       for(var j=0;j<2;j++){
         var sign=j?-1:1, f=j?k:0, arm=8+j*3, L=c.legs;
-        var toe=new THREE.Vector3(sign*.135,.096,.43+.055*j).applyQuaternion(c.g.quaternion);
+        var toe=new THREE.Vector3(sign*.135,.096,(c.L.m==="c"?.515:.43)+.035*j).applyQuaternion(c.g.quaternion);
         toe.x+=c.g.position.x;toe.z+=c.g.position.z;
         var foot=L[j+4].getWorldPosition(new THREE.Vector3()).lerp(toe,v);
         ik(c,L[j*2],L[j*2+1],L[j+4],foot,.07*sign,.25,1);
         var note=writing*Math.sin(c.phase*8.9), lift=Math.sin(f*Math.PI);
         var reach=new THREE.Vector3(sign*(.185+.19*f+.08*lift)+.011*note*j,
-          .844+.003*note*j+.553*f,.313-.217*f+.104*lift+.006*glance);
+          .866+.003*note*j+.531*f,.35-.217*f+.104*lift+.006*glance);
         reach.applyQuaternion(c.g.quaternion);
         reach.x+=c.g.position.x;reach.z+=c.g.position.z;
         var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(reach,v);
-        ik(c,L[arm],L[arm+1],L[arm+2],wrist,sign*(.46+.48*f),-1,-.42);
+        ik(c,L[arm],L[arm+1],L[arm+2],wrist,sign*(.46+.48*f),.14,-.85);
         if(L[16+j]){
           directBone(c,arm+2,16+j,-sign*.32,-.07+1.06*f,1-.86*f);
           // Roll around the wrist axis until the index finger faces the book spine.
@@ -2205,8 +2205,9 @@ var G = window.G || (window.G = {});
   }
   function carDoor(b,body){
     var bounds=new THREE.Box3().setFromObject(body),size=bounds.getSize(new THREE.Vector3());
+    b.halfWidth=size.x*.5;
     var door=b.door=new THREE.Group();
-    b.h.add(door);door.position.set(-size.x*.452,0,.66);
+    b.h.add(door);door.position.set(-b.halfWidth-.018,0,.66);
     function panel(y,z,w,h,d,color){
       var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:color,roughness:.43}));
       m.position.set(0,y,z);door.add(m);
@@ -2238,26 +2239,27 @@ var G = window.G || (window.G = {});
       var swing=easeRide(t/.31)*easeRide((1-t)/.31);
       if(b.door){b.door.visible=swing>.01;b.door.rotation.y=swing*1.05;}
       b.h.position.x=1.38*(1-move);
-      c.o.position.set(-.43*arc,-.24*move,.09*arc);
+      c.o.position.set(Math.min(-.43*arc,b.h.position.x-(b.halfWidth||.66)-.35),-.14*move,-.31*arc-.36*Math.sin(Math.PI*easeRide(t/.36)));
       L[6].rotateX(-.45*arc);L[14].rotateY(-.44*arc);
       L[0].rotateX(.56*arc);L[1].rotateX(-.82*arc);
       L[11].rotateZ(-.64*swing);L[12].rotateX(-.38*swing);
       c.o.visible=t<.65;
       return;
     }
-    b.h.position.set(.52*(1-move),0,-.13*(1-move));
+    var roll=easeRide((move-.30)/.54);
+    b.h.position.set(.52*(1-roll),0,-.13*(1-roll));
     b.h.rotation.z=.095*arc;
     c.o.position.set(0,0,0);
     L[6].rotateX(-.26*arc);L[14].rotateY(.21*arc);
     c.g.updateMatrixWorld(true);
     var hip=c.g.worldToLocal(L[7].getWorldPosition(new THREE.Vector3()));
-    c.o.position.set(-hip.x*move,(BIKE.hy-hip.y)*move+.063*arc,(BIKE.hz-hip.z)*move);
+    c.o.position.set(-hip.x*move,(BIKE.hy-hip.y)*easeRide(move*1.65)+.038*arc,(BIKE.hz-hip.z)*move+.16*arc);
     c.g.updateMatrixWorld(true);
     var right=c.g.worldToLocal(L[2].getWorldPosition(new THREE.Vector3())).x>0?1:0;
     for(var i=0;i<2;i++){
       var sign=i===right?1:-1,j=i*2;
-      var toe=new THREE.Vector3(sign*(.116+.045*move)+(i===right?.23*arc:0),.074+.174*move+(i===right?.52*arc:0),.03-.12*move-(i===right?.48*arc:0));
-      ik(c,L[j],L[j+1],L[4+i],c.g.localToWorld(toe),.36*sign,.35,1);
+      var toe=new THREE.Vector3(sign*(.116+.045*move)+(i===right?.23*arc:0),.074+.174*move+(i===right?.76*arc:0),.03-.12*move-(i===right?.44*arc:0));
+      ik(c,L[j],L[j+1],L[4+i],c.g.localToWorld(toe),.36*sign,.35,i===right?1-.92*arc:1);
       var arm=8+i*3,hand=new THREE.Vector3(b.h.position.x+sign*BIKE.gx,BIKE.gy,BIKE.gz+b.h.position.z);
       var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(c.g.localToWorld(hand),easeRide(t/.32));
       ik(c,L[arm],L[arm+1],L[arm+2],wrist,.45*sign,-1,-.4);

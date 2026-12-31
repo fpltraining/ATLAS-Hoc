@@ -1139,7 +1139,7 @@ var G = window.G || (window.G = {});
      G.SEATS[cảnh]: list ghế { x, y: chân ghế, c: 'w' gỗ / 'g' xanh, k: cỡ }, me: ghế người chơi, kai: ghế Kai, stand: chỗ đứng ở lối đi,
      mates: bạn cùng lớp { i: ghế, n: tên hình student_<n>_sit / _hand }. Người ngồi vẽ trước, ghế vẽ sau nên lưng ghế che hông. */
   var seatHint = false, seatAnim = null, seatedNow = false, kaiSeated = false, chairOff = 0, handT = 4, handWho = -1, handLeft = 0;
-  var PULL = 26, CH = 72;   // ghế kéo ra (px về phía người xem), chiều cao ghế
+  var PULL = 43, CH = 72;   // ghế kéo ra (px về phía người xem), chiều cao ghế
   function seatsHere() { return (G.SEATS && G.SEATS[sceneId]) || null; }
   function hasImg(n) { return !!(G.ASSET_REV && G.ASSET_REV[n]); }
   function easeIO(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -2133,7 +2133,7 @@ var G = window.G || (window.G = {});
       updateQuest(); hudWeather();
       var room = G.currentRoom || '', info = G.ROOMS[room] || {};
       G.schoolView.draw({posing:posing,bedside:bedside,drill:drill,reading:reading,lunch:lunchTime,sofa:onSofa,id:sceneId,sc:scene,p:P,room:room,floor:scene.floor||originFloor||G.studyLevel(),transit:passage,hint:doorHint,title:fifthExam?'Thi tốt nghiệp ConnectLife':info.title || info.label,teacher:G.ROOM_TEACHER[room],
-        town:town,people:people(),doors:doorsHere(),seats:seatsHere(),sat:seatedNow,offset:chairOff,hand:handWho,left:handLeft},W,H);
+        town:town,people:people(),doors:doorsHere(),seats:seatsHere(),sat:seatedNow,chairMove:seatAnim,pull:PULL,offset:chairOff,hand:handWho,left:handLeft},W,H);
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 
       if(fade>0){ctx.fillStyle='rgba(27,33,64,'+fade+')';ctx.fillRect(0,0,W,H);}

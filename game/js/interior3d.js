@@ -89,12 +89,12 @@ var G = window.G || (window.G = {});
     if (movable) slide=g;
     [-1,1].forEach(function (side) {
       box(x+side*.195,.22,z-.18,.038,.44,.038,steel,0,0,0,g);
-      box(x+side*.195,.365,z+.19,.04,.735,.042,steel,-.06,0,0,g);
+      box(x+side*.195,.365,z+.265,.04,.735,.042,steel,-.06,0,0,g);
     });
-    box(x,.415,z,.49,.055,.48,oak,0,0,0,g);
-    box(x,.46,z,.48,.065,.455,col,0,0,0,g);
-    box(x,.717,z+.19,.49,.206,.062,col,-.09,0,0,g);
-    box(x,.838,z+.18,.51,.04,.075,oak,0,0,0,g);
+    box(x,.415,z+.036,.49,.055,.552,oak,0,0,0,g);
+    box(x,.46,z+.036,.48,.065,.527,col,0,0,0,g);
+    box(x,.717,z+.265,.49,.206,.062,col,-.09,0,0,g);
+    box(x,.838,z+.255,.51,.04,.075,oak,0,0,0,g);
   }
   function desk(x,z,n) {
     box(x,.74,z,2.65,.091,1.06,oak);
@@ -1117,7 +1117,24 @@ var G = window.G || (window.G = {});
       var x=s.p.x/100,z=s.p.y/100;
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
       if(slide)slide.position.z=s.offset/100;
-      var hero=actor('me',x,s.sat?z-.32+s.offset/100:z,s.p.dir,s.p.moving,s.sat||s.sofa||s.bedside||s.reading||!!s.lunch,0,0,dt);
+      // Approach from the aisle in front of the pulled-out chair.
+      var seatZ=s.sat?z-.32+s.offset/100:z, facing=s.p.dir;
+      if(s.chairMove && s.seats && s.sc.kind==='classroom'){
+        var move=s.chairMove,place=s.seats.list[s.seats.me];
+        var entering=move.kind==='sit', u=entering?(move.t-.35)/.45:1-(move.t-.3)/.4;
+        var across=Math.max(0,Math.min(1,u*1.6));
+        across=across*across*(3-2*across);
+        var gap=place.y/100-.32+s.pull/100-.355;
+        if(!s.sat){
+          var startZ=entering?move.y0/100:s.seats.stand.y/100;
+          seatZ=startZ+(gap-startZ)*across;
+          if(u>.66)facing='up';
+        }else{
+          var sitMix=Math.max(0,Math.min(1,entering?(move.t-.8)/.19:(.3-move.t)/.17));
+          seatZ-=(1-sitMix)*.365;
+        }
+      }
+      var hero=actor('me',x,seatZ,facing,s.p.moving,s.sat||s.sofa||s.bedside||s.reading||!!s.lunch,0,0,dt);
       if(s.sc.venue==='gala')celebration(hero,s,dt);
       if(s.sc.venue==='dorm'){
         var time=G.schoolClock(now).t;
