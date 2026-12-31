@@ -116,12 +116,18 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- giọng ---------- */
-  var sampleTimer;
+  var sampleTimer, stopStory;
+  function cancelKidVoice() {
+    clearTimeout(sampleTimer);
+    if (stopStory) { stopStory(); stopStory = null; }
+    if (G.hush) G.hush();
+  }
+  G.cancelKidVoice = cancelKidVoice;
   function queueSample(text, delay, gen) {
     clearTimeout(sampleTimer);
     var deadline = Date.now() + 12000;
     sampleTimer = setTimeout(function waitForVoice() {
-      if (gen !== G.panelGen) return;
+      if (gen !== G.panelGen || (G.listening && G.listening())) return;
       if (G.voiceBusy && G.voiceBusy() && Date.now() < deadline) {
         sampleTimer = setTimeout(waitForVoice, 120);
         return;
@@ -140,6 +146,7 @@ var G = window.G || (window.G = {});
   function cheer() { return CHEER[Math.floor(Math.random() * CHEER.length)]; }
 
   function panelOpen(title) {
+    cancelKidVoice();
     var panel = document.getElementById('panel'); panel.className = 'panel open kid-panel';
     G.setTitle(title);
     var pb = document.getElementById('panel-py'); if (pb) pb.style.display = 'none';
@@ -227,6 +234,7 @@ var G = window.G || (window.G = {});
     var NAMES = { xem: 'Xem và nghe', cham: 'Nghe và chạm', noi: 'Bé nói', cau: 'Câu nói của buổi', chu: 'Chữ cái', doc: 'Bé đọc từ', hoi: 'Hỏi đáp', truyen: 'Truyện ngắn' };
     function next() {
       if (gen !== G.panelGen) return;
+      cancelKidVoice();
       if (si >= steps.length) { done(res); return; }
       var k = steps[si++];
       body.innerHTML = ''; body.scrollTop = 0;
@@ -309,6 +317,7 @@ var G = window.G || (window.G = {});
     if (G.micOn && G.micOn()) {
       var lbl = G.el('span', 'Bấm rồi nói'), mic = G.el('button.kd-mic', { 'aria-label': 'Bấm để nói', onclick: function () {
         if (done || G.listening()) return;
+        cancelKidVoice();
         mic.className = 'kd-mic on'; lbl.textContent = 'Bé nói đi…';
         G.listen('en', function (err, alts) {
           mic.className = 'kd-mic'; lbl.textContent = 'Nói lại';
@@ -433,27 +442,27 @@ var G = window.G || (window.G = {});
       speakOne(aa, top, box, res, function () { mark(w, true); i++; one(); }, gen, 2300);
       box.appendChild(G.el('div.kd-dots', pool.map(function (x, k) { return G.el('i' + (k < i ? '.on' : k === i ? '.cur' : '')); })));
     }
-    setTimeout(one, 1100);
+    setTimeout(function startQuestions() { if (gen !== G.panelGen) return; if (G.voiceBusy && G.voiceBusy()) setTimeout(startQuestions, 150); else one(); }, 1100);
   }
   /* 4. Truyện ngắn: 3 câu có hình, nghe cả truyện, rồi chạm hình trả lời câu hỏi */
   function stepTruyen(s, box, res, next, gen) {
-    var stop = null, wrong = 0, locked = false;
+    var wrong = 0, locked = false;
     box.innerHTML = '';
     var lines = s.story.map(function (l) { return G.el('div.kd-line', pic({ ic: l.ic }, 'kd-pic-m'), G.el('div', G.el('b', l.en), G.el('span.kd-vi', l.vi))); });
     box.appendChild(G.el('div.kd-story', lines));
     function play() {
-      if (stop) stop();
-      stop = G.sayList(s.story.map(function (l) { return l.en; }), 'en', 0.85, function (k) { lines.forEach(function (el, j) { el.className = 'kd-line' + (j === k ? ' on' : ''); }); },
-        function () { lines.forEach(function (el) { el.className = 'kd-line'; }); stop = null; });
+      cancelKidVoice();
+      stopStory = G.sayList(s.story.map(function (l) { return l.en; }), 'en', 0.85, function (k) { lines.forEach(function (el, j) { el.className = 'kd-line' + (j === k ? ' on' : ''); }); },
+        function () { lines.forEach(function (el) { el.className = 'kd-line'; }); stopStory = null; });
     }
     box.appendChild(G.el('div.kd-row', G.el('button.btn.kd-again', { onclick: play }, G.ic3('speaker', 'ic3-s'), 'Nghe truyện')));
     var sq = s.sq, opts = G.shuffle([sq.ok].concat(sq.no));
-    box.appendChild(G.el('div.kd-q', G.el('button.kd-qbtn', { 'aria-label': 'Nghe câu hỏi', onclick: function () { if (stop) stop(); say(sq.q); } }, G.ic3('question', 'ic3-s'), G.el('b', sq.q)), G.el('span.kd-vi', sq.vi)));
+    box.appendChild(G.el('div.kd-q', G.el('button.kd-qbtn', { 'aria-label': 'Nghe câu hỏi', onclick: function () { cancelKidVoice(); say(sq.q); } }, G.ic3('question', 'ic3-s'), G.el('b', sq.q)), G.el('span.kd-vi', sq.vi)));
     var grid = G.el('div.kd-opts.n3', { 'data-w': sq.ok });
     opts.forEach(function (ic) {
       var b = G.el('button.kd-opt', { 'aria-label': ic, onclick: function () {
         if (locked) return;
-        if (stop) stop();
+        cancelKidVoice();
         if (ic === sq.ok) {
           locked = true; b.className += ' ok'; if (G.sfx) G.sfx('right'); G.pop(b); say(cheer());
           setTimeout(function () { if (gen === G.panelGen) next(); }, 1400);
@@ -467,7 +476,11 @@ var G = window.G || (window.G = {});
     });
     box.appendChild(grid);
     sayVi('Bé nghe truyện rồi trả lời câu hỏi nhé.');
-    setTimeout(function () { if (gen === G.panelGen) play(); }, 1300);
+    sampleTimer = setTimeout(function startStory() {
+      if (gen !== G.panelGen) return;
+      if (G.voiceBusy && G.voiceBusy()) { sampleTimer = setTimeout(startStory, 150); return; }
+      play();
+    }, 1300);
   }
 
   /* ---------- nói chuyện ngoài phố (Chế độ Bé): gặp ai cũng nói được, 4 lượt ngắn ---------- */

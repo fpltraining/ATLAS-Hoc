@@ -2004,3 +2004,15 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 .city-strip{height:clamp(95px,19vh,190px);background:center 32%/cover url(../assets/portal_en.webp);border-radius:18px}
 .city-strip.zh{background-image:url(../assets/portal_zh.webp)}
 @media(max-width:760px){#placement.pl-start .city-scene:after{background:linear-gradient(transparent 15%,#050e21a6 40%,#050e21fa)}}
+
+/* City arrival */
+#placement:has(.city-strip){background:#dfebef center 32%/cover no-repeat url(../assets/portal_en.webp);padding:clamp(14px,6vh,76px) 5vw;box-sizing:border-box}
+#placement:has(.city-strip.zh){background-image:url(../assets/portal_zh.webp)}
+#placement:has(.city-strip) .pl-wrap{background:rgba(249,252,253,.91);backdrop-filter:blur(18px);border:1px solid white;border-radius:28px;box-shadow:0 20px 70px #182b4040;padding:clamp(18px,3vw,38px);max-width:580px;margin:0 0 0 auto;--ink:#132e40;--faint:#405970;--jade:#126857;--coral:#99421c;color:#132e40}
+#placement .city-strip{display:none}
+#placement:has(.city-strip) :is(.pl-who,.pl-back){background:#fff;color:#163248;border:1px solid #cadae2;box-shadow:0 4px 14px #24475a0a}
+#placement:has(.city-strip) :is(.pl-who,.pl-back):hover{background:#e0f6f4;border-color:#34887f}
+#placement:has(.city-strip) :is(h1,b){color:#122f44}
+#placement:has(.city-strip) .pl-who span{color:#36516a}
+#placement:has(.city-strip) .kicker{color:#14665e}
+@media(max-width:800px){#placement:has(.city-strip){padding:21svh 12px 24px;background-position:35% 22%}#placement:has(.city-strip) .pl-wrap{margin:auto;gap:10px}}

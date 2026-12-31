@@ -24,6 +24,7 @@ var G = window.G || (window.G = {});
     lessonStartedAt = 0;
   }
   function closePanel() {
+    if (panel.classList.contains("kid-panel") && G.cancelKidVoice) G.cancelKidVoice();
     endLessonTrace();
     if(G.stopClassLine)G.stopClassLine();panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose();
   }
