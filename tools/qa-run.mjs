@@ -66,11 +66,26 @@ async function creator(P, name, tag, pick) {
   await P.p.waitForSelector('#placement .pl-who', { timeout: 30000 });
   if (tag) await P.shot(tag + '-0-who');
   const out = pick ? await pick(P) : null;
-  await P.p.waitForSelector('.cr-go', { timeout: 30000 });
+  await P.p.waitForSelector('.cr-go, .cr3-next', { timeout: 30000 });
   const three = await P.ev(() => !!document.querySelector('.cr3'));
   if (three) await P.p.waitForFunction(() => { const x = document.querySelector('.cr3-wait'); return x && x.style.display === 'none'; }, null, { timeout: 90000 }).catch(() => {});
   const ready = three && await P.ev(() => document.querySelector('.cr3-wait').style.display === 'none');
-  if (three) { await P.ev(() => { const t = __qa.byText('.cr3-tab', /^Nón$/); if (t) t.click(); const o = document.querySelectorAll('.cr3-opt')[1]; if (o) o.click(); }); await wait(2500); }
+  /* tạo nhân vật từng bước (30/12/2026): mỗi màn một nhóm; qua từng bước bằng Tiếp, tới bước Nón thì chọn một nón */
+  if (three) {
+    for (let i = 0; i < 10; i++) {
+      const r = await P.ev(() => {
+        if (document.querySelector('.cr-go')) return 'ten';
+        const h = document.querySelector('.cr3-head h1'), many = document.querySelectorAll('.cr3-grid, .cr3-sw').length;
+        if (many > 1 || document.querySelector('.cr3-tabs')) return 'roi';   // màn cũ: nhiều nhóm cùng lúc
+        if (h && /nón/i.test(h.textContent)) { const o = document.querySelectorAll('.cr3-opt')[1]; if (o) o.click(); }
+        document.querySelector('.cr3-next').click(); return h ? h.textContent : '';
+      });
+      if (r === 'roi') problems.push((tag || name) + ': màn tạo nhân vật hiện nhiều nhóm cùng lúc');
+      if (r === 'ten' || r === 'roi') break;
+      await wait(500);
+    }
+    await wait(2000);
+  }
   if (tag) await P.shot(tag + '-0-creator');
   await P.ev((n) => { const i = document.querySelector('.cr-name'); if (i) i.value = n; const b = document.querySelector('.cr-go'); if (b) b.click(); }, name);
   await wait(600);
