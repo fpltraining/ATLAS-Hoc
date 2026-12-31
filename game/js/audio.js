@@ -482,6 +482,15 @@ var G = window.G || (window.G = {});
   var UI_SND = { right: 0.5, wrong: 0.42, done: 0.55, quest: 0.45, chest: 0.6, tap: 0.16, tab: 0.22 };
   G.sfx = function (kind) {
     if (G.S && G.S.caiDat && G.S.caiDat.amThanh === false) return;
+    if(kind==='tap'||kind==='tab'){
+      var a=ac();if(a&&!(G.S&&G.S.caiDat&&G.S.caiDat.amThanh===false)){
+        var t=a.currentTime,o=a.createOscillator(),o2=a.createOscillator(),v=a.createGain();
+        o.type='sine';o.frequency.setValueAtTime(kind==='tab'?410:340,t);o.frequency.exponentialRampToValueAtTime(kind==='tab'?560:440,t+.075);
+        o2.type='sine';o2.frequency.setValueAtTime(820,t+.018);o2.frequency.exponentialRampToValueAtTime(690,t+.085);
+        v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(kind==='tab'?.028:.022,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+.115);
+        o.connect(v);o2.connect(v);v.connect(a.destination);o.start(t);o2.start(t+.018);o.stop(t+.12);o2.stop(t+.12);return;
+      }
+    }
     if (UI_SND[kind] && G.sfxFile('sfx_ui_' + kind, UI_SND[kind])) return;
     if (kind === 'right') { tone(880, 0, 0.12); tone(1318.5, 0.08, 0.22); }
     else if (kind === 'wrong') { tone(233, 0, 0.16, 'triangle', 0.12); tone(185, 0.1, 0.24, 'triangle', 0.1); }

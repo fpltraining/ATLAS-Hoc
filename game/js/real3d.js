@@ -1377,10 +1377,10 @@ var G = window.G || (window.G = {});
     });
   }
   /* nón: chuẩn rộng 1, đáy giữa ở gốc (tools/art/hat2glb.py); s rộng so với đầu, y cao trên xương đầu, z lùi, rx nghiêng, c màu */
-  var HAT = { cap: { s: 0.27, y: 0.095, z: 0.0, ry: Math.PI }, beret: { s: 0.25, y: 0.118, z: -0.01, rx: -0.15 }, cloche: { s: 0.25, y: 0.09, z: -0.005 },
-    straw: { s: 0.38, y: 0.105, z: -0.005, c: 0xe2c48a }, tophat: { s: 0.3, y: 0.12, z: -0.005 }, grad: { s: 0.3, y: 0.12, z: -0.005 },
-    phones: { s: 0.24, y: 0.03, z: 0.0 }, hardhat: { s: 0.27, y: 0.088, z: 0.0 }, flatcap: { s: 0.24, y: 0.105, z: 0.0, c: 0x6a5a48 },
-    elf: { s: 0.25, y: 0.11, z: -0.01 }, nonla: { s: 0.4, y: 0.035, z: -0.005 } };
+  var HAT = { cap: { s: 0.245, y: -0.005, z: 0.045, rx: -0.08, ry: Math.PI }, beret: { s: 0.23, y: 0.012, z: -0.005, rx: -0.15 }, cloche: { s: 0.24, y: 0.005, z: 0 },
+    straw: { s: 0.32, y: 0.018, z: -0.01, c: 0xe2c48a }, tophat: { s: 0.27, y: 0.025, z: -0.005 }, grad: { s: 0.3, y: 0.045, z: -0.005 },
+    phones: { s: 0.24, y: 0.03, z: 0.0 }, hardhat: { s: 0.25, y: -0.005, z: 0 }, flatcap: { s: 0.23, y: 0.005, z: 0.01, c: 0x6a5a48 },
+    elf: { s: 0.24, y: 0.015, z: -0.01 }, nonla: { s: 0.34, y: -0.012, z: -0.005 } };
   R3.HAT = HAT;
   function hatOn(o, names, AV, g) {
     var head = names.J_Bip_C_Head; if (!head) return;
@@ -1388,6 +1388,8 @@ var G = window.G || (window.G = {});
     h.traverse(function (x) { if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); if (H.c || AV.mauMu) x.material.color = new THREE.Color(AV.mauMu || H.c); } });
     h.scale.setScalar(H.s); h.rotation.set(H.rx || 0, H.ry || 0, 0);
     w.add(h); w.position.set(0, H.y, H.z);
+    w.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0,'YXZ')));
+    head.updateWorldMatrix(true,false);
     head.add(w);
   }
   /* động tác (dựng một lần cho mỗi mẫu): anim.json lưu độ xoay từng xương theo khung */
