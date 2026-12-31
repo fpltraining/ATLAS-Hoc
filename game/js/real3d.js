@@ -1415,6 +1415,39 @@ var G = window.G || (window.G = {});
       return gray;
     } catch (e) { return map; }
   }
+  // Constrain only the crown after skinning so loose ends can still swing.
+  function fitCrown(root,av) {
+    if(!av || !HAT[av.mu] || av.mu==='phones')return;
+    var head=root.getObjectByName('J_Bip_C_Head');
+    if(!head || !head.getObjectByName('avatarHat'))return;
+    root.traverse(function(mesh){
+      if(!mesh.isSkinnedMesh || !/HAIR/.test(matOf(mesh).name))return;
+      var matrix=new THREE.Matrix4(), back=new THREE.Matrix4(), before=mesh.onBeforeRender;
+      mesh.onBeforeRender=function(){
+        before.apply(this,arguments);
+        matrix.copy(head.matrixWorld).invert().multiply(mesh.matrixWorld);
+        back.copy(matrix).invert();
+      };
+      function fit(m){
+        var copy=m.clone(), compile=m.onBeforeCompile;
+        copy.customProgramCacheKey=function(){return m.customProgramCacheKey()+'-crown';};
+        copy.onBeforeCompile=function(sh,renderer){
+          compile.call(copy,sh,renderer);
+          sh.uniforms.intoHead={value:matrix};sh.uniforms.outOfHead={value:back};
+          sh.vertexShader='uniform mat4 intoHead, outOfHead;\n'+sh.vertexShader.replace('#include <skinning_vertex>',[
+            '#include <skinning_vertex>',
+            'vec3 hp=(intoHead*vec4(transformed,1.)).xyz;',
+            'float tuck=smoothstep(.075,.135,hp.y);',
+            'hp.xz*=mix(1.,min(1.,.095/max(.001,length(hp.xz))),tuck);',
+            'hp.y=min(hp.y,.172);',
+            'transformed=(outOfHead*vec4(hp,1.)).xyz;'
+          ].join('\n'));
+        };
+        return copy;
+      }
+      mesh.material=Array.isArray(mesh.material)?mesh.material.map(fit):fit(mesh.material);
+    });
+  }
   function hatOn(o, names, AV, g) {
     var head = names.J_Bip_C_Head; if (!head) return;
     var H = HAT[AV.mu] || { s: 0.25, y: 0.12, z: 0 }, h = g.scene.clone(true), w = new THREE.Group();
@@ -1437,7 +1470,7 @@ var G = window.G || (window.G = {});
     w.add(h); w.position.set(0, H.y + (fringe ? .018 : 0), H.z);
     w.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0,'YXZ')));
     head.updateWorldMatrix(true,false);
-    head.add(w);
+    w.name='avatarHat'; head.add(w);
   }
   /* động tác (dựng một lần cho mỗi mẫu): anim.json lưu độ xoay từng xương theo khung */
   function clipsFor(v, m) {
@@ -1519,7 +1552,7 @@ var G = window.G || (window.G = {});
       if(c.trunk)c.trunk.scale.x*=1.045;
       c.g.add(o); c.o = o;
       c.g.updateMatrixWorld(true);   // spring bone đo độ dài tóc theo toạ độ thế giới (đã thu nhỏ)
-      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { try { mergeSkin(o); } catch (e) {} tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); if(indoor)indoorSkin(o); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
+      if (L.av) { o.visible = false; assemble(o, v, k.to, L.av, function (sb, newHair) { try { mergeSkin(o); } catch (e) {} tintMats(o, L.m + '_av' + (c.avN = (c.avN || 0) + 1) + Math.random(), L); if(indoor)indoorSkin(o); fitCrown(o,L.av); face(c, L.av); o.visible = true; c.sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(sb); }); }
       else {tintMats(o, L.m, L);if(indoor)indoorSkin(o);}
       if (!c.sb) c.sb = springs(v, k.to);
       c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
@@ -1639,6 +1672,31 @@ var G = window.G || (window.G = {});
   }
   /* mức bóng đổ của người (world3d.js hạ khi máy chậm): bán kính tính bằng đơn vị cảnh */
   R3.setShadowR = function (r) { SHADOW2 = r * r; };
+  // Clothing from another rig has secondary bones outside the base animation.
+  function followSkirt(c) {
+    if(!c.L.av || !c.o.visible)return;
+    if(!c.skirt){
+      c.skirt=[];
+      c.o.traverse(function(b){
+        var m=/^J_Sec_([LR])_Skirt(Front|Back|Side)1$/.exec(b.name);
+        if(m && b.isBone)c.skirt.push({bone:b,leg:m[1]==='L'?0:2,part:m[2],rest:b.quaternion.clone()});
+      });
+    }
+    if(!c.skirt.length)return;
+    var v=new THREE.Vector3();
+    c.skirt.forEach(function(item){
+      var b=item.bone,leg=c.legs[item.leg];
+      v.copy(c.legs[item.leg+1].position).normalize().applyQuaternion(leg.quaternion);
+      var angle=Math.atan2(-v.z,-v.y);
+      if(item.part==='Front')angle=Math.max(0,angle-.09)*.7;
+      else if(item.part==='Back')angle=Math.min(0,angle)*.8;
+      else angle*=.36;
+      b.quaternion.copy(item.rest);
+      b.rotateX(Math.max(-.9,Math.min(1.48,angle)));
+      b.rotateZ(Math.max(-.65,Math.min(.65,v.x*.72)));
+      b.updateMatrixWorld(true);
+    });
+  }
   function animate(c, dt, FX, FZ) {
     if (!c.mix) return;
     var dx = c.x - FX, dz = c.z - FZ, d2 = dx * dx + dz * dz, near = c.me || d2 < NEAR2;
@@ -1680,6 +1738,7 @@ var G = window.G || (window.G = {});
     if (!near) return;
     c.g.updateMatrixWorld(true);
     for (var i = 0; i < c.sb.length; i++) c.sb[i].update(dt);
+    followSkirt(c);
     expression(c,dt,false,!c.me&&d2<5&&!c.moving);
   }
 
@@ -1855,6 +1914,7 @@ var G = window.G || (window.G = {});
     }
     c.g.updateMatrixWorld(true);
     if(c.sb) for(var i=0;i<c.sb.length;i++) c.sb[i].update(dt);
+    followSkirt(c);
   };
   // Each swing crosses two treads, while the other foot stays planted.
   R3.holdAward=function(c){
@@ -1965,7 +2025,7 @@ var G = window.G || (window.G = {});
         function fin(newSb, newHair) {
           if (my !== gen) { holderG.remove(o); return; }
           tintMats(o, L.m + '_pv' + my, L);
-          if (L.av) face({ o: o }, L.av);
+          if (L.av) { fitCrown(o,L.av); face({ o: o }, L.av); }
           if (cur) holderG.remove(cur);
           male = L.m === 'c'; cur = o; o.visible = true;
           sb = springs(v, k.to).filter(function (b) { return !newHair || !/J_Sec_Hair/.test(b.bone.name); }).concat(newSb || []);
@@ -2196,7 +2256,7 @@ var G = window.G || (window.G = {});
     var right=c.g.worldToLocal(L[2].getWorldPosition(new THREE.Vector3())).x>0?1:0;
     for(var i=0;i<2;i++){
       var sign=i===right?1:-1,j=i*2;
-      var toe=new THREE.Vector3(sign*(.116+.045*move)+(i===right?.45*arc:0),.074+.174*move+(i===right?.67*arc:0),.03-.12*move-(i===right?.38*arc:0));
+      var toe=new THREE.Vector3(sign*(.116+.045*move)+(i===right?.23*arc:0),.074+.174*move+(i===right?.52*arc:0),.03-.12*move-(i===right?.48*arc:0));
       ik(c,L[j],L[j+1],L[4+i],c.g.localToWorld(toe),.36*sign,.35,1);
       var arm=8+i*3,hand=new THREE.Vector3(b.h.position.x+sign*BIKE.gx,BIKE.gy,BIKE.gz+b.h.position.z);
       var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(c.g.localToWorld(hand),easeRide(t/.32));
