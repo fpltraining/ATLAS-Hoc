@@ -839,6 +839,7 @@ var G = window.G || (window.G = {});
     G.jumpBend = jumpTime > 0.6 ? Math.sin((0.68 - jumpTime) * 39.27) : jumpTime < 0.06 ? Math.sin(jumpTime * 52.36) : 0;
     var vx = 0, vy = 0, camRel = false;
     if (riding) { target = null; path = []; pending = null; if (riding === 'go') rideFollow(); }
+    else if (mode3d&&G.R3&&G.R3.boarding&&G.R3.boarding()) { /* giữ xe đứng yên */ }
     else if (seatAnim) { /* đang kéo ghế */ }
     else if (seat && (joy.on && (joy.dx || joy.dy) || keys.l || keys.r || keys.u || keys.d)) G.standUp();   // đang ngồi học: kéo cần là đứng dậy
     else if (seat) { /* ngồi yên */ }
@@ -1039,7 +1040,7 @@ var G = window.G || (window.G = {});
           if(clock.hour>=19||clock.hour<5)ambV.crickets=.11*(1-rain);
           else if(clock.hour<10)ambV.birds=.16*(1-rain);
         }
-        else if (scene.kind === 'classroom') ambV.classroom = occupied?(seat ? .22:.32):.04;
+        else if (scene.kind === 'classroom') ambV.classroom = seat ? .12:.19;
         else if (scene.kind === 'hall') ambV.classroom = lunch ? .22 : occupied ? .1 : .025;
         else if (sceneId === 'cafe_en') ambV.cafe = 0.45;
         else if (sceneId === 'market_en') ambV.market = 0.45;
@@ -1709,8 +1710,9 @@ var G = window.G || (window.G = {});
     ctx.save();
     if (sx > m && sx < W - m && sy > top && sy < H - bot) {
       ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -cam.x * dpr * zoom, -cam.y * dpr * zoom);
-      ctx.font = '44px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('📍', gx, gy);
+      ctx.beginPath();ctx.moveTo(gx,gy);ctx.bezierCurveTo(gx-40,gy-54,gx+40,gy-54,gx,gy);
+      ctx.fillStyle='#e75f32';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+      ctx.beginPath();ctx.arc(gx,gy-26,5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
       ctx.strokeStyle = 'rgba(200,85,61,.7)'; ctx.lineWidth = 4;
       var r = 22 + (Math.sin(t) + 1) * 6; ctx.beginPath(); ctx.ellipse(curGoal.x, curGoal.y, r, r * 0.4, 0, 0, 6.283); ctx.stroke();
     } else {

@@ -18,7 +18,7 @@ var G = window.G || (window.G = {});
     document.getElementById('panel-py').textContent = on ? 'Pinyin: hiện' : 'Pinyin: ẩn';
   }
 
-  function closePanel() { panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose(); }
+  function closePanel() { if(G.stopClassLine)G.stopClassLine();panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose(); }
   G.closeLesson = closePanel;
 
   function teacher() { return G.NPCS[R.teacher]; }
@@ -164,6 +164,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- 1. Học: thẻ từ ---------- */
   function learn(i) {
+    if(G.stopClassLine)G.stopClassLine();
     if (i === -2) { soundPage(); return; }
     if (i === -1) { gramPage(); return; }
     var it = R.items[i];
@@ -204,6 +205,12 @@ var G = window.G || (window.G = {});
     body.appendChild(head(0, 'Âm hôm nay · nghe từng cặp ba lần rồi tự đọc to'));
     body.appendChild(G.el('div.wcard',
       G.el('div.wbig', s.title),
+      R.sound===0?G.el('button.btn.vi-coach',{type:'button',onclick:function(){
+        var b=this;
+        if(b.dataset.live==='1'){G.stopClassLine();return;}
+        b.dataset.live='1';b.textContent='Dừng lời giảng';
+        G.playClassLine('sfx/co-giao-am-cuoi.mp3','teacher',1,function(){b.dataset.live='';b.textContent='Nghe cô giảng';});
+      }},'Nghe cô giảng'):null,
       G.el('p.gram-b', G.el('b', 'Vì sao quan trọng: '), s.why),
       G.el('p.gram-b', G.el('b', 'Cách làm: '), s.how),
       G.el('div.snd-pairs', pairs)

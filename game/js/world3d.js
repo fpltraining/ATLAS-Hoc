@@ -100,13 +100,15 @@ var G = window.G || (window.G = {});
     if (!bikeEl) return;
     var on = !!(show && G.R3.bikeOn()), key = (show ? 1 : 0) + (on ? 2 : 0);
     var ride=show&&G.personalVehicle&&G.personalVehicle(),car=ride&&ride[1]==='car';
+    var boarding=show&&G.R3.boarding();
+    bikeEl.disabled=pushEl.disabled=!!boarding;
     var far=show&&!on&&G.R3.farVehicle(),push=on&&G.R3.pushing();
     key+='-'+(ride?ride[2]:'base')+'-'+far+'-'+push;
     if (bikeEl._k === key) return;
     bikeEl._k = key;
     bikeEl.style.display = show ? 'flex' : 'none';
     bikeEl.classList.toggle('on', on);
-    bikeEl.firstChild.style.display=car?'none':'';
+    bikeEl.classList.toggle('is-car',!!car);
     document.documentElement.classList.toggle('walking-cycle',!!on&&!car);
     pushEl.hidden=!on||!!car;
     pushEl.textContent=push?'Đạp xe':'Dắt xe';
@@ -1364,7 +1366,7 @@ var G = window.G || (window.G = {});
   }
   W3.show = function (on) {
     W3.active = !!on;
-    if (!on && R3ON && G.R3.bikeOn()) G.R3.setBike(false);   // rời bản đồ: xuống xe đạp, đi bộ lại tốc độ thường
+    if (!on && R3ON && G.R3.bikeOn()) G.R3.leaveVehicle();   // rời bản đồ: xuống xe đạp, đi bộ lại tốc độ thường
     var c = document.getElementById('world3d'), s = document.getElementById('sky3d'), gl = document.getElementById('glare3d'), tl = document.getElementById('tilt3d');
     if (c) c.style.display = on ? 'block' : 'none';
     if (s) s.style.display = on ? 'block' : 'none';

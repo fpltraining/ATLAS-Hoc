@@ -1424,6 +1424,14 @@ var G = window.G || (window.G = {});
         head.scale.x*=.966;
       }
       c.head=head;
+      c.eyes=[];
+      ['leftEye','rightEye'].forEach(function(name){
+        var eye=v.humanoid.getBoneNode(name);
+        if(!eye)return;
+        var bone=k.to(eye);
+        bone.scale.y*=.94;
+        c.eyes.push({node:bone,base:bone.quaternion.clone()});
+      });
       c.phase=Math.random()*6.283;
       c.tempo=.95+.09*Math.random();
       c.motion=0;
@@ -1457,6 +1465,7 @@ var G = window.G || (window.G = {});
           if(/EYE_Close$/.test(n))part.lid=keys[n];
           if(/MTH_A$/.test(n))part.lip=keys[n];
           if(/MTH_I$/.test(n))part.wide=keys[n];
+          if(/MTH_U$/.test(n))part.round=keys[n];
           if(/ALL_Joy$/.test(n))part.smile=keys[n];
         });
         if(part.lid===undefined)return;
@@ -1478,15 +1487,29 @@ var G = window.G || (window.G = {});
     c.blinkT-=dt;
     var lid=Math.min(1,Math.max(0,1.25-Math.abs(c.blinkT+.081)/.082));
     if(c.blinkT<-.19)c.blinkT=2.3+Math.random()*3.6;
-    var t=c.phase,soft=1-Math.exp(-dt*13);
-    var syllable=talking&&Math.sin(t*2.74)>-.47?.18+.115*Math.sin(t*20)+.07*Math.sin(t*31):0;
-    c.voice=(c.voice||0)*(1-soft)+Math.max(0,syllable)*soft;
+    // Small, independent eye fixations, with a pause during each blink.
+    var follow=1-Math.exp(-dt*16);
+    c.fixTime=(c.fixTime||0)-dt;
+    if(c.fixTime<=0&&lid<.2){
+      c.fixTime=.65+Math.random()*2.4;
+      c.aimX=(Math.random()-.5)*.087;
+      c.aimY=(Math.random()-.5)*.04;
+    }
+    c.eyeX=(c.eyeX||0)*(1-follow)+((c.aimX||0)+(c.look||0)*.19)*follow;
+    c.eyeY=(c.eyeY||0)*(1-follow)+((c.aimY||0)+(c.reading||0))*follow;
+    for(var ei=0;ei<c.eyes.length;ei++){
+      var eye=c.eyes[ei];eye.node.quaternion.copy(eye.base);
+      eye.node.rotateY(c.eyeX);eye.node.rotateX(c.eyeY);
+    }
+    var soft=1-Math.exp(-dt*22),mouth=G.classSpeech&&G.classSpeech(c.speaker);
+    c.voice=mouth?(c.voice||0)*(1-soft)+mouth.a*soft:0;
     c.warm=(c.warm||0)*(1-soft)+(smiling?.13:0)*soft;
     for(var j=0;j<c.features.length;j++){
       var f=c.features[j],weights=f.mesh.morphTargetInfluences;
       weights[f.lid]=lid;
       if(f.lip!==undefined)weights[f.lip]=c.voice;
-      if(f.wide!==undefined)weights[f.wide]=c.voice*(.36+.31*Math.sin(t*13));
+      if(f.wide!==undefined)weights[f.wide]=mouth?mouth.i:0;
+      if(f.round!==undefined)weights[f.round]=mouth?mouth.u:0;
       if(f.smile!==undefined&&!(c.L.av&&c.L.av.mat==='cuoi'))weights[f.smile]=c.warm;
     }
   }
@@ -1539,7 +1562,7 @@ var G = window.G || (window.G = {});
     if (!c.mix) return;
     var dx = c.x - FX, dz = c.z - FZ, d2 = dx * dx + dz * dz, near = c.me || d2 < NEAR2;
     // ngoài khung nhìn của camera thì không vẽ, không tính động tác (người VRoid tắt frustumCulled vì khung bao lưới da không đúng)
-    if(c.bike&&c.bike.car&&c.bike.ready){c.o.visible=false;return;}
+    if(c.bike&&c.bike.car&&c.bike.ready&&c.mount==null){c.o.visible=false;return;}
     c.o.visible = c.me || ((near || d2 < NEAR2 * 2.2) && inView(c.x, c.z));
     // bóng đổ chỉ cho người ở gần: mỗi người đổ bóng là vẽ thêm một lượt mọi lưới của người đó
     var sh = c.me || d2 < SHADOW2;
@@ -1570,7 +1593,8 @@ var G = window.G || (window.G = {});
         if (arm) arm.rotateZ((s ? 1 : -1) * lift * 0.55);
       }
     }
-    if(c.bike&&c.bike.mix&&c.bike.push)walkCycle(c,dt);
+    if(c.bike&&c.mount!=null&&(c.bike.ready||c.bike.mix))mounting(c);
+    else if(c.bike&&c.bike.mix&&c.bike.push)walkCycle(c,dt);
     else if (c.bike && c.bike.mix) { pedal(c, dt); seatFix(c); lean(c); feet(c); grip(c, 0); grip(c, 1); } else if (!(c.me && (G.jumpLift || G.jumpBend))) c.q0 = null;
     if (!near) return;
     c.g.updateMatrixWorld(true);
@@ -1677,6 +1701,7 @@ var G = window.G || (window.G = {});
     play(c,moving?'walk':'idle');
     if(c.acts.walk)c.acts.walk.timeScale=(me?1.24:.96)*c.tempo;
     c.mix.update(dt);
+    c.reading=sat&&raise<.1?.055*Math.max(0,Math.sin(c.phase*.88)):0;
     expression(c,dt,c.teaching||raise>.72,c.teaching||raise>.45||(!me&&!moving&&!sat&&Math.sin(c.phase*.81)>.48));
     if(!c.shadowSet && c.o.visible) {
       c.shadowSet=true;outline(c.o,false);
@@ -1966,6 +1991,7 @@ var G = window.G || (window.G = {});
   };
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   R3.drawPlayer = function (c, px, pz, moving, edir, dt, hidden) {
+    if(c.board)advanceBoard(c,dt);
     var dx = px - c.x, dz = pz - c.z, dd = Math.sqrt(dx * dx + dz * dz), v = dt > 0 ? dd / dt : 0;
     c.sp += (Math.min(v, 5) - c.sp) * (1 - Math.exp(-dt * 12));
     if (moving && dd > 1e-4) c.want = Math.atan2(dx, dz);
@@ -1979,7 +2005,7 @@ var G = window.G || (window.G = {});
     c.blob.scale.copy(c.shadowSize).multiplyScalar(1 - lift * 0.35);
     c.g.visible = c.blob.visible = !hidden;
     if (c.mix) {   // tốc độ đi khớp bước chân: đi bộ ~1,1 đơn vị/giây, chạy bộ ~2,3, chạy nhanh ~3,6
-      var k = c.bike && !c.bike.push ? 'drive' : !moving ? 'idle' : c.sp > (c.act === 'run' ? 2.9 : 3.2) ? 'run' : c.sp > (c.act === 'walk' ? 1.9 : 1.65) ? 'jog' : 'walk';
+      var k = c.bike && !c.bike.push && (c.mount==null||c.mount>.56) ? 'drive' : !moving ? 'idle' : c.sp > (c.act === 'run' ? 2.9 : 3.2) ? 'run' : c.sp > (c.act === 'walk' ? 1.9 : 1.65) ? 'jog' : 'walk';
       play(c, k);
       if (c.bike && c.acts.drive) { c.acts.drive.timeScale = 0.4; if (c.bike.act) c.bike.act.timeScale = c.sp * BIKE.spin; }
       if (moving && c.acts[k]) c.acts[k].timeScale = Math.max(0.7, Math.min(1.4, c.sp / (k === 'run' ? 3.6 : k === 'jog' ? 2.3 : 1.1)));
@@ -1993,6 +2019,97 @@ var G = window.G || (window.G = {});
      hy, hz: khớp hông người ngay trên giữa yên (seatFix); gx, gy, gz: giữa tay nắm (grip, lòng bàn tay đặt vào đây);
      fx, fy, fz: cổ chân so với trục bàn đạp (feet) */
   var ME = null, BIKE = R3.BIKE = { k: 2.1, len: 1.46, hy: 0.86, hz: -0.22, gx: 0.3, gy: 0.92, gz: 0.255, fx: 0.15, fy: 0.07, fz: -0.05, spin: 0.62, col: 0x4f9a8c };
+  function easeRide(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
+  function board(c,exit,push){
+    var b=c.bike;
+    if(!b)return;
+    c.board={time:0,exit:exit,push:push,span:b.car?1.55:1.15};
+    c.mount=exit?1:0;
+    if(!exit)b.push=false;
+    c.leanOk=0;
+  }
+  R3.boarding=function(){return !!(ME&&ME.board);};
+  function advanceBoard(c,dt){
+    var action=c.board,b=c.bike;
+    if(!action||!b)return;
+    if(!b.ready&&!b.mix){
+      action.wait=(action.wait||0)+dt;
+      if(action.wait>6){c.board=null;c.mount=null;setCycle(c,false);G.toast('Chưa tải được xe.');}
+      return;
+    }
+    action.time+=Math.min(dt,.1);
+    var p=Math.min(1,action.time/action.span);
+    c.mount=action.exit?1-p:p;
+    if(p<1)return;
+    c.board=null;c.mount=null;
+    c.o.position.set(0,0,0);b.h.position.set(0,0,0);
+    b.h.rotation.z=0;
+    if(b.door){b.door.rotation.y=0;b.door.visible=false;}
+    if(action.exit){
+      if(action.push){b.push=true;b.h.position.set(.52,0,-.13);G.setBikeK(.62);}
+      else{parkVehicle(c);setCycle(c,false);}
+    }else G.setBikeK(b.speed);
+  }
+  function carDoor(b,body){
+    var bounds=new THREE.Box3().setFromObject(body),size=bounds.getSize(new THREE.Vector3());
+    var door=b.door=new THREE.Group();
+    b.h.add(door);door.position.set(-size.x*.452,0,.66);
+    function panel(y,z,w,h,d,color){
+      var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:color,roughness:.43}));
+      m.position.set(0,y,z);door.add(m);
+    }
+    var paint=0x46576b;
+    body.traverse(function(m){
+      if(m.isMesh&&m.name==='body'&&m.material.map){
+        var tex=m.material.map.image;
+        try{
+          var cv=document.createElement('canvas');cv.width=cv.height=1;
+          var brush=cv.getContext('2d');brush.drawImage(tex,0,0,1,1);
+          var d=brush.getImageData(0,0,1,1).data;
+          paint=(d[0]<<16)+(d[1]<<8)+d[2];
+        }catch(ignore){}
+      }
+    });
+    panel(.49,-.42,.045,.44,.84,paint);
+    panel(.855,-.42,.028,.29,.81,0x243746);
+    panel(1.012,-.42,.045,.03,.84,0x425775);
+    panel(.61,-.7,.085,.033,.15,0xd4dbe1);
+    door.visible=false;
+  }
+  function mounting(c){
+    var b=c.bike,t=c.mount,L=c.legs;
+    var move=easeRide((t-.16)/.68),arc=Math.sin(move*Math.PI);
+    if(!c.q0)c.q0=L.map(function(){return new THREE.Quaternion();});
+    L.forEach(function(j,i){if(j)c.q0[i].copy(j.quaternion);});
+    if(b.car){
+      var swing=easeRide(t/.31)*easeRide((1-t)/.31);
+      if(b.door){b.door.visible=swing>.01;b.door.rotation.y=swing*1.05;}
+      b.h.position.x=1.38*(1-move);
+      c.o.position.set(-.43*arc,-.24*move,.09*arc);
+      L[6].rotateX(-.45*arc);L[14].rotateY(-.44*arc);
+      L[0].rotateX(.56*arc);L[1].rotateX(-.82*arc);
+      L[11].rotateZ(-.64*swing);L[12].rotateX(-.38*swing);
+      c.o.visible=t<.65;
+      return;
+    }
+    b.h.position.set(.52*(1-move),0,-.13*(1-move));
+    b.h.rotation.z=.095*arc;
+    c.o.position.set(0,0,0);
+    L[6].rotateX(-.26*arc);L[14].rotateY(.21*arc);
+    c.g.updateMatrixWorld(true);
+    var hip=c.g.worldToLocal(L[7].getWorldPosition(new THREE.Vector3()));
+    c.o.position.set(-hip.x*move,(BIKE.hy-hip.y)*move+.063*arc,(BIKE.hz-hip.z)*move);
+    c.g.updateMatrixWorld(true);
+    var right=c.g.worldToLocal(L[2].getWorldPosition(new THREE.Vector3())).x>0?1:0;
+    for(var i=0;i<2;i++){
+      var sign=i===right?1:-1,j=i*2;
+      var toe=new THREE.Vector3(sign*(.116+.045*move)+(i===right?.45*arc:0),.074+.174*move+(i===right?.67*arc:0),.03-.12*move-(i===right?.38*arc:0));
+      ik(c,L[j],L[j+1],L[4+i],c.g.localToWorld(toe),.36*sign,.35,1);
+      var arm=8+i*3,hand=new THREE.Vector3(b.h.position.x+sign*BIKE.gx,BIKE.gy,BIKE.gz+b.h.position.z);
+      var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(c.g.localToWorld(hand),easeRide(t/.32));
+      ik(c,L[arm],L[arm+1],L[arm+2],wrist,.45*sign,-1,-.4);
+    }
+  }
   R3.bikeOn = function () { return !!(ME && ME.bike); };
   // Keep the actual mesh in the scene between dismount and collection.
   var garage={},lot=null,selectedKey;
@@ -2020,12 +2137,7 @@ var G = window.G || (window.G = {});
   R3.pushing=function(){return !!(ME&&ME.bike&&ME.bike.push);};
   R3.pushCycle=function(){
     if(!ME||!ME.bike||ME.bike.car)return;
-    var b=ME.bike;
-    b.push=!b.push;
-    b.h.position.set(b.push?.52:0,0,b.push?-.13:0);
-    ME.o.position.set(0,0,0);
-    ME.leanOk=0;
-    G.setBikeK(b.push?.62:b.speed);
+    if(!ME.board)board(ME,!ME.bike.push,true);
   };
   function parkVehicle(c){
     var b=c.bike;
@@ -2049,18 +2161,26 @@ var G = window.G || (window.G = {});
     b.h.position.set(x,.016,z);b.h.rotation.set(0,yaw,b.car?0:-.095);
     garage[name]={bk:b,x:x,z:z};
   }
+  R3.leaveVehicle=function(){
+    if(!ME||!ME.bike)return;
+    var b=ME.bike;
+    ME.board=null;ME.mount=null;
+    if(b.door){b.door.visible=false;b.door.rotation.y=0;}
+    if(b.mix||b.ready)parkVehicle(ME);
+    setCycle(ME,false);
+  };
   R3.setBike = function (on) {
-    if(!ME||!ME.o||!!ME.bike===!!on)return;
-    if(!on){parkVehicle(ME);setCycle(ME,false);return;}
+    if(!ME||!ME.o||ME.board||!!ME.bike===!!on||G.jumpLift||G.jumpBend)return;
+    if(!on){if(ME.bike.push){parkVehicle(ME);setCycle(ME,false);}else board(ME,true,false);return;}
     var key=vehicleKey(),park=garage[key];
-    if(!park){setCycle(ME,true);return;}
+    if(!park){setCycle(ME,true);board(ME,false,false);return;}
     if(R3.farVehicle()){
       G.navTo(R3.parkedPlace(),true);return;
     }
     delete garage[key];
     var bk=ME.bike=park.bk;
     bk.h.visible=true;bk.h.position.set(0,0,0);bk.h.rotation.set(0,0,0);
-    ME.g.add(bk.h);G.setBikeK(bk.speed);
+    ME.g.add(bk.h);board(ME,false,false);
   };
   function walkCycle(c,dt){
     var b=c.bike,L=c.legs;
@@ -2126,7 +2246,7 @@ var G = window.G || (window.G = {});
       return;
     }
     var bk = ME.bike = { h: new THREE.Group() };
-    var model=ME.me && G.personalVehicle && G.personalVehicle();
+    var model=ME.carModel||ME.me && G.personalVehicle && G.personalVehicle();
     bk.speed=model?model[6]:BIKE.k;
     if(ME.me)bk.key=vehicleKey();
     ME.g.add(bk.h);
@@ -2135,11 +2255,11 @@ var G = window.G || (window.G = {});
       glb('c/'+model[2]+'.glb',function(body){
         if(ME.bike!==bk)return;
         prep(body);fit(body,{w:model[2]==='van'?3.5:3.12});
-        bk.h.add(body);bk.ready=true;G.setBikeK(model[6]);
+        carDoor(bk,body);bk.h.add(body);bk.ready=true;
       });
       return;
     }
-    if(ME.me)G.setBikeK(model?model[6]:BIKE.k);
+    if(ME.me)G.setBikeK(1);
     bikeModel(function (g) {
       if (ME.bike !== bk) return;
       var k = skClone(g.scene), o = k.o;
@@ -2524,6 +2644,7 @@ var G = window.G || (window.G = {});
         decor(px,.35,pz+.25,.05,.7,.05,0x54636d);
         decor(px,.7,pz,.05,.05,.54,0x54636d);
         h.stand={g:new THREE.Group(),o:new THREE.Group()};
+        if(h.plot===6)h.stand.carModel=['','car','sedan'];
         A.SC.add(h.stand.g);setCycle(h.stand,true);
       }
       var duration=0;
@@ -2553,16 +2674,27 @@ var G = window.G || (window.G = {});
         if(idle){
           if(c&&c.bike){
             h.stand.g.add(c.bike.h);c.bike.h.position.set(0,0,0);
+            if(c.bike.door)c.bike.door.visible=false;
+            c.bike.h.rotation.z=0;c.mount=null;
             c.bike=null;c.leanOk=0;if(c.o)c.o.position.set(0,0,0);
           }
           h.stand.g.position.set(park.x+(home?-.52:.39),.018,park.z);
-          h.stand.g.rotation.set(0,home?Math.PI:0,-.085);
+          h.stand.g.rotation.set(0,home?Math.PI:0,h.stand.carModel?0:-.085);
         }
       }
       if(at<0||at>h.duration)return;
       var j=1;
       while(j<h.path.length-1&&at>h.path[j].time)j++;
       var a=h.path[j-1],b=h.path[j],k=(at-a.time)/(b.time-a.time);
+      var stepOn=null;
+      if(h.stand&&b.push){
+        var car=!!h.stand.carModel,first=j===2,edge=car?first:!first;
+        var portion=Math.min(.78,(car?1.55:1.15)/(b.time-a.time));
+        var q=edge?k:1-k;
+        if(q<portion)stepOn=car?q/portion:1-q/portion;
+        q=Math.max(0,(q-portion)/(1-portion));
+        k=edge?q:1-q;
+      }
       var x=a.x+(b.x-a.x)*k,z=a.z+(b.z-a.z)*k;
       if(Math.hypot(x-FX,z-FZ)>42)return;
       // Hold one passing side until clear, then ease back into the lane.
@@ -2588,9 +2720,14 @@ var G = window.G || (window.G = {});
         }
       }
       if(c.bike){
-        c.bike.push=b.push;
-        c.bike.h.position.set(b.push?.52:0,0,b.push?-.13:0);
-        if(b.push&&c.o)c.o.position.set(0,0,0);
+        c.mount=stepOn;
+        c.bike.push=!!b.push&&!c.bike.car&&stepOn==null;
+        if(stepOn==null){
+          c.bike.h.position.set(c.bike.push?.52:0,0,c.bike.push?-.13:0);
+          c.bike.h.rotation.z=0;
+          if(c.bike.door)c.bike.door.visible=false;
+          if(c.bike.push&&c.o)c.o.position.set(0,0,0);
+        }
       }
       R3.drawPlayer(c,x,z,true,null,dt,false);
       peds.push(c);

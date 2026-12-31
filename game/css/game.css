@@ -2321,3 +2321,27 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
  .hp-friends .hp-list{overflow:visible}
  .hp-invite{padding:9px 12px;margin:6px 0}
 }
+
+/* Classroom and travel controls */
+.h-class-speech{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(122px + env(safe-area-inset-top));z-index:6;padding:10px 14px;background:#164f50;color:white;border:1px solid #b7e6d6;border-radius:13px;min-height:40px;font:700 13px "Be Vietnam Pro",sans-serif}
+.h-class-speech.h-vi{top:calc(170px + env(safe-area-inset-top))}
+.h-class-speech[hidden]{display:none}
+.vi-coach{background:#a9edda!important;color:#103238!important;margin:12px auto}
+@media(max-height:500px) and (orientation:landscape){
+ .h-class-speech,.h-class-speech.h-vi{right:auto;left:12px;top:calc(121px + env(safe-area-inset-top));font-size:11px;padding:6px;min-height:34px}
+ .h-class-speech.h-vi{left:95px}
+}
+@media(max-width:799px) and (orientation:portrait){
+ .h-class-speech{top:calc(169px + env(safe-area-inset-top))}
+ .h-class-speech.h-vi{top:calc(216px + env(safe-area-inset-top))}
+}
+#hud-home .ic3,.q-pin .ic3,.hq-chest .ic3,#bike3d .ic3,#bike3d.is-car .ic3,.snd-pairs .btn .ic3{display:none!important}
+#hud-home::before,.q-pin::before,.hq-chest::before,#bike3d::before,#bike3d.is-car::before,.snd-pairs .btn::before{content:'';display:inline-block;vertical-align:middle;width:23px;height:23px;background:currentColor;flex:none}
+#hud-home::before,.hq-chest::before{color:#f4e7c7;width:27px;height:27px}
+.q-pin::before{color:#faa467;width:18px;height:18px}
+#hud-home::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'/%3E%3C/svg%3E") center/contain no-repeat}
+.q-pin::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'/%3E%3C/svg%3E") center/contain no-repeat}
+.hq-chest::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5H5v16h14V5h-3M9 3h6v4H9zM8 13l3 3 5-6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5H5v16h14V5h-3M9 3h6v4H9zM8 13l3 3 5-6'/%3E%3C/svg%3E") center/contain no-repeat}
+#bike3d::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M23 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M4.5 16l4-8h8l-5 8h-7M11.5 16 7 5H5M14 4h2l3.5 12'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M23 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M4.5 16l4-8h8l-5 8h-7M11.5 16 7 5H5M14 4h2l3.5 12'/%3E%3C/svg%3E") center/contain no-repeat}
+#bike3d.is-car::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l3-6h12l3 6v7H3zM4 11h16M6 14h2m8 0h2M5 18v2m14-2v2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l3-6h12l3 6v7H3zM4 11h16M6 14h2m8 0h2M5 18v2m14-2v2'/%3E%3C/svg%3E") center/contain no-repeat}
+.snd-pairs .btn::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12'/%3E%3C/svg%3E") center/contain no-repeat}

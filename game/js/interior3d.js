@@ -162,7 +162,7 @@ var G = window.G || (window.G = {});
   }
   var skyLight,sunLight,homeLights=[];
   function interiorTime(sc,now){
-    var hour=G.schoolClock(now).hour,home=sc.venue==='flat'||sc.venue==='dorm';
+    var hour=sc.kind==='classroom'?10:G.schoolClock(now).hour,home=sc.venue==='flat'||sc.venue==='dorm';
     var night=Math.max(0,Math.min(1,hour<12?(7-hour)/2.25:(hour-17)/2.25));
     var dawn=Math.max(0,1-Math.abs(hour-6)/1.5);
     var sunset=Math.max(0,1-Math.abs(hour-17.8)/1.45);
@@ -811,6 +811,7 @@ var G = window.G || (window.G = {});
       c=cast[id]=G.R3.student(look||id,Math.max(0,idx)); scene.add(c.g);
     }
     if(id==='me' && c.outfit===undefined)c.outfit=JSON.stringify(G.S.ngoai);
+    c.speaker=/-0$/.test(id)&&id.indexOf('roster-')===0?'teacher':id;
     c.teaching=idx===-1;
     c.attention=0;
     if(c.teaching){
@@ -826,7 +827,13 @@ var G = window.G || (window.G = {});
   }
   // One clock across both sides of a classroom door. No changes to lesson progress.
   var periodLabel,lastPeriod,asking=-1,viewButton,portrait='',subjects=[];
+  var talkButton,teachButton,seatCursor=0;
+  function stopPortrait(){
+    if(teachButton){if(teachButton.dataset.live==='1')G.stopClassLine();teachButton.hidden=true;}
+    if(talkButton){if(talkButton.dataset.active==='1'&&G.stopClassLine)G.stopClassLine();talkButton.hidden=true;}
+  }
   function closeView(){
+    stopPortrait();
     portrait='';
     if(viewButton)viewButton.textContent='Cận cảnh';
   }
@@ -836,13 +843,38 @@ var G = window.G || (window.G = {});
       viewButton.className='h-class-camera';viewButton.textContent='Cận cảnh';
       viewButton.title="Đổi góc nhìn trong lớp. Di chuyển để trở về toàn cảnh.";
       viewButton.onclick=function(){
+        stopPortrait();
         var next=subjects.indexOf(portrait)+1;
         if(next>=subjects.length){closeView();return;}
+        if(/-0$/.test(portrait))seatCursor=(seatCursor+1)%6;
         portrait=subjects[next];
         viewButton.textContent=next===subjects.length-1?'Toàn cảnh':next===0&&subjects.length>2?'Sinh viên':'Nhân vật';
         viewButton.blur();
       };
       canvas.parentNode.appendChild(viewButton);
+      talkButton=document.createElement('button');talkButton.type='button';talkButton.hidden=true;
+      talkButton.className='h-class-speech';talkButton.textContent='Nghe mẫu';
+      talkButton.onclick=function(){
+        if(talkButton.dataset.active==='1'){G.stopClassLine();return;}
+        var lang=G.lang(),source=G.LIFE[lang==='zh'?'zh-school':'en-gate'].talks[0].turns[0];
+        var line=/-0$/.test(portrait)?source.npc:source.ok;
+        var url=G.audioUrl(line,lang);
+        if(!url){G.toast('Chưa tải được giọng đọc.');return;}
+        talkButton.dataset.active='1';talkButton.textContent='Dừng';
+        G.playClassLine(url,cast[portrait].speaker,1,function(){talkButton.dataset.active='';talkButton.textContent='Nghe mẫu';});
+      };
+      canvas.parentNode.appendChild(talkButton);
+      teachButton=document.createElement('button');teachButton.type='button';teachButton.hidden=true;
+      teachButton.className='h-class-speech h-vi';teachButton.textContent='Nghe cô giảng';
+      teachButton.onclick=function(){
+        if(teachButton.dataset.live==='1'){G.stopClassLine();return;}
+        G.stopClassLine();
+        teachButton.dataset.live='1';teachButton.textContent='Dừng lời giảng';
+        G.playClassLine('sfx/co-giao-am-cuoi.mp3','teacher',1,function(){
+          teachButton.dataset.live='';teachButton.textContent='Nghe cô giảng';
+        });
+      };
+      canvas.parentNode.appendChild(teachButton);
     }
     viewButton.hidden=s.sc.kind!=='classroom';
     if(viewButton.hidden||s.p.moving){if(portrait)closeView();return;}
@@ -852,13 +884,15 @@ var G = window.G || (window.G = {});
       var c=cast[id];
       if(!c.g.visible||!c.head||!c.o.visible||id.indexOf('roster-')!==0)return;
       if(/-0$/.test(id))teacher=id;
-      else if(!pupil||id.slice(-2)==='-1')pupil=id;
+      else if(!pupil||id===portrait||pupil!==portrait&&id.slice(-2)==='-'+(seatCursor+1))pupil=id;
     });
     if(teacher)subjects.push(teacher);
     if(pupil)subjects.push(pupil);
     if(cast.me.head)subjects.push('me');
     if(!portrait)return;
     if(subjects.indexOf(portrait)<0){closeView();return;}
+    talkButton.hidden=portrait==='me';
+    teachButton.hidden=portrait!==teacher||s.room!=='en-n1';
     var subject=cast[portrait],angle=portrait===teacher?-.18:subject.yaw-.21;
     var distance=(portrait===teacher?1.12:1.05)*wide;
     var neck=subject.legs[15].getWorldPosition(new T.Vector3());
@@ -892,6 +926,9 @@ var G = window.G || (window.G = {});
   }
   function schoolDay(s,now,dt,busy) {
     var clock=G.schoolClock(now),t=clock.t,cycle=clock.day;
+    // An active classroom belongs to the learner, not the accelerated street clock.
+    var inClass=s.sc.kind==='classroom';
+    if(inClass)t=36;
     var phase=t<34?0:t<78?1:t<120?2:t<190?3:4;
     var lunch=t>=38&&t<73;
     var sec=Math.ceil((lunch?73:t>=34&&t<38?38:[34,78,120,190,240][phase])-t);
@@ -902,8 +939,9 @@ var G = window.G || (window.G = {});
     }
     periodLabel.hidden=false;
     var label=['Đến lớp','Giờ học','Tan học','Nghỉ tối','Sáng · Đến trường','Nghỉ trưa'][phase]+' · '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
+    if(inClass)label='Đang học';
     if(periodLabel.textContent!==label)periodLabel.textContent=label;
-    if(lastPeriod!=null && phase!==lastPeriod && (phase===1||phase===2||phase===5) && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
+    if(!inClass&&lastPeriod!=null && phase!==lastPeriod && (phase===1||phase===2||phase===5) && G.sfxFile)G.sfxFile('sfx_school_bell',.2);
     lastPeriod=phase;
     var lift={door:0},floor=+s.floor||1, seats=G.SEATS.classroom_en;
     if(s.sc.venue==='canteen'){diners(s,t,dt);return lift;}

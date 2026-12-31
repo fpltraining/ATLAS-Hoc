@@ -54,8 +54,9 @@ var G = window.G || (window.G = {});
 
   /* tắt giọng mẫu đang phát (trước khi bật micro, để micro không thu lại tiếng loa) */
   /* sau khi dùng micro, iPad chuyển âm thanh sang chế độ gọi (nhỏ hơn): tạo lại trình phát để về âm lượng thường */
-  G.audioReset = function () { try { player.pause(); } catch (e) { /* bỏ qua */ } player = new Audio(); player.preload = 'auto'; if (ctx && ctx.state === 'running' && ctx.suspend) { ctx.suspend().then(function () { ctx.resume(); }); } };
+  G.audioReset = function () { clearLine();try { player.pause(); } catch (e) { /* bỏ qua */ } player = new Audio(); player.preload = 'auto'; if (ctx && ctx.state === 'running' && ctx.suspend) { ctx.suspend().then(function () { ctx.resume(); }); } };
   G.hush = function () {
+    clearLine();
     try { player.pause(); } catch (e) { /* bỏ qua */ }
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e2) { /* bỏ qua */ }
   };
@@ -90,7 +91,8 @@ var G = window.G || (window.G = {});
     kw.hosts.forEach(function (h) { h.classList.remove('kw-on'); var s = h._kw || []; for (var i = 0; i < s.length; i++) s[i].className = 'kw'; });
     kw = null;
   }
-  function kwStart(text, slow, viaPlayer) {
+  function kwStart(text, slow, viaPlayer, track) {
+    track=track||player;
     kwStop();
     if (!text || (G.calm && G.calm())) return;
     var hosts = [], all = document.querySelectorAll('.en, .wbig, .wex > div:first-child, .rd-line > span, [data-say]');
@@ -101,23 +103,79 @@ var G = window.G || (window.G = {});
     var est = (tot * (typeof slow === 'number' ? 62 / slow : slow ? 95 : 62)) + 300, t0 = Date.now();
     hosts.forEach(function (h) { h.classList.add('kw-on'); });
     kw = { hosts: hosts, t: setInterval(function () {
-      var f, d = viaPlayer && player.duration;
-      if (viaPlayer && d && isFinite(d)) f = player.ended ? 1 : player.currentTime / d; else f = (Date.now() - t0) / est;
+      var f, d = viaPlayer && track.duration;
+      if (viaPlayer && d && isFinite(d)) f = track.ended ? 1 : track.currentTime / d; else f = (Date.now() - t0) / est;
       var at = f * tot, k;
       lists.forEach(function (sp) { for (k = 0; k < sp.length; k++) sp[k].className = 'kw' + (w[k] <= at ? ' lit' : (k === 0 || w[k - 1] <= at) ? ' lit cur' : ''); });
-      if (f >= 1 || (viaPlayer && player.paused && Date.now() - t0 > 400)) kwStop();
+      if (f >= 1 || (viaPlayer && track.paused && Date.now() - t0 > 400)) kwStop();
     }, 60) };
   }
-  G.say = function (text, lang, slow) {
+  // Analyse only local classroom speech. The analyser never sees the microphone,
+  // background music or sound effects. Leave the ordinary audio player untouched.
+  var lessonAudio, meter, samples, bins, speaker='', lineId=0, finished;
+  function clearLine(){
+    if(lessonAudio)lessonAudio.pause();
+    speaker='';lineId++;
+    var cb=finished;finished=null;if(cb)cb();
+  }
+  G.stopClassLine=clearLine;
+  G.classSpeech=function(id){
+    if(!id||id!==speaker||!meter||lessonAudio.paused||lessonAudio.ended||lessonAudio.readyState<2)return null;
+    meter.getByteTimeDomainData(samples);
+    var power=0,i;
+    for(i=0;i<samples.length;i++){
+      var v=(samples[i]-128)/128;power+=v*v;
+    }
+    var open=Math.min(.68,Math.max(0,Math.sqrt(power/samples.length)-.007)*4.8);
+    if(!open)return null;
+    meter.getByteFrequencyData(bins);
+    var low=0,mid=0,unit=ctx.sampleRate/meter.fftSize;
+    for(i=1;i<bins.length&&i*unit<3500;i++){
+      if(i*unit<850)low+=bins[i];else mid+=bins[i];
+    }
+    var bright=mid/(mid+low*2+1);
+    return {a:open*(1-bright*.54),i:open*bright,u:open*Math.max(0,.48-bright)};
+  };
+  G.playClassLine=function(url,id,rate,done){
+    if(!url)return false;
+    G.hush();
+    var token=lineId;
+    if(!lessonAudio){
+      lessonAudio=new Audio();
+      try{
+        var context=ac();
+        if(context&&context.createMediaElementSource){
+          var node=context.createMediaElementSource(lessonAudio);
+          node.connect(context.destination);
+          meter=context.createAnalyser();meter.fftSize=1024;meter.smoothingTimeConstant=.32;
+          samples=new Uint8Array(meter.fftSize);bins=new Uint8Array(meter.frequencyBinCount);node.connect(meter);
+        }
+      }catch(ignore){meter=null;}
+    }
+    if(ctx&&ctx.state==='suspended')ac();
+    speaker=id;finished=done;
+    function stop(){if(token===lineId)clearLine();}
+    lessonAudio.onended=stop;lessonAudio.onerror=stop;
+    lessonAudio.src=url;lessonAudio.playbackRate=rate||1;
+    var run=lessonAudio.play();if(run&&run.catch)run.catch(stop);
+    return true;
+  };
+  G.say = function (text, lang, slow, sequence) {
+    clearLine();
     lang = lang || 'en';
     if (!slow && G.S && G.S.caiDat && G.S.caiDat.tocDo && G.S.caiDat.tocDo !== 1) slow = G.S.caiDat.tocDo;   // tốc độ chung (Cài đặt)
     // danh sách giọng AI chưa tải xong: chờ một chút thay vì đọc bằng giọng máy (to nhỏ khác nhau)
-    if (!index && (G._sayWait = (G._sayWait || 0) + 1) < 15) { setTimeout(function () { G.say(text, lang, slow); }, 200); return; }
+    if (!index && (G._sayWait = (G._sayWait || 0) + 1) < 15) { setTimeout(function () { G.say(text, lang, slow, sequence); }, 200); return; }
     G._sayWait = 0;
     player.volume = 1;
     var url = G.audioUrl(text, lang);
     if (url) {
       var rate = typeof slow === 'number' ? slow : slow ? 0.7 : 1;   // slow: true = chậm 70%, hoặc một tốc độ cụ thể (0,7 … 1,2)
+      if(!sequence&&G.navScene&&/^classroom_/.test(G.navScene())&&!G.AUDIO_BASE&&ctx&&ctx.state==='running'){
+        G.playClassLine(url,'teacher',rate,kwStop);
+        kwStart(text,slow,true,lessonAudio);
+        return;
+      }
       player.src = url;
       try {
         player.preservesPitch = true; player.webkitPreservesPitch = true; player.mozPreservesPitch = true;
@@ -143,7 +201,7 @@ var G = window.G || (window.G = {});
       if (i >= texts.length) { stopped = true; if (onDone) onDone(); return; }
       if (onLine) onLine(i);
       var t = texts[i], rate = typeof slow === 'number' ? slow : slow ? 0.7 : 1;
-      G.say(t, lang, slow);
+      G.say(t, lang, slow, true);
       p = player;
       p.onended = function () { p.onended = null; clearTimeout(tm); tm = setTimeout(next, 450); };
       tm = setTimeout(next, (t.length * 75 / rate) * 1.8 + 2500);   // dự phòng khi không có sự kiện kết thúc (giọng máy)
