@@ -34,8 +34,16 @@ var G = window.G || (window.G = {});
   var maTone = { '妈': 1, '麻': 2, '马': 3, '骂': 4 };
   // The published pack contains only files successfully rendered. A local
   // preview can additionally request the current lesson from its build queue.
+  var english = {}, pendingEnglish = {};
+  if(window.fetch)fetch('sfx/english/index.json?v=203').then(function(res){
+    return res.ok ? res.json() : null;
+  }).then(function(pack){
+    if(!pack)return;
+    english=pack.ready||{};
+    if(location.hostname==='127.0.0.1')pendingEnglish=pack.pending||{};
+  }).catch(function(){});
   var mandarin = {}, onDemand = {};
-  if(window.fetch)fetch('sfx/mandarin/index.json?v=202').then(function(res){
+  if(window.fetch)fetch('sfx/mandarin/index.json?v=203').then(function(res){
     return res.ok ? res.json() : null;
   }).then(function(pack){
     if(!pack)return;
@@ -47,9 +55,13 @@ var G = window.G || (window.G = {});
       return 'sfx/mandarin/ma' + maTone[text] + '.mp3';
     }
     var k = G.audioKey(lang, text);
+    if(lang==='en'){
+      if(english[k]||(!preload&&pendingEnglish[k]))return 'sfx/english/'+k+'.mp3?v=203';
+      if(preload&&pendingEnglish[k])return null;
+    }
     if(lang==='zh'){
       var id=text==='子'&&G.isZiSuffix&&G.isZiSuffix()?'zi5':k;
-      if(mandarin[id]||(!preload&&onDemand[id]))return 'sfx/mandarin/'+id+'.mp3?v=202';
+      if(mandarin[id]||(!preload&&onDemand[id]))return 'sfx/mandarin/'+id+'.mp3?v=203';
       if(preload&&onDemand[id])return null;
     }
     if (!index || !index[lang]) return null;

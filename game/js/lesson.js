@@ -151,6 +151,36 @@ var G = window.G || (window.G = {});
       G.el('small', done + ' / ' + total + (R.group ? ' buổi đã qua' : ' bước đã xong')));
   }
   // The chart and playback share both their text and their native audio keys.
+  // 4 x 4 atlases. Keep visual hints out of scored questions.
+  var lessonPictures = [
+    'car 汽车 轿车','cart 购物车','bar 吧台','bark 树皮',
+    'ship 轮船','sheep 绵羊','book 书 书本','books',
+    'dog 狗 小狗','dogs','rice 米饭','bus 公交车 公共汽车',
+    'apple 苹果','banana 香蕉','water 水 白开水','coffee 咖啡',
+    'see 看见','seat 座位','blue 蓝色','blood 血 血液',
+    'no','note 便条','play 玩','plate 盘子',
+    'mother mom mum 妈 妈妈 母亲','麻','horse 马','骂',
+    'teacher 老师 教师','student 学生','university 大学','house 房子',
+    'in 里面 里边','on 上面','under 下面','over above 上方',
+    'between 中间','behind 后面','in_front_of 前面','next_to beside 旁边',
+    'full 满','empty 空的','closed 关着','open 开着','clean 干净','dirty 脏','hot 热','cold 冷'
+  ];
+  var pictureMeanings = ['ô tô','xe đẩy','quầy bar','vỏ cây','tàu thủy','cừu','một cuốn sách','nhiều cuốn sách',
+    'một con chó','nhiều con chó','cơm','xe buýt','táo','chuối','nước','cà phê',
+    'nhìn thấy','chỗ ngồi','màu xanh dương','máu','không','mẩu ghi chú','chơi','đĩa'];
+  function pictureId(word) {
+    word=word.toLowerCase().replace(/ +/g,'_');
+    for(var i=0;i<lessonPictures.length;i++){
+      if(lessonPictures[i].split(' ').indexOf(word)!==-1)return i;
+    }
+    return -1;
+  }
+  function picture(i) {
+    if(i<0)return null;
+    var el=G.el('span.word-scene'+(i>=32?'.scene-three':i>=16?'.scene-two':''),{'aria-hidden':'true'});
+    el.style.backgroundPosition=(i%4*100/3)+'% '+(Math.floor(i%16/4)*100/3)+'%';
+    return el;
+  }
   function toneChart(parts, only) {
     var grid=G.el('div.tone-chart', {role:'group','aria-label':'Bốn thanh của âm ma khi đọc riêng'});
     var samples=[];
@@ -161,6 +191,7 @@ var G = window.G || (window.G = {});
       var it=R.items[i], label=it.py+' · '+meanings[i];
       var card=G.el('button.tone-unit',{type:'button','aria-label':label+'. '+text,
         onclick:function(){G.teach([explain,sample]);}},
+        picture(pictureId(it.zh)),
         G.el('span.tone-word',G.el('b',it.zh),G.el('span',it.py)),
         G.el('span.tone-meaning',meanings[i]),
         G.el('span.tone-line',{html:'<svg aria-hidden="true" viewBox="0 0 112 54"><path d="M8 8H104 M8 27H104 M8 46H104" stroke="currentColor" opacity=".18" stroke-dasharray="3 3"/><path class="tone-track" d="'+curves[i]+'" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round" pathLength="1"/></svg>'}),
@@ -244,6 +275,7 @@ var G = window.G || (window.G = {});
     body.appendChild(head(0, 'Thẻ ' + (i + 1) + '/' + R.items.length + ' · bấm loa để nghe, nói to theo'));
     body.appendChild(G.el('progress.h-cards', { max: R.items.length, value: i + 1, 'aria-label': 'Tiến độ thẻ' }));
     var card = G.el('div.wcard',
+      R.toneLines && i<4 ? null : picture(pictureId(T(it))),
       G.el('div.wbig', T(it), speakBtn(T(it))),
       pyEl(it.py),
       it.ipa ? G.el('div.wipa', it.ipa) : null,
@@ -268,7 +300,12 @@ var G = window.G || (window.G = {});
   /* buổi Nền tảng: âm khó của hôm nay (nghe từng cặp từ rồi đọc to) */
   function soundPage() {
     var s = G.FOUND_SOUNDS[R.sound];
-    function sb(w) { return G.el('button.btn', { onclick: function () { say(w); } }, G.ic3('speaker', 'ic3-s'), ' ' + w); }
+    function sb(w) {
+      var id=pictureId(w), attrs={onclick:function(){say(w);}};
+      if(id<0||!pictureMeanings[id])return G.el('button.btn',attrs,G.ic3('speaker','ic3-s'),' '+w);
+      return G.el('button.btn.snd-scene',attrs,picture(id),
+        G.el('span.scene-caption',G.el('b',w),G.el('small',pictureMeanings[id])));
+    }
     var pairs = [];
     s.pairs.forEach(function (p) { pairs.push(sb(p[0])); pairs.push(sb(p[1])); });
     body.innerHTML = ''; body.scrollTop = 0;

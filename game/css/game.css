@@ -2419,3 +2419,21 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 
 .tone-chart .tone-compare{grid-column:1/-1;min-height:44px;color:#a9edda;background:#14313d;border:1px solid #38636c}
 .tone-chart .tone-compare:focus-visible{outline:2px solid #a9edda;outline-offset:2px}
+
+/* Vocabulary illustrations only appear during study. */
+.word-scene{display:block;flex:none;background-image:url('../img/lesson203/objects.webp');background-size:405% 405%;background-repeat:no-repeat;border-radius:12px;width:56px;height:56px;box-shadow:inset 0 0 0 1px #ffffff25}
+.word-scene.scene-two{background-image:url('../img/lesson203/scenes.webp')}
+.wcard>.word-scene{width:clamp(112px,20vh,188px);height:clamp(112px,20vh,188px);margin:0 auto 12px;border-radius:16px}
+.tone-unit>.word-scene{width:74px;height:74px;margin-bottom:4px}
+.snd-pairs .btn.snd-scene{display:flex;gap:12px;justify-content:flex-start;align-items:center;text-align:left;padding:6px 12px 6px 6px}
+.snd-pairs .btn.snd-scene::before{order:3;margin-left:auto;flex:none}
+.scene-caption{display:flex;flex-direction:column;gap:2px;line-height:1.25}
+.scene-caption small{font-size:13px;color:#bcd1e3;font-weight:500}
+@media(max-width:560px){
+ .snd-pairs .btn.snd-scene{gap:6px;padding:5px;font-size:15px}
+ .snd-scene .word-scene{width:42px;height:42px;border-radius:8px}
+ .scene-caption small{font-size:11px}
+ .snd-pairs .btn.snd-scene::before{display:none}
+ .tone-unit>.word-scene{width:52px;height:52px}
+}
+.word-scene.scene-three{background-image:url('../img/lesson203/position.webp')}

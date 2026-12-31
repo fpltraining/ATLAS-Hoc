@@ -5,6 +5,13 @@ under scratch/zh202/model (flat). No network or player data is required to rende
 """
 import os, sys, json, re, time, traceback
 from pathlib import Path
+from zh_context import split,opts
+
+# Misaki loads a reduced pinyin dictionary. Save the full set of readings first.
+rows=json.loads(Path('scratch/zh202.json').read_text(encoding='utf8'))
+for char in set(''.join(r['text'] for r in rows)):
+    if '一'<=char<='鿿':opts(char)
+
 import numpy as np
 import torch, lameenc, soundfile as sf
 import parselmouth as pm
@@ -25,11 +32,10 @@ out.mkdir(exist_ok=True)
 requests=out/'next'
 requests.mkdir(exist_ok=True)
 net=KModel(repo_id='hexgrad/Kokoro-82M-v1.1-zh',config=str(model/'config.json'),
-           model=str(model/'kokoro-v1_1-zh.pth')).eval()
+           model=str(model/'kokoro-v1_1-zh.pth')).eval().to('cuda' if torch.cuda.is_available() else 'cpu')
 voice=torch.load(model/'zf_001.pt',map_location='cpu',weights_only=True)
 letters={'HSK':'eɪtʃ ɛs keɪ','APL':'eɪ piː ɛl','Han':'hæn','A':'eɪ','B':'biː'}
 frontend=ZHG2P(version='1.1',en_callable=lambda token:letters[token.strip()])
-rows=json.loads(Path('scratch/zh202.json').read_text(encoding='utf8'))
 catalog={x['key']:x for x in rows}
 # The suffix and the full reading of 子 have separate lesson entries.
 catalog['194b60ab']['py']=['zǐ']
@@ -42,9 +48,37 @@ def single(py):
     syll=code[:-1].replace('v','ü')
     c=get_initials(syll,True)
     v=get_finals(syll,True).replace('ü','v')
+    # The contracted ia token loses its glide after the short-prompt carrier.
+    if not c and v=='ia':return 'ㄧㄚ'+code[-1],int(code[-1])
     if v=='i' and c in ['z','c','s']:v='ii'
     if v=='i' and c in ['zh','ch','sh','r']:v='iii'
     return (ZH_MAP[c] if c else '')+ZH_MAP[v]+code[-1],int(code[-1])
+
+# Match pinyin only when there is a one-to-one syllable alignment.
+# Keep the frontend's connected third tones and 一/不 sandhi.
+def contextual(row, original):
+    text=row['text']
+    if not row['py'] or re.search('[〇A-Za-z0-9=+]',text):return original
+    han=re.findall('[一-鿿]',text)
+    slots=list(re.finditer('[ㄅ-ㄭ一-鿿]+[1-5]',original))
+    if len(slots)!=len(han):return original
+    readings=split(text,row['py'][0])
+    if not readings or 'r' in readings:return original
+    try:
+        expected=[single(t)[0] for t in readings]
+    except (KeyError,ValueError,IndexError):
+        return original
+    chunks=[]
+    start=0
+    for i,m in enumerate(slots):
+        desired=expected[i]
+        got=m.group()
+        if han[i] in '一不' or (got[-1]=='2' and desired[-1]=='3' and
+                              i+1<len(slots) and expected[i+1][-1]=='3'):
+            desired=got
+        chunks.extend([original[start:m.start()],desired])
+        start=m.end()
+    return ''.join(chunks)+original[start:]
 
 def track(y):
     p=pm.Sound(y,SR).to_pitch(.005,90,pitch_ceiling=490)
@@ -107,7 +141,8 @@ def render(row):
         y=shape(synth(ps+'.',.87),t)
     else:
         spoken=re.sub(r'[·→—]+','，',text).replace(' = ','，等于').replace(' + ','，加').replace('二〇一八年','二零一八年')
-        ps=frontend(spoken)[0]
+        spoken=spoken.replace('快打一一九','快打幺幺九')
+        ps=contextual(row,frontend(spoken)[0])
         if '二〇一八年' in text:ps=ps.replace('ㄧ4ㄅㄚ1','ㄧ1ㄅㄚ1')
         if not ps.endswith(('.',',','?','!')):ps+='.'
         y=synth(ps,.94)
@@ -122,6 +157,7 @@ def render(row):
     sig,sr=sf.read(tmp)
     if sr!=SR or not np.isfinite(sig).all() or abs(sig).max()<.025:raise ValueError('bad output')
     tmp.replace(out/(row['key']+'.mp3'))
+    (out/(row['key']+'.err')).unlink(missing_ok=True)
 
 by_char={r['text']:r['py'][0] for r in rows if len(r['text'])==1}
 def rank(r):
