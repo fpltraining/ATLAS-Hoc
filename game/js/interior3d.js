@@ -104,10 +104,11 @@ var G = window.G || (window.G = {});
       [-1,1].forEach(function (b) { box(x+1.19*a,.344,z+.397*b,.075,.69,.075,steel); });
       box(x+a*1.19,.084,z,.065,.05,.89,steel);
       var dx=x+.64*a, col=[0x244e61,0x9e4936,0x316c5b][(n+(a+1))%3];
-      box(dx,.792,z+.07,.63,.012,.422,col);
+      var page=.16;
+      box(dx,.792,z+page,.63,.012,.422,col);
       [-1,1].forEach(function (side) {
-        box(dx+.15*side,.817,z+.07,.295,.037,.39,white,0,0,-side*.045);
-        for (var i=0;i<6;i++) box(dx+.15*side,.841,z-.045+i*.043,.21,.004,.008,0x917f68,0,0,-side*.045);
+        box(dx+.15*side,.817,z+page,.295,.037,.39,white,0,0,-side*.045);
+        for (var i=0;i<6;i++) box(dx+.15*side,.841,z+page-.115+i*.043,.21,.004,.008,0x917f68,0,0,-side*.045);
       });
       box(dx+.39,.798,z+.04,.019,.018,.29,0xce7135,0,-.32);
     });
@@ -576,6 +577,11 @@ var G = window.G || (window.G = {});
       box(15.35,2.3,z-.14,.92,4.6,.26,white);
       box(14.14,3.57,z-.14,1.54,2.08,.26,white);
     }
+    if(state.sc.kind==='classroom'){
+      // Single-sided back wall, invisible from the regular game camera.
+      var rear=new T.Mesh(new T.PlaneGeometry(16,5),new T.MeshStandardMaterial({color:0xeadcc3}));
+      rear.position.set(7.68,2.5,11.3);rear.rotation.y=Math.PI;staticRoot.add(rear);
+    }
     windows(.06,z);
     publicLights=[];fixtures=null;
     if(state.sc.venue!=='flat'&&state.sc.venue!=='dorm')wallLights(z);
@@ -712,7 +718,7 @@ var G = window.G || (window.G = {});
       var title=state.title||'University H';
       inscription(title,7.75,2.39,z+.22,6.51,.5,'#173f3e','#faf6dc');
       inscription('TẦNG '+floor+'    /    '+(zh?'汉 语 学 院':'ENGLISH')+'    ·    H'+G.studyLevel(),7.75,1.72,z+.22,4.42,.27,'#173f3e','#e4c689');
-      [4.1,7.75,11.4].forEach(function(x,i){ desk(x,3.52,i); desk(x,6.14,i+1); });
+      [4.1,7.75,11.4].forEach(function(x,i){ desk(x,3.99,i); desk(x,6.64,i+1); });
       state.seats.list.forEach(function(s,i){chair(s,i===state.seats.me);});
       // Faculty desk and a chair facing the class.
       box(5.82,.785,2.23,1.35,.08,.59,oak);
@@ -805,12 +811,60 @@ var G = window.G || (window.G = {});
       c=cast[id]=G.R3.student(look||id,Math.max(0,idx)); scene.add(c.g);
     }
     if(id==='me' && c.outfit===undefined)c.outfit=JSON.stringify(G.S.ngoai);
+    c.teaching=idx===-1;
+    c.attention=0;
+    if(c.teaching){
+      var handUp=G.SEATS.classroom_en.mates[asking];
+      var listen=handUp&&G.SEATS.classroom_en.list[handUp.i];
+      c.attention=listen?Math.atan2(listen.x/100-x,listen.y/100-z)*.53:.23*Math.sin(lecture*.76);
+    }else if(sit&&id.indexOf('roster-')===0){
+      c.attention=Math.max(-.44,Math.min(.44,Math.atan2(x-7.68,Math.max(1,z-2.4))))*(hand>.1?.9:.52);
+    }
     c.g.visible=true; c.point=idx===-1?Math.pow(Math.max(0,Math.sin(lecture*.64)),2):0; c.g.position.set(x,0,z);
     G.R3.studyPose(c,dir,moving,sit,hand,dt,id==='me');
     return c;
   }
   // One clock across both sides of a classroom door. No changes to lesson progress.
-  var periodLabel, lastPeriod;
+  var periodLabel,lastPeriod,asking=-1,viewButton,portrait='',subjects=[];
+  function closeView(){
+    portrait='';
+    if(viewButton)viewButton.textContent='Cận cảnh';
+  }
+  function classView(s,eye,focus,wide){
+    if(!viewButton){
+      viewButton=document.createElement('button');viewButton.type='button';
+      viewButton.className='h-class-camera';viewButton.textContent='Cận cảnh';
+      viewButton.title="Đổi góc nhìn trong lớp. Di chuyển để trở về toàn cảnh.";
+      viewButton.onclick=function(){
+        var next=subjects.indexOf(portrait)+1;
+        if(next>=subjects.length){closeView();return;}
+        portrait=subjects[next];
+        viewButton.textContent=next===subjects.length-1?'Toàn cảnh':next===0&&subjects.length>2?'Sinh viên':'Nhân vật';
+        viewButton.blur();
+      };
+      canvas.parentNode.appendChild(viewButton);
+    }
+    viewButton.hidden=s.sc.kind!=='classroom';
+    if(viewButton.hidden||s.p.moving){if(portrait)closeView();return;}
+    subjects.length=0;
+    var pupil='',teacher='';
+    Object.keys(cast).forEach(function(id){
+      var c=cast[id];
+      if(!c.g.visible||!c.head||!c.o.visible||id.indexOf('roster-')!==0)return;
+      if(/-0$/.test(id))teacher=id;
+      else if(!pupil||id.slice(-2)==='-1')pupil=id;
+    });
+    if(teacher)subjects.push(teacher);
+    if(pupil)subjects.push(pupil);
+    if(cast.me.head)subjects.push('me');
+    if(!portrait)return;
+    if(subjects.indexOf(portrait)<0){closeView();return;}
+    var subject=cast[portrait],angle=portrait===teacher?-.18:subject.yaw-.21;
+    var distance=(portrait===teacher?1.12:1.05)*wide;
+    var neck=subject.legs[15].getWorldPosition(new T.Vector3());
+    focus.set(neck.x,neck.y-.025,neck.z);
+    eye.set(neck.x+Math.sin(angle)*distance,neck.y+.13,neck.z+Math.cos(angle)*distance);
+  }
   function pathAt(points,f) {
     var dist=[],total=0;
     for(var i=1;i<points.length;i++){
@@ -980,7 +1034,7 @@ var G = window.G || (window.G = {});
         document.body.appendChild(link);link.click();link.remove();
       }catch(e){G.toast('Không thể lưu ảnh. Bạn có thể chụp màn hình.');}
     },
-    hide:function(){ if(periodLabel)periodLabel.hidden=true; if(canvas)canvas.style.display='none'; key=null; },
+    hide:function(){ closeView();if(viewButton)viewButton.hidden=true; if(periodLabel)periodLabel.hidden=true; if(canvas)canvas.style.display='none'; key=null; },
     point:function(x,y,w,h){
       var ray=new T.Raycaster(), hit=new T.Vector3();
       ray.setFromCamera({x:x*2/w-1,y:1-y*2/h},camera);
@@ -1014,7 +1068,8 @@ var G = window.G || (window.G = {});
         scene.remove(cast.me.g); delete cast.me;
       }
       tuneInterior(now,gap,fresh||resized,w,h);
-      if(fresh){key=tag;lecture=0;build(s);}
+      if(fresh){closeView();key=tag;lecture=0;build(s);}
+      asking=s.left>0?s.hand:-1;
       interiorTime(s.sc,now);
       var x=s.p.x/100,z=s.p.y/100;
       Object.keys(cast).forEach(function(id){cast[id].g.visible=false;});
@@ -1099,6 +1154,10 @@ var G = window.G || (window.G = {});
         var sy=Math.max(0,cast.me.g.position.y);
         eye.set(3.47,sy+2.44,z+4.18*wide);focus.set(1.26,sy+.82,z-.21);
       }
+      var previous=portrait;
+      classView(s,eye,focus,wide);
+      if(previous!==portrait||camera.userData.portrait!==portrait)k=1;
+      camera.userData.portrait=portrait;
       camera.position.lerp(eye,k);target.lerp(focus,k);
       camera.lookAt(target); renderer.render(scene,camera);
     }

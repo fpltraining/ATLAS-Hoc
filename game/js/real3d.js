@@ -1084,6 +1084,18 @@ var G = window.G || (window.G = {});
     vrmLib(function () {
       if (!loader) loader = new THREE.GLTFLoader();
       loader.load(url('vrm/' + m + '.vrm'), function (g) {
+        // VRoid stores the shape names on each primitive. Older GLTFLoader
+        // builds only read mesh extras and give those shapes numeric keys.
+        var shapes;
+        g.parser.json.meshes.some(function(mesh){
+          var p=mesh.primitives[0],names=p.extras&&p.extras.targetNames;
+          if(names&&names.some(function(n){return /EYE_Close$/.test(n);})){shapes=names;return true;}
+        });
+        if(shapes)g.scene.traverse(function(part){
+          if(!part.morphTargetInfluences||part.morphTargetInfluences.length!==shapes.length)return;
+          part.morphTargetDictionary={};
+          shapes.forEach(function(n,i){part.morphTargetDictionary[n]=i;});
+        });
         var V = window.THREE_VRM;
         V.VRM.from(g, { materialImporter: new V.VRMMaterialImporter({ encoding: THREE.sRGBEncoding }) }).then(function (v) {
           v.scene.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
@@ -1177,12 +1189,13 @@ var G = window.G || (window.G = {});
     for (i = 0; i < n; i += 4) {
       if (d[i + 3] < 8) continue;
       var r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      if (!all && mx > 40 && (mx - mn) / mx > 0.32) continue;
+      // Preserve colourful trim gradually, without a hard mask across dark folds.
+      var keep=all?0:Math.max(0,Math.min(1,(mx-mn-.31*mx)/48))*Math.max(0,Math.min(1,(mx-42)/64));
       var l = (r * 0.3 + g * 0.59 + b * 0.11 - lo) / (hi - lo); l = l < 0 ? 0 : l > 1 ? 1 : l;
       var f = 0.62 + 0.62 * l, wt = l > 0.74 ? (l - 0.72) * 1.6 : 0;
-      d[i] = Math.min(255, tr * f * (1 - wt) + 250 * wt);
-      d[i + 1] = Math.min(255, tg * f * (1 - wt) + 246 * wt);
-      d[i + 2] = Math.min(255, tb * f * (1 - wt) + 238 * wt);
+      d[i] = Math.min(255, r*keep+(1-keep)*(tr * f * (1 - wt) + 250 * wt));
+      d[i + 1] = Math.min(255, g*keep+(1-keep)*(tg * f * (1 - wt) + 246 * wt));
+      d[i + 2] = Math.min(255, b*keep+(1-keep)*(tb * f * (1 - wt) + 238 * wt));
     }
     cx.putImageData(D, 0, 0);
     var t = tex.clone(); t.image = cv; t.needsUpdate = true;
@@ -1380,6 +1393,13 @@ var G = window.G || (window.G = {});
     ['map','shadeTexture','normalMap','rimTexture','sphereAdd','emissiveMap','outlineWidthTexture','receiveShadowTexture','shadingGradeTexture','uvAnimMaskTexture'].forEach(function(k){
       if(mt[k])copy[k]=mt[k];
     });
+    if(typeof copy.shadeToony==='number'){
+      var skin=/_SKIN/.test(mt.name),cloth=/Tops|Bottoms|Onepice/.test(mt.name);
+      copy.shadeToony=skin?.08:cloth?.16:.38;
+      copy.shadeShift=skin?-.12:-.04;
+      if(skin)copy.shadeColor.set(.87,.64,.58,1);
+      if(cloth)copy.shadeColor.set(.78,.79,.86,1);
+    }
     copy.shouldApplyUniforms=true;
     if(copy.updateVRMMaterials)copy.updateVRMMaterials(0);
     roomMaterials.set(mt,copy);
@@ -1399,7 +1419,11 @@ var G = window.G || (window.G = {});
       o.scale.setScalar(H_PEOPLE);
       // Tỉ lệ trưởng thành. Chỉnh trên xương bản sao để giữ nguyên lưới gốc và chuyển động tóc.
       var head=k.to(v.humanoid.getBoneNode('head'));
-      if(head)head.scale.multiplyScalar(.91);
+      if(head){
+        head.scale.multiplyScalar(.89);
+        head.scale.x*=.966;
+      }
+      c.head=head;
       c.phase=Math.random()*6.283;
       c.tempo=.95+.09*Math.random();
       c.motion=0;
@@ -1411,7 +1435,34 @@ var G = window.G || (window.G = {});
       else {tintMats(o, L.m, L);if(indoor)indoorSkin(o);}
       if (!c.sb) c.sb = springs(v, k.to);
       c.legs = ['leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'spine', 'hips', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'chest', 'neck', 'leftMiddleProximal', 'rightMiddleProximal'].map(function (b) { return k.to(v.humanoid.getBoneNode(b)); });
-      o.traverse(function (x) { if (x.isMesh && x.morphTargetDictionary) { for (var nm in x.morphTargetDictionary) if (/EYE_Close$/.test(nm)) { c.face = x; c.blinkI = x.morphTargetDictionary[nm]; } } });
+      c.fingers=[];
+      if(indoor){
+        ['left','right'].forEach(function(side){
+          ['Index','Middle','Ring','Little'].forEach(function(digit){
+            ['Proximal','Intermediate','Distal'].forEach(function(joint){
+              var bone=v.humanoid.getBoneNode(side+digit+joint);
+              if(bone){
+                var finger=k.to(bone);
+                c.fingers.push({bone:finger,rest:finger.quaternion.clone(),base:finger.quaternion.clone(),right:side==='right'});
+              }
+            });
+          });
+        });
+      }
+      c.features=[];
+      o.traverse(function(x){
+        if(!x.isMesh||!x.morphTargetDictionary)return;
+        var keys=x.morphTargetDictionary,part={mesh:x};
+        Object.keys(keys).forEach(function(n){
+          if(/EYE_Close$/.test(n))part.lid=keys[n];
+          if(/MTH_A$/.test(n))part.lip=keys[n];
+          if(/MTH_I$/.test(n))part.wide=keys[n];
+          if(/ALL_Joy$/.test(n))part.smile=keys[n];
+        });
+        if(part.lid===undefined)return;
+        x.morphTargetInfluences=x.morphTargetInfluences.slice();
+        c.features.push(part);
+      });
       if (pk) pickable(o, pk);
       c.mix = new THREE.AnimationMixer(o);
       var cl = clipsFor(v, L.m);
@@ -1421,6 +1472,23 @@ var G = window.G || (window.G = {});
     });
     if (!indoor) CHARS.push(c);
     return c;
+  }
+  function expression(c,dt,talking,smiling){
+    if(!c.features||!c.features.length)return;
+    c.blinkT-=dt;
+    var lid=Math.min(1,Math.max(0,1.25-Math.abs(c.blinkT+.081)/.082));
+    if(c.blinkT<-.19)c.blinkT=2.3+Math.random()*3.6;
+    var t=c.phase,soft=1-Math.exp(-dt*13);
+    var syllable=talking&&Math.sin(t*2.74)>-.47?.18+.115*Math.sin(t*20)+.07*Math.sin(t*31):0;
+    c.voice=(c.voice||0)*(1-soft)+Math.max(0,syllable)*soft;
+    c.warm=(c.warm||0)*(1-soft)+(smiling?.13:0)*soft;
+    for(var j=0;j<c.features.length;j++){
+      var f=c.features[j],weights=f.mesh.morphTargetInfluences;
+      weights[f.lid]=lid;
+      if(f.lip!==undefined)weights[f.lip]=c.voice;
+      if(f.wide!==undefined)weights[f.wide]=c.voice*(.36+.31*Math.sin(t*13));
+      if(f.smile!==undefined&&!(c.L.av&&c.L.av.mat==='cuoi'))weights[f.smile]=c.warm;
+    }
   }
   function play(c, k) {
     if (c.act === k || !c.acts[k]) return;
@@ -1507,12 +1575,7 @@ var G = window.G || (window.G = {});
     if (!near) return;
     c.g.updateMatrixWorld(true);
     for (var i = 0; i < c.sb.length; i++) c.sb[i].update(dt);
-    if (c.face) {
-      c.blinkT -= dt;
-      var w = c.blinkT < 0 ? Math.max(0, 1 - Math.abs(c.blinkT + 0.07) / 0.07) : 0;
-      if (c.blinkT < -0.14) c.blinkT = 2 + Math.random() * 3.5;
-      c.face.morphTargetInfluences[c.blinkI] = w;
-    }
+    expression(c,dt,false,!c.me&&d2<5&&!c.moving);
   }
 
   /* ---------- xem trước nhân vật ở màn tạo nhân vật: một canvas riêng, vuốt để xoay, đứng theo động tác chờ ---------- */
@@ -1581,15 +1644,18 @@ var G = window.G || (window.G = {});
   };
   function schoolLook(id,idx) {
     var l = id === 'me' ? (G.S.ngoai ? R3.avLook(G.S.ngoai) : LOOK.me_m) : LOOK[id] || WALK_LOOK[idx%WALK_LOOK.length];
-    if(id==='nora' || id==='wang') l=R3.avLook({g:'f',toc:id==='nora'?'a':'sh',ao:'d',quan:'d',giay:'b',mauAo: id==='nora'?0x346862:0x943e32,mat:'vui'});
-    if(/^(tom|leo|ken)$/.test(id))l=R3.avLook({g:'m',toc:id==='tom'?'hm':'c',ao:id==='ken'?'bm':'hm',quan:'bm',giay:'sk',mauAo:id==='tom'?0x687b86:0x4d555b,mat:'binh'});
-    if(/^(lily|ana|mai)$/.test(id))l=R3.avLook({g:'f',toc:id==='ana'?'sh':id==='mai'?'a':'d',ao:id==='mai'?'d':'sh',quan:'d',giay:'b',mauAo:id==='lily'?0x824751:0x415573,mat:'vui'});
+    if(id==='zhang')l=R3.avLook({g:'f',toc:'a',ao:'d',quan:'d',giay:'b',mauToc:0x352728,mauAo:0x71435b,mat:'binh'});
+    if(/^(li|chen|principal_li)$/.test(id))l=R3.avLook({g:'m',toc:'c',ao:'hm',quan:'bm',giay:'c',mauToc:id==='principal_li'?0x83786b:0x272328,mauAo:id==='chen'?0x3f5754:0x3c4863});
+    if(id==='nora' || id==='wang') l=R3.avLook({g:'f',toc:id==='nora'?'a':'sh',ao:'a',quan:'a',giay:'b',mauToc:id==='nora'?0x50352a:0x29242b,mauAo: id==='nora'?0x346862:0x943e32,mat:'vui'});
+    if(/^(tom|leo|ken)$/.test(id))l=R3.avLook({g:'m',toc:id==='tom'?'hm':'c',ao:id==='ken'?'bm':'hm',quan:'bm',giay:'sk',mauToc:id==='tom'?0x322626:id==='ken'?0x221e1d:0x624130,mauAo:id==='tom'?0x687b86:0x4d555b,mat:'binh'});
+    if(/^(lily|ana|mai)$/.test(id))l=R3.avLook({g:'f',toc:id==='ana'?'sh':id==='mai'?'a':'d',ao:id==='mai'?'d':'sh',quan:'d',giay:'b',mauToc:id==='ana'?0x372932:id==='lily'?0x815137:0x37201e,mauAo:id==='lily'?0x824751:0x415573,mat:'vui'});
     if(l.m==='b' && id!=='me') l={m:'a',top:l.top||0x508478,hair:0x523629};
     return l;
   }
   R3.student = function(id,idx) {
     var c = char(schoolLook(id,idx),0,0,null,true);
-    c.g.scale.setScalar(id==='me'?1.36:/^(nora|wang|li|chen)$/.test(id)?1.42:1.315+idx%3*.035);
+    var faculty=Object.keys(G.ROOM_TEACHER||{}).some(function(room){return G.ROOM_TEACHER[room]===id;});
+    c.g.scale.setScalar(id==='me'?1.36:faculty&&idx===0?1.42:1.315+idx%3*.035);
     return c;
   };
   function directBone(c, i, end, x, y, z) {
@@ -1604,17 +1670,14 @@ var G = window.G || (window.G = {});
     if(c.point) c.want=-1.04*c.point;
     turn(c,dt);
     if(!c.mix)return;
+    if(c.relaxed)c.fingers.forEach(function(f){f.bone.quaternion.copy(f.base);});
     if(c.rest) c.legs.forEach(function(b,i){if(b)b.quaternion.copy(c.rest[i]);});
     c.phase+=dt*c.tempo;
     c.motion+=((moving?1:0)-c.motion)*(1-Math.exp(-dt*10));
     play(c,moving?'walk':'idle');
     if(c.acts.walk)c.acts.walk.timeScale=(me?1.24:.96)*c.tempo;
     c.mix.update(dt);
-    if(c.face) {
-      c.blinkT-=dt;
-      c.face.morphTargetInfluences[c.blinkI]=c.blinkT<0?Math.max(0,1-Math.abs(c.blinkT+.085)/.085):0;
-      if(c.blinkT<-.17)c.blinkT=2.1+Math.random()*3;
-    }
+    expression(c,dt,c.teaching||raise>.72,c.teaching||raise>.45||(!me&&!moving&&!sat&&Math.sin(c.phase*.81)>.48));
     if(!c.shadowSet && c.o.visible) {
       c.shadowSet=true;outline(c.o,false);
       c.o.traverse(function(m){if(m.isMesh)m.castShadow=true;});
@@ -1623,10 +1686,19 @@ var G = window.G || (window.G = {});
     c.legs.forEach(function(b,i){if(b)c.rest[i].copy(b.quaternion);});
     var breath=Math.sin(c.phase*2.18), glance=Math.sin(c.phase*.97);
     c.legs[14].rotateX(.015*breath+.048*c.motion);
-    c.legs[15].rotateY(.082*glance*(1-c.motion));
+    var look=c.attention||0;
+    c.look=(c.look||0)+(look-(c.look||0))*(1-Math.exp(-5*dt));
+    c.legs[15].rotateY((.056*glance+c.look)*(1-c.motion));
+    c.legs[15].rotateZ(.023*Math.sin(c.phase*.73)*(1-c.motion));
+    if(c.teaching)c.legs[15].rotateX(.035*Math.sin(c.phase*4.6)+.045*breath);
     c.legs[6].rotateZ(.013*glance);
     var v=c.seatK===undefined?(sat?1:0):c.seatK;
     c.seatK=v+=(Number(!!sat)-v)*(1-Math.exp(-dt*11));
+    c.relaxed=v>.01;
+    if(c.relaxed)c.fingers.forEach(function(f){
+      f.base.copy(f.bone.quaternion);
+      f.bone.quaternion.slerp(f.rest,v*(f.right?.74+.22*Math.min(1,Math.max(0,raise)):.94));
+    });
     c.g.position.y=me?(G.jumpLift*.81-G.jumpBend*.12):0;
     c.g.updateMatrixWorld(true);
     if(v>.01) {
@@ -1635,7 +1707,8 @@ var G = window.G || (window.G = {});
       c.legs[6].rotateX((.105+.026*breath)*v);
       var k=Math.max(0,Math.min(1,raise)); k=k*k*(3-2*k);
       // Đặt chân ở sàn, tay trái tựa vở, tay phải di chuyển theo nhịp ghi bài.
-      c.legs[15].rotateX((.17+.09*glance)*(1-k)*v-.06*k);
+      var writing=Math.min(1,Math.max(0,.5+1.6*Math.sin(c.phase*.88)));
+      c.legs[15].rotateX((.02+.235*writing+.025*glance)*(1-k)*v-.075*k);
       c.legs[14].rotateY(-.075*k);
       c.g.updateMatrixWorld(true);
       for(var j=0;j<2;j++){
@@ -1644,9 +1717,9 @@ var G = window.G || (window.G = {});
         toe.x+=c.g.position.x;toe.z+=c.g.position.z;
         var foot=L[j+4].getWorldPosition(new THREE.Vector3()).lerp(toe,v);
         ik(c,L[j*2],L[j*2+1],L[j+4],foot,.07*sign,.25,1);
-        var note=Math.sin(c.phase*8.9), lift=Math.sin(f*Math.PI);
+        var note=writing*Math.sin(c.phase*8.9), lift=Math.sin(f*Math.PI);
         var reach=new THREE.Vector3(sign*(.154+.24*f+.11*lift)+.025*note*j,
-          .822+.012*note*j+.58*f,.39-.294*f+.104*lift+.026*glance);
+          .882+.008*note*j+.515*f,.43-.334*f+.104*lift+.018*glance);
         reach.applyQuaternion(c.g.quaternion);
         reach.x+=c.g.position.x;reach.z+=c.g.position.z;
         var wrist=L[arm+2].getWorldPosition(new THREE.Vector3()).lerp(reach,v);

@@ -2173,6 +2173,10 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 
 .school-period{position:absolute;top:57px;left:15px;pointer-events:none;background:#102335e6;color:#b8f4de;padding:5px 10px;border-radius:9px;font:600 12px "Be Vietnam Pro",sans-serif;font-variant-numeric:tabular-nums;z-index:4}
 .in-transit .school-period{display:none}
+.h-class-camera{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(74px + env(safe-area-inset-top));z-index:6;border-radius:15px;border:1px solid #ffffff52;padding:8px 14px;min-height:42px;font:700 13px "Be Vietnam Pro",sans-serif;background:#12293eea;color:#fcf8eb}
+.h-class-camera:active{background:#215960}
+@media(max-width:799px) and (orientation:portrait){.h-class-camera{top:calc(114px + env(safe-area-inset-top))}}
+@media(max-height:500px) and (orientation:landscape){.h-class-camera{top:calc(12px + env(safe-area-inset-top));right:calc(78px + env(safe-area-inset-right));padding:6px 9px;font-size:12px;min-height:36px}}
 @media(max-width:799px){
  #play.in-school .school-period{top:calc(115px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
  #play.in-school #quest{left:max(12px,env(safe-area-inset-left))}
