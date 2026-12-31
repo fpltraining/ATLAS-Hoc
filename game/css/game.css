@@ -1955,3 +1955,40 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
   .pl-start-points { justify-content: flex-start; }
   .pl-start-points span { font-size: 10px; }
 }
+
+/* ConnectLife city selection */
+#placement.pl-start{background:radial-gradient(ellipse at 20% 45%,#183357,transparent 59%),radial-gradient(ellipse at 90% 55%,#362338,transparent 55%),#080f20;color:#fff}
+#placement.pl-start .pl-wrap{max-width:1190px;gap:clamp(16px,3vh,34px);padding-top:max(5vh,env(safe-area-inset-top))}
+#placement.pl-start .pl-head{max-width:100%;text-wrap:balance}
+#placement.pl-start .kicker{color:#ffcd82;letter-spacing:.24em;font-size:14px}
+#placement.pl-start .pl-head h1{font-size:clamp(29px,4vw,56px);line-height:1.16;color:white}
+#placement.pl-start .pl-head p{color:#ced9ea;font-size:16px}
+#placement.pl-start .pl-lang-grid{gap:22px}
+#placement.pl-start .pl-lang{position:relative;isolation:isolate;display:flex;align-items:flex-end;justify-content:flex-start;min-height:clamp(390px,56vh,640px);padding:clamp(22px,3vw,42px);text-align:left;background:#142742;border:1px solid #ffffff42;border-radius:28px;color:white;box-shadow:0 16px 42px #01051266;opacity:1;--ticket:#ffcb79}
+#placement.pl-start .pl-lang:last-child{--ticket:#95efdf}
+.city-scene,.city-scene:after{position:absolute;inset:0}
+.city-scene{z-index:-1;background:center center/cover;transition:transform .65s ease}
+.city-scene.en{background-image:url(../assets/town169_en.webp)}
+.city-scene.zh{background-image:url(../assets/town169_zh.webp)}
+.city-scene:after{content:"";background:linear-gradient(180deg,transparent 18%,rgba(4,12,28,.36) 40%,#050e21ed 86%)}
+#placement.pl-start .pl-lang:is(:hover,:focus-visible){border-color:var(--ticket)}
+@media(prefers-reduced-motion:no-preference){.pl-lang:is(:hover,:focus-visible) .city-scene{transform:scale(1.055)}}
+.city-hello{position:absolute;top:24px;left:24px;background:#fffcf4;color:#152541;padding:9px 18px;border-radius:18px 18px 18px 3px;font-size:19px;font-weight:800;box-shadow:0 4px 15px #0002}
+.city-story{display:grid;justify-items:start;gap:8px}
+.city-story small{font-size:13px;letter-spacing:.14em;color:var(--ticket);font-weight:800}
+#placement.pl-start .city-story b{font-size:clamp(36px,4vw,54px);color:white;line-height:1.15}
+#placement.pl-start .city-story span{max-width:365px;color:#f4f7ff;font-size:17px;font-weight:500;line-height:1.5}
+.city-story strong{background:var(--ticket);color:#101d32;padding:14px 22px;border-radius:30px;margin-top:12px;font-size:16px}
+#placement.pl-start .pl-cloud{width:auto;color:#eef5ff;background:transparent;border:1px solid #ffffff40;border-radius:30px;padding:12px 24px}
+@media(max-width:760px){
+#placement.pl-start .pl-wrap{padding: max(20px,env(safe-area-inset-top)) 14px 32px;gap:16px}
+#placement.pl-start .pl-head p{font-size:14px}
+#placement.pl-start .pl-lang-grid{grid-template-columns:1fr;gap:14px}
+#placement.pl-start .pl-lang{min-height:264px;padding:20px;border-radius:21px}
+.city-hello{left:auto;right:15px;top:15px;font-size:15px;padding:6px 12px}
+.city-story{gap:4px}
+#placement.pl-start .city-story b{font-size:32px}
+#placement.pl-start .city-story span{font-size:14px}
+.city-story strong{font-size:14px;padding:11px 16px;margin-top:6px}
+.city-scene:after{background:linear-gradient(180deg,transparent,#050e21a8 42%,#050e21f2)}
+}

@@ -39,24 +39,27 @@ var G = window.G || (window.G = {});
   function pickLang() {
     screen();
     root.classList.add('pl-start');
-    head('CONNECTLIFE · HỌC BẰNG CÁCH SỐNG', 'Chọn thành phố bạn muốn bước vào', 'Mỗi ngôn ngữ có trường học, người dân và lộ trình riêng. Bạn đổi ngôn ngữ bất cứ lúc nào, tiến độ vẫn được giữ.');
-    box.appendChild(G.el('div.pl-start-points',
-      G.el('span', 'THÀNH PHỐ 3D'), G.el('span', 'HỌC CÙNG NGƯỜI DÂN'), G.el('span', 'LỘ TRÌNH THEO TRÌNH ĐỘ')));
+    head('CONNECTLIFE', 'Hôm nay, bạn muốn đi đâu?', 'Chọn một thành phố để bắt đầu học qua những cuộc trò chuyện hằng ngày.');
     box.appendChild(G.el('div.pl-whos.pl-lang-grid', LANGS.map(function (l) {
       return G.el('button.big.pl-who.pl-lang', { 'aria-label': 'Học ' + l[1], onclick: function () {
         if (G.setLang) G.setLang(l[0]);
         if (l[0] === 'zh') { if (G.zhLoadDict) G.zhLoadDict(); zhWho(); } else who();
       } },
-        G.el('span.pl-lang-mark' + (l[0] === 'zh' ? '.zh' : ''), l[0] === 'zh' ? '中' : 'EN'),
-        G.el('span.pl-lang-copy', G.el('small', l[0] === 'zh' ? 'TRƯỜNG LẠC TRẤN · 中文' : 'BRIGHTFORD · ENGLISH'), G.el('b', l[1]), G.el('span', l[2])),
-        G.el('span.pl-lang-arrow', 'Vào thành phố  ›'));
+        G.el('span.city-scene.' + l[0]),
+        G.el('span.city-hello', l[0] === 'zh' ? '你好！' : 'Hello!'),
+        G.el('span.city-story',
+          G.el('small', l[0] === 'zh' ? 'TRƯỜNG LẠC TRẤN' : 'BRIGHTFORD'),
+          G.el('b', l[1]),
+          G.el('span', l[0] === 'zh' ? 'Ghé quán trà, gọi một ấm trà nhài và hỏi đường ra ga.' : 'Làm quen với bạn cùng lớp rồi rủ nhau đi uống cà phê.'),
+          G.el('strong', l[0] === 'zh' ? 'Khám phá Trường Lạc  →' : 'Khám phá Brightford  →')));
+
     })));
     cloudBtn();
   }
   function backLang() { return opts.pickLang ? G.el('button.btn.ghost.sm.pl-back', { onclick: pickLang }, '‹ Chọn lại thứ tiếng') : null; }
   function cloudBtn() {
     if (G.cloudReady && G.cloudReady() && !G.cloudUser())
-      box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
+      box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đăng nhập để học tiếp'));
   }
   function zhWho() {
     screen();
