@@ -2034,6 +2034,17 @@ html.in-city, html.in-city body { overflow: hidden; overscroll-behavior: none; }
 .h-line>div {flex:1}
 .h-line small {display:block;color:#cbdaf0;margin-top:5px}
 .h-note {color:#bcd0e9;line-height:1.5;font-size:14px}
+.hp-invite{padding:12px 15px;background:linear-gradient(110deg,#164c4e,#172e46);border:1px solid #428384;border-radius:16px;margin:10px 0}
+.hp-invite b{display:block;margin:4px 0}
+.hp-invite small{color:#aff2de}
+.hp-invite .h-shift-options{margin-top:8px}
+.h-career{border:1px solid #32485e;background:#14283e;border-radius:16px;padding:0 12px 12px;margin-bottom:10px}
+.h-career .h-line{border:none;padding:10px 0}
+.h-career small:last-child{color:#9be3cd}
+.h-shift-options{display:flex;gap:7px;flex-wrap:wrap}
+.h-shift-options button{min-height:44px;flex:1 1 auto}
+.h-shift-options .hit:disabled{opacity:1;background:#a3ead1;color:#123633}
+.h-shift-options .miss:disabled{text-decoration:line-through;opacity:.64}
 .h-order {font-size:26px;margin:12px 4px;color:#ffdc93}
 .h-paid {padding:13px;background:#104139;color:#92f1d3;border-radius:14px}
 .meal-name{flex:1;min-width:0}.meal-name small{display:block;color:#c9d9de}
@@ -2299,4 +2310,10 @@ html #bike3d.bike-btn,html.act-on #bike3d.bike-btn{right:calc(max(18px,env(safe-
 @media(max-height:500px) and (orientation:landscape){
  #play.in-school #kai{top:calc(70px + env(safe-area-inset-top))!important;bottom:auto!important;left:auto!important;right:max(12px,env(safe-area-inset-right));transform:none!important}
  #play.in-school #kai.open{max-height:calc(100dvh - 234px);overflow-y:auto;align-items:flex-start}
+}
+@media(max-height:600px){
+ .hp-friends[open]{display:block;overflow-y:auto}
+ .hp-friends input{width:100%;margin-bottom:8px}
+ .hp-friends .hp-list{overflow:visible}
+ .hp-invite{padding:9px 12px;margin:6px 0}
 }
