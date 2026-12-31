@@ -1375,10 +1375,20 @@ var G = window.G || (window.G = {});
     });
   }
   /* nón: chuẩn rộng 1, đáy giữa ở gốc (tools/art/hat2glb.py); s rộng so với đầu, y cao trên xương đầu, z lùi, rx nghiêng, c màu */
-  var HAT = { cap: { s: 0.235, y: 0.105, z: 0.045, rx: -0.08, ry: Math.PI }, beret: { s: 0.22, y: 0.12, z: -0.005, rx: -0.15 }, cloche: { s: 0.215, y: 0.125, z: 0 },
-    straw: { s: 0.29, y: 0.135, z: -0.01, c: 0xe2c48a }, tophat: { s: 0.25, y: 0.14, z: -0.005 }, grad: { s: 0.28, y: 0.155, z: -0.005 },
-    phones: { s: 0.22, y: 0.13, z: 0.0 }, hardhat: { s: 0.235, y: 0.11, z: 0 }, flatcap: { s: 0.215, y: 0.12, z: 0.01, c: 0x6a5a48 },
-    elf: { s: 0.22, y: 0.13, z: -0.01 }, nonla: { s: 0.31, y: 0.10, z: -0.005 } };
+  // Head-local fit. The cap mesh runs along X, the other brims along Z.
+  var HAT = {
+    cap:{s:.35,y:.132,z:-.044,ry:-Math.PI/2},
+    beret:{s:.266,y:.135,z:0,rx:-.08},
+    cloche:{s:.296,y:.122,z:0},
+    straw:{s:.433,y:.124,z:0,c:0xe2c48a},
+    tophat:{s:.338,y:.136,z:0},
+    grad:{s:.337,y:.132,z:0},
+    phones:{s:.245,y:-.014,z:0},
+    hardhat:{s:.322,y:.114,z:0},
+    flatcap:{s:.345,y:.118,z:-.018,c:0x6a5a48},
+    elf:{s:.255,y:.131,z:0},
+    nonla:{s:.36,y:.081,z:0}
+  };
   R3.HAT = HAT;
   var HAT_GRAY_MAPS = {};
   function neutralHatMap(map) {
@@ -1393,7 +1403,7 @@ var G = window.G || (window.G = {});
       var pixels = ctx.getImageData(0, 0, canvas.width, canvas.height), p = pixels.data;
       for (var i = 0; i < p.length; i += 4) {
         var y = Math.round(p[i] * 0.2126 + p[i + 1] * 0.7152 + p[i + 2] * 0.0722);
-        p[i] = y; p[i + 1] = y; p[i + 2] = y;
+        p[i] = p[i + 1] = p[i + 2] = 156 + Math.round(y * .39);
       }
       ctx.putImageData(pixels, 0, 0);
       var gray = new THREE.CanvasTexture(canvas);
@@ -1416,12 +1426,15 @@ var G = window.G || (window.G = {});
         if (chosen && m.color) {
           // Hat textures are already colored; neutralize their hue first so the chosen swatch wins.
           if (m.map) m.map = neutralHatMap(m.map);
-          m.color.setHex(chosen); m.needsUpdate = true;
+          m.vertexColors = false; m.color.setHex(chosen); if (m.color.convertSRGBToLinear && !THREE.SRGBColorSpace) m.color.convertSRGBToLinear(); m.needsUpdate = true;
         } else if (H.c && m.color) { m.color.setHex(H.c); m.needsUpdate = true; }
       });
     } });
     h.scale.setScalar(H.s); h.rotation.set(H.rx || 0, H.ry || 0, 0);
-    w.add(h); w.position.set(0, H.y, H.z);
+    // Allow room for long fringes without moving the brim down over the eyes.
+    var fringe = /^(sk|hm|f)$/.test(AV.toc) && AV.mu !== 'phones';
+    if (fringe) { h.scale.x *= 1.08; h.scale.z *= AV.toc === "sk" ? 1.22 : 1.12; }
+    w.add(h); w.position.set(0, H.y + (fringe ? .018 : 0), H.z);
     w.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,0,'YXZ')));
     head.updateWorldMatrix(true,false);
     head.add(w);

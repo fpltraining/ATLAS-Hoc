@@ -60,7 +60,7 @@ var G = window.G || (window.G = {});
       if (fresh.length || up) {
         if (up) G.S.rankDaThay = r.label;
         G.save();
-        celebrate(up ? r : null, fresh);
+        if (up) celebrate(r, []);
       }
     } finally { busy = false; }
   };

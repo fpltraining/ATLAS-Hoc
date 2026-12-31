@@ -170,7 +170,7 @@ var G = window.G || (window.G = {});
     }
     root.appendChild(G.el('div.cr3',
       stage = G.el('div.cr3-stage', { style: { backgroundImage: 'url(' + G.assetUrl('h_campus.webp') + ')' } }, cv, wait,
-        G.el('div.cr3-school', G.el('img', { src: G.assetUrl('h_badge.webp'), alt: '' }), 'ĐẠI HỌC H'),
+
         G.el('div.cr3-turn', G.el('button.cr3-rb', { 'aria-label': 'Xoay trái', onclick: function () { if (pv) pv.turn(-0.8); } }, '‹'),
           G.el('button.cr3-rb', { 'aria-label': 'Xoay phải', onclick: function () { if (pv) pv.turn(0.8); } }, '›'))),
       G.el('div.cr3-side', head, body, foot)

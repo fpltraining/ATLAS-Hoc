@@ -281,7 +281,7 @@ var G = window.G || (window.G = {});
     G.S.viTri = { canh: id, x: Math.round(P.x), y: Math.round(P.y) };
     G.save();
     var PH = people(); for (var ph = 0; ph < PH.length; ph++) if (PH[ph].hx !== undefined) { PH[ph].x = PH[ph].hx; PH[ph].pmov = false; }   // NPC đi dạo: vào cảnh thì đứng lại chỗ cũ
-    if (G.checkFloorBadge && scene.kind === 'city') setTimeout(G.checkFloorBadge, 2600);   // huy hiệu mới (vd. vừa kiểm tra đầu vào): chúc mừng khi ra phố; chờ buổi học đầu mở (1,4 giây) để không che bài, hiện sau khi đóng bài
+
     camSnap = true; spawnTown(); fx = []; hudT = 0; weatherHint(); makePuddles();
     if (G.rainSound) G.rainSound(scene.kind === 'city' && G.weather() === 'rain');
     updateLocation();hallControls();
@@ -2168,7 +2168,7 @@ var G = window.G || (window.G = {});
     for (var j = 0; j < items.length; j++) items[j].draw(items[j].o);
     if (scene.buildings) for (var bl = 0; bl < scene.buildings.length; bl++) drawBuildingLabel(scene.buildings[bl]);
     // huy hiệu trên đầu nhân vật: anh Han bỏ 29/12/2026 ("không đẹp"); huy hiệu vẫn xem ở Hồ sơ
-    if (G.HEAD_BADGE && G.drawHeadBadge && !seat) G.drawHeadBadge(ctx, P.x, P.y - (raining() ? 170 : 104), P.moving, Date.now() / 1000);   // huy hiệu tầng (trời mưa: nằm trên chiếc ô)
+    if (!seat && G.S.ten) nameTag(G.S.ten, P.x, P.y - (raining() ? 180 : 124));
 
     if (scene.kind === 'hall') drawDoorPlates();
     updateQuest();
@@ -2221,9 +2221,9 @@ var G = window.G || (window.G = {});
       pr = G.W3D.project(null, w.x * 100, w.z * 100, 128); if (!pr || !pr.vis) continue;
       ctx.setTransform(dpr * pr.k * 1.1, 0, 0, dpr * pr.k * 1.1, dpr * pr.x, dpr * pr.y); bubble(0, 0, w.say[0], Math.min(1, w.sayT * 2));
     }
-    if (G.HEAD_BADGE && G.drawHeadBadge && !riding) {   // tắt (xem trên)
+    if (G.S.ten && !riding) {   // tắt (xem trên)
       pr = G.W3D.project(sceneId, P.x, P.y, raining() ? 160 : 112);
-      if (pr && pr.vis) { ctx.setTransform(dpr * pr.k, 0, 0, dpr * pr.k, dpr * pr.x, dpr * pr.y); G.drawHeadBadge(ctx, 0, 0, P.moving, Date.now() / 1000); }
+      if (pr && pr.vis) { ctx.setTransform(dpr * pr.k, 0, 0, dpr * pr.k, dpr * pr.x, dpr * pr.y); nameTag(G.S.ten, 0, -22); }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (wx.rain > 0.02) drawRain(wx.rain);

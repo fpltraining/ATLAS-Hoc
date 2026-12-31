@@ -107,8 +107,7 @@ G.lifeBase = function (L) { var a = []; for (var i = 0; i < L.talks.length; i++)
     body.appendChild(G.el('div.tg-list.lf-mode',
       G.switchRow('headphone', 'Chỉ nghe, ẩn chữ', 'Nghe người kia nói rồi chọn câu đáp, nói xong mới hiện chữ', !!cd.chiNgheNoi, function (on) { cd.chiNgheNoi = on; G.save(); }),
       G.switchRow('book', 'Hiện nghĩa tiếng Việt dưới câu đáp', 'Tắt để tự hiểu câu ' + (zh() ? 'tiếng Trung' : 'tiếng Anh'), showOptVi(), function (on) { cd.nghiaDapAn = on; G.save(); })));
-    if (L.souvenir) body.appendChild(G.el('div.souv-row', G.imgEl(L.souvenir.img, 'souv-img'),
-      G.el('div', G.el('b', 'Đồ kỷ niệm: ' + L.souvenir.name), G.el('div.small.faint', st.kyNiem ? 'Đã nhận, bày ở Ngôi nhà chung.' : 'Xong cả ' + G.lifeBase(L).length + ' tình huống để nhận (' + n + '/' + G.lifeBase(L).length + ').'))));
+
   }
 
   function talk(ti) {
@@ -171,13 +170,9 @@ G.lifeBase = function (L) { var a = []; for (var i = 0; i < L.talks.length; i++)
     if (scores && scores.length) { var sum = 0; for (var si = 0; si < scores.length; si++) sum += scores[si]; avg = Math.round(sum / scores.length); }
     body.appendChild(G.el('div.result.pass', G.el('b', 'Xong: ' + L.talks[ti].title), G.el('div', '+' + (first ? 20 : 5) + ' XP'),
       avg !== null ? G.el('div', 'Điểm nói trung bình: ' + avg + '/100 · ' + G.scoreLabel(avg)[0]) : null));
-    if (gift) {
-      G.confetti();
-      body.appendChild(G.el('div.souv-gift', G.imgEl(L.souvenir.img, 'souv-big'),
-        G.el('b', 'Nhận đồ kỷ niệm: ' + L.souvenir.name), G.el('div.small', 'Đã bày ở Ngôi nhà chung.')));
-    }
+
     body.appendChild(G.el('div.row', G.el('button.btn', { onclick: home }, '‹ Các tình huống'),
-      G.el('button.btn.seal', { onclick: function () { G.closeLesson(); if (!zh()) G.kaiSay(gift ? 'Bạn nhận được ' + L.souvenir.name + '!' : 'Nói chuyện giỏi lắm!'); } }, 'Xong ›')));
+      G.el('button.btn.seal', { onclick: function () { G.closeLesson(); if (!zh()) G.kaiSay('Nói chuyện giỏi lắm!'); } }, 'Xong ›')));
     scrollEnd();
   }
 

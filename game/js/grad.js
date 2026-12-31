@@ -50,7 +50,7 @@ var G = window.G || (window.G = {});
           document.body.removeChild(wrap);
           if (zh) { G.toast(after); G.goLobby(); return; }
           G.kaiSay(after);
-          if (G.checkFloorBadge) setTimeout(G.checkFloorBadge, 600);   // có chứng chỉ tầng: nhận huy hiệu trên đầu
+
         } }, 'Nhận chứng chỉ ›')
       )
     );

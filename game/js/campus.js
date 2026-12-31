@@ -678,7 +678,7 @@ var G = window.G || (window.G = {});
   }
   function league() {
     var lang=G.lang(),dv=G.S.dauVao;
-    pane.appendChild(G.rankCard());
+    say('Bậc hiện tại · ' + G.rankOf().label);
     say('Bậc học xác định theo kết quả xếp lớp và chứng chỉ. Hoàn thành lần lượt các phòng trong bậc hiện tại.');
     if (!dv) pane.appendChild(button('Xếp lớp', function () {
       box.close(); if (lang === 'zh') G.openZhPlacement(G.goLobby); else G.openPlacement(G.goLobby);

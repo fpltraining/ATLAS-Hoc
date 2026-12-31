@@ -295,9 +295,7 @@ var G = window.G || (window.G = {});
 
     G.enter(root.querySelectorAll('.pstats .stat'), { gap: 50 });
     // huy hiệu trên đầu theo tầng (khi đã có hình)
-    var fbg = !zh && G.floorBadgeGrid && G.floorBadgeGrid();
-    if (fbg) { P.me.appendChild(G.el('h2.sec', 'Huy hiệu trên đầu')); P.me.appendChild(fbg); }
-    if (G.checkFloorBadge && !zh) setTimeout(G.checkFloorBadge, 700);
+
 
     if (G.weeklyChart) {
       // 1. Bắt đầu từ đây: một việc, một nút cam (người học mở app là biết bấm vào đâu)
@@ -358,16 +356,6 @@ var G = window.G || (window.G = {});
       }
       }
     }
-    P.me.appendChild(G.el('h2.sec', 'Bậc học và huy hiệu'));
-    P.me.appendChild(G.rankCard());
-    P.me.appendChild(G.badgeGrid());
-
-    if (!zh) P.me.appendChild(G.el('h2.sec', 'Đồ kỷ niệm'));
-    if (!zh) P.me.appendChild(G.el('div.souvs', G.souvenirs().map(function (v) {
-      // món chưa nhận: bóng mờ của món đồ và việc cần làm để nhận (taste-skill: không để chữ giữ chỗ)
-      return G.el('div.souv' + (v.got ? '' : '.lock'), G.imgEl(v.item.img, 'souv-img'), G.el('b', v.got ? v.item.name : 'Quà ở ' + v.place), G.el('span.faint', v.got ? v.place : 'Xong 3 tình huống ở đây để nhận'));
-    })));
-
     // thứ tiếng đang học = thành phố (anh Han 30/12/2026: Sảnh chỉ hiện một thành phố, đổi ở đây)
     P.set.appendChild(G.el('div.cl-card.lang-card', G.el('b', 'Thứ tiếng đang học'),
       G.el('span.small.faint', 'Mỗi thứ tiếng là một thành phố, tiến độ riêng. Đổi qua lại không mất bài.'), citySwitch()));
