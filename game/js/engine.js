@@ -846,7 +846,10 @@ var G = window.G || (window.G = {});
     else if (keys.l || keys.r || keys.u || keys.d) { vx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); vy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); target = null; pending = null; path = []; camRel = true; navStop(); }
     else if (target) {
       var tx = target.x - P.x, ty = target.y - P.y, dist = Math.sqrt(tx * tx + ty * ty);
-      if (pending && near && near.label === pendingLabel) {
+      // The centre of a parked car is solid. Finish at boarding distance.
+      if (nav && nav.vehicle && pending === navArrive && G.R3 && !G.R3.farVehicle()) {
+        target = null; path = []; pending = null; navArrive();
+      } else if (pending && near && near.label === pendingLabel) {
         target = null; path = []; var p0 = pending; pending = null; p0();
       } else if (dist < 8) {
         if (path.length) { target = path.shift(); tx = target.x - P.x; ty = target.y - P.y; dist = Math.sqrt(tx * tx + ty * ty) || 1; vx = tx / dist; vy = ty / dist; }
@@ -1663,7 +1666,7 @@ var G = window.G || (window.G = {});
   G.navNow = function () { return nav; };
   G.navTo = function (p,fromMap) {
     if (!p || riding === 'go' || riding === 'wait' || seat) return false;
-    questWalk = false; nav = { venue:fromMap && p.venue ? p.kind : '', scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
+    questWalk = false; nav = { vehicle:!!p.vehicle, venue:fromMap && p.venue ? p.kind : '', scene: p.scene, x: p.x, y: p.y, name: p.name, label: p.label || '' }; navUi();
     if (!navGo()) { G.toast('Chưa tìm được đường tới ' + p.name + '.'); return false; }
     G.kaiSay('Đang đi tới ' + p.name + '. Kéo cần điều khiển là dừng lại.');
     return true;

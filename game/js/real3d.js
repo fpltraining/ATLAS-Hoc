@@ -1936,7 +1936,9 @@ var G = window.G || (window.G = {});
   };
   R3.parkedPlace=function(){
     var park=garage[vehicleKey()];
-    return park&&destination(park.x,park.z,park.bk.car?'Ô tô của bạn':'Xe đạp của bạn');
+    var place=park&&destination(park.x,park.z,park.bk.car?'Ô tô của bạn':'Xe đạp của bạn');
+    if(place)place.vehicle=true;
+    return place;
   };
   R3.farVehicle=function(){
     var park=garage[vehicleKey()];
@@ -1956,8 +1958,8 @@ var G = window.G || (window.G = {});
     var b=c.bike;
     if(!b||!c.me||!b.h.children.length)return;
     var yaw=c.yaw,space=b.car?1.5:.64,x=c.x,z=c.z;
-    var name=b.key,park={bk:b,x:x,z:z};
-    if(lot&&Math.hypot(x-lot.x,z-lot.z)<2.2){
+    var name=b.key;
+    if(lot&&Math.hypot(x-lot.x,z-lot.z)<2.2&&Math.hypot(x-lot.x-(b.car?-1.24:1.08),z-lot.z)<2.5){
       x=lot.x+(b.car?-1.24:1.08);z=lot.z;
       yaw=Math.PI;
     }else{
@@ -1972,7 +1974,7 @@ var G = window.G || (window.G = {});
     b.push=false;
     c.g.remove(b.h);A.SC.add(b.h);
     b.h.position.set(x,.016,z);b.h.rotation.set(0,yaw,b.car?0:-.095);
-    garage[name]=park;
+    garage[name]={bk:b,x:x,z:z};
   }
   R3.setBike = function (on) {
     if(!ME||!ME.o||!!ME.bike===!!on)return;
