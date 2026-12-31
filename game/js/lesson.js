@@ -47,6 +47,8 @@ var G = window.G || (window.G = {});
     }
     G.teach([guide(id==='zh-py'?5:0),example(room.intro[0],room.lang),vi(room.intro[1])]);
   };
+  // 子 is a neutral noun suffix here, but zǐ in the radicals lesson.
+  G.isZiSuffix=function(){return !!(R&&R.id==='zh-l097'&&panel&&panel.classList.contains('open'));};
   function teacher() { return G.NPCS[R.teacher]; }
   /* chữ của ngôn ngữ đang học (tiếng Anh hoặc chữ Hán) và pinyin */
   function T(it) { return it.en || it.zh; }

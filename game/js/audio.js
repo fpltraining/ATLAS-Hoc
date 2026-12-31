@@ -32,12 +32,27 @@ var G = window.G || (window.G = {});
   // Isolated Mandarin tones, resynthesized from the female 麻 in 这是麻。
   // Keep natural connected speech intact, including tone sandhi.
   var maTone = { '妈': 1, '麻': 2, '马': 3, '骂': 4 };
-  G.audioUrl = function (text, lang) {
+  // The published pack contains only files successfully rendered. A local
+  // preview can additionally request the current lesson from its build queue.
+  var mandarin = {}, onDemand = {};
+  if(window.fetch)fetch('sfx/mandarin/index.json?v=202').then(function(res){
+    return res.ok ? res.json() : null;
+  }).then(function(pack){
+    if(!pack)return;
+    mandarin=pack.ready||{};
+    if(location.hostname==='127.0.0.1')onDemand=pack.pending||{};
+  }).catch(function(){});
+  G.audioUrl = function (text, lang, preload) {
     if (lang === 'zh' && Object.prototype.hasOwnProperty.call(maTone, text)) {
       return 'sfx/mandarin/ma' + maTone[text] + '.mp3';
     }
-    if (!index || !index[lang]) return null;
     var k = G.audioKey(lang, text);
+    if(lang==='zh'){
+      var id=text==='子'&&G.isZiSuffix&&G.isZiSuffix()?'zi5':k;
+      if(mandarin[id]||(!preload&&onDemand[id]))return 'sfx/mandarin/'+id+'.mp3?v=202';
+      if(preload&&onDemand[id])return null;
+    }
+    if (!index || !index[lang]) return null;
     if (!index[lang][k]) return null;
     // v=2: giọng đã chuẩn hoá âm lượng; v=3: tệp lệch âm lượng đã chỉnh lại (21/11/2026, data/audio.json mục fix)
     // G.AUDIO_BASE: đặt trong js/cloud_config.js khi chuyển kho giọng đọc (24.000 tệp) sang CDN, vd 'https://cdn.example.com/audio/'
@@ -276,7 +291,7 @@ var G = window.G || (window.G = {});
   G.warmAudio = function (texts, lang) {
     if (!index) { setTimeout(function () { G.warmAudio(texts, lang); }, 800); return; }
     for (var i = 0; i < texts.length; i++) {
-      var u = G.audioUrl(texts[i], lang);
+      var u = G.audioUrl(texts[i], lang, true);
       if (u) { var x = new XMLHttpRequest(); x.open('GET', u); x.send(); }
     }
   };
