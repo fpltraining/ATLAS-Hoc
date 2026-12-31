@@ -8,7 +8,13 @@ G.ROOMS = G.ROOMS || {};
 
   G.ROOMS['zh-py'] = {
     id: 'zh-py', lang: 'zh', title: 'Phát âm · Pinyin và 4 thanh', teacher: 'wang',
-    intro: ['你好！我是王老师。', 'Mình là cô Vương. Tiếng Trung có 4 thanh: ā (ngang cao), á (đi lên), ǎ (xuống rồi lên), à (đi xuống). Nghe kỹ để phân biệt nhé.'],
+    intro: ['你好！我是王老师。', 'Cô là cô Vương. Cùng một âm, chỉ cần đổi thanh là nghĩa đã khác. Em nghe bốn cách đọc này nhé.'],
+    toneLines: [
+      'Thanh một. Giữ giọng cao và đều.',
+      'Thanh hai. Nâng giọng từ thấp lên cao.',
+      'Thanh ba. Hạ giọng xuống thấp, rồi nâng nhẹ lên.',
+      'Thanh bốn. Hạ giọng nhanh từ cao xuống thấp.'
+    ],
     introPy: 'Nǐ hǎo! Wǒ shì Wáng lǎoshī.',
     items: [
       Z('妈', 'mā', 'mẹ · thanh 1', '妈妈 很 好。', 'Māma hěn hǎo.', 'Mẹ rất khoẻ.'),

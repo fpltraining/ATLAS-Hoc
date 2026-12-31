@@ -12,7 +12,7 @@ var G = window.G || (window.G = {});
   var U = 0.01;                          // 1 px bản đồ 2D = 0.01 đơn vị 3D (3D thật: × MAPK, xem build)
   /* 3D thật (anh Han 18/12/2026: "map quá nhỏ"): bản đồ, nhà, cây, đường to ra MAPK lần so với người; người 3D, xe 3D, xe đạp,
      đồ cỡ người (cột đèn, ghế, biển, trụ nước…) giữ cỡ thật theo UO; đi bộ chậm lại theo tỉ lệ (engine.js) nên đi hết một khu lâu hơn */
-  var MAPK = 1.5, UO = 0.01;
+  var MAPK = 2.2, UO = 0.01;
   /* đồ thuộc cảnh (to theo bản đồ): cây, bụi, hoa, đá, đài phun nước, cổng, cầu, thuyền; còn lại là đồ cỡ người */
   var BIGPROP = /tree|willow|plum|bamboo|bush|flower|rock|stone|fountain|pond|zh_gate|statue|pagoda|bridge|boat|well|grass|hedge|garden/;
   var LEAN = 0.3;                        // tấm giấy ngả về sau (rad) để nhìn từ trên xuống không bị dẹt
@@ -83,7 +83,7 @@ var G = window.G || (window.G = {});
     bikeBtn();
   }
   /* nút lên / xuống xe đạp (chỉ thành phố 3D thật có người VRoid, real3d.js R3.setBike) */
-  var bikeEl = null;
+  var bikeEl = null, pushEl;
   function bikeBtn() {
     var show = W3.active && R3ON && G.R3.people() && P3 && P3.base === 'r3' && !(ST && ST.player && ST.player.hidden);
     if (!bikeEl && show) {
@@ -92,15 +92,28 @@ var G = window.G || (window.G = {});
       bikeEl.appendChild(G.ic3('bike', 'ic3-s')); bikeEl.appendChild(document.createElement('span'));
       bikeEl.onclick = function (e) { e.stopPropagation(); G.R3.setBike(!G.R3.bikeOn()); bikeBtn(); if (G.sfx) G.sfx('tap'); };
       play.appendChild(bikeEl);
+      pushEl=document.createElement('button');pushEl.id='push-bike';
+      pushEl.type='button';pushEl.hidden=true;
+      pushEl.onclick=function(e){e.stopPropagation();G.R3.pushCycle();bikeBtn();};
+      play.appendChild(pushEl);
     }
     if (!bikeEl) return;
     var on = !!(show && G.R3.bikeOn()), key = (show ? 1 : 0) + (on ? 2 : 0);
+    var ride=show&&G.personalVehicle&&G.personalVehicle(),car=ride&&ride[1]==='car';
+    var boarding=show&&G.R3.boarding();
+    bikeEl.disabled=pushEl.disabled=!!boarding;
+    var far=show&&!on&&G.R3.farVehicle(),push=on&&G.R3.pushing();
+    key+='-'+(ride?ride[2]:'base')+'-'+far+'-'+push;
     if (bikeEl._k === key) return;
     bikeEl._k = key;
     bikeEl.style.display = show ? 'flex' : 'none';
     bikeEl.classList.toggle('on', on);
-    bikeEl.lastChild.textContent = on ? 'Xuống xe' : 'Đạp xe';
-    bikeEl.setAttribute('aria-label', on ? 'Xuống xe đạp' : 'Lên xe đạp');
+    bikeEl.classList.toggle('is-car',!!car);
+    document.documentElement.classList.toggle('walking-cycle',!!on&&!car);
+    pushEl.hidden=!on||!!car;
+    pushEl.textContent=push?'Đạp xe':'Dắt xe';
+    bikeEl.lastChild.textContent = far?'Tới xe':push?'Đỗ xe':on?'Xuống xe':car?'Lên ô tô':'Lên xe';
+    bikeEl.setAttribute('aria-label', far?'Đi tới xe đã đỗ':push?'Đỗ xe':(on?'Xuống ':'Lên ')+(ride?ride[0]:'xe đạp'));
   }
 
   /* ---------- hình ---------- */
@@ -322,7 +335,7 @@ var G = window.G || (window.G = {});
     /* mặt đất: đồng cỏ màu nước trải tới chân trời (grass_tile.webp: ghép từ cỏ trong các tờ bản đồ, lặp liền mép)
        + tờ bản đồ từng khu; ngoài các khu có cây, bụi, đá rải ra để nhìn xa không thấy mép bản đồ */
     var grass = tex('grass_tile.webp'); grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set(43, 31);
-    var base = new THREE.Mesh(new THREE.PlaneGeometry(220, 160), new THREE.MeshLambertMaterial({ map: grass, color: 0xf6f3e6 }));
+    var base = new THREE.Mesh(new THREE.PlaneGeometry(360, 320), new THREE.MeshLambertMaterial({ map: grass, color: 0xf6f3e6 }));
     base.rotation.x = -Math.PI / 2; base.position.set(0, -0.01, 10.24); base.receiveShadow = true; SC.add(base);
     for (var id in G.WORLD3D) if (G.WORLD3D.hasOwnProperty(id) && G.SCENES[id]) DIST.push({ id: id, ox: G.WORLD3D[id].ox, oy: G.WORLD3D[id].oy, s: G.SCENES[id] });
     W3.city = DIST.length && DIST[0].s.city === 'zh' ? 'zh' : 'en';   // bản 3D dựng cho một thành phố (main.js G.useWorld)
@@ -381,7 +394,7 @@ var G = window.G || (window.G = {});
     var C = G.country && G.country(); W3.countryN = 0; if (!C) return;
     W3.country3d = R3ON && G.R3.country ? G.R3.country(C.items) : 0;   // bật 3D thật: cây, bụi, đá là mô hình 3D vẽ hàng loạt (real3d.js)
     C.items.forEach(function (it) {
-      if (it.r3) return;
+      if (it.r3 || R3ON) return;
       var tree = it.fold === 'tree', g = card(it.img, it.x, it.y, it.s, 0.96, { fold: it.fold, pop: false, own: tree });
       if (tree) FADE.push(g);
     });
@@ -411,6 +424,7 @@ var G = window.G || (window.G = {});
      Sương ở mép hình trong dần (webp có kênh trong suốt) nên vẽ kiểu trong suốt; đứng chắn giữa camera và người thì mờ hẳn đi */
   var FARS = [];
   function buildFar(C) {
+    if(R3ON)return;
     (C.far || []).forEach(function (f) {
       var t = tex(f.img);   // lật trái phải bằng tỉ lệ âm (không tải thêm bản lật: đỡ bộ nhớ máy)
       var m = new THREE.Mesh(PLANE, new THREE.MeshLambertMaterial({ map: t, emissive: 0x6a6a6a, emissiveMap: t, transparent: true, alphaTest: 0.03, depthWrite: false, side: THREE.DoubleSide }));
@@ -443,12 +457,13 @@ var G = window.G || (window.G = {});
       plate(b.name, d.ox + b.x, d.oy + b.y + 26, g.userData.pop);
     });
     (s.props || []).forEach(function (p) {
+      if (p.flat && r3) return;
       if (p.flat) {   // nằm sát mặt nước / mặt đất (lá sen)
         var fm = new THREE.Mesh(BLOBG, new THREE.MeshLambertMaterial({ map: tex(p.img), transparent: true, alphaTest: 0.4, depthWrite: false }));
         fm.scale.set(p.s * U, 1, p.s * U); fm.position.set((d.ox + p.x) * U, 0.02, (d.oy + p.y) * U); fm.renderOrder = 1; SC.add(fm); FLATS.push({ m: fm, ph: Math.random() * 6 });
         return;
       }
-      if (r3 && (G.R3.prop(d, p) || p.r3hide)) return;
+      if (r3) { G.R3.prop(d,p); return; }
       var tree = /tree|willow|plum|bamboo/.test(p.img), obj = !BIGPROP.test(p.img), Up = obj ? UO : U;   // cây Trường Lạc trấn (liễu, mai, trúc) đung đưa, mờ đi khi che người như cây Brightford
       // đài phun nước tròn: bản 3D thật (camera thấp) không gập đôi tấm giấy, gập thì vành hồ bị méo (anh Han 17/12/2026)
       var g = card(p.img, d.ox + p.x, d.oy + p.y, p.s, 0.96, { obj: obj, own: tree || /fountain|zh_gate/.test(p.img), fold: tree || /bush/.test(p.img) ? 'tree' : r3 && /fountain/.test(p.img) ? null : /fountain|kiosk|cart|news|chess|well/.test(p.img) ? 'b' : null });
@@ -466,7 +481,7 @@ var G = window.G || (window.G = {});
     ((G.PEOPLE && G.PEOPLE[d.id]) || []).forEach(function (o) {
       if (G.guideOff && G.guideOff(o)) return;
       var n = G.NPCS[o.npc], e = { o: o, d: d, bub: talkBubble() };
-      if (r3 && G.R3.person(d, o, e)) return;
+      if (r3) { G.R3.person(d,o,e); return; }
       if (o.bimg) {   // tiệm nhỏ có hình toà nhà: người bán ở bên trong
         var bs = o.bs || 210, g = card(o.bimg, d.ox + o.x, d.oy + o.y + 14, bs, 0.975, { own: true, fold: 'b' }); FADE.push(g);
         g.userData.mesh.userData.pick = { kind: 'npc', id: d.id, x: o.x, y: o.y + 40 }; PICK.push(g.userData.mesh);
@@ -503,11 +518,25 @@ var G = window.G || (window.G = {});
 
   /* ---------- người đi đường: mỗi khu vài người, đi tới điểm ngẫu nhiên rồi dừng nghỉ, gặp người chơi thì chào ---------- */
   function blockedW(wx, wz) { return G.blockedWorld ? G.blockedWorld(wx / U, wz / U) : false; }
+  // All vehicle footprints are in scene metres. Allow an overlapping actor to step out.
+  function clearTraffic(x,z,nx,nz,r){
+    if(!R3ON)return true;
+    for(var i=0;i<CARS.length;i++){
+      var c=CARS[i];
+      if(!c.r3||!c.g.visible||!c.g.children.length)continue;
+      if(!G.R3.clearBody(c.x*U,c.L.y*U,1,0,x,z,nx,nz,r))return false;
+    }
+    return G.R3.clearLocalTraffic(x,z,nx,nz,r);
+  }
+  W3.trafficClear=function(gx,gy,nx,ny){
+    return !R3ON||clearTraffic(gx*U,gy*U,nx*U,ny*U,G.R3.roadRadius());
+  };
   function tryMove(o, vx, vz, step) {
     var nx = o.x + vx * step, nz = o.z + vz * step;
+    if(!clearTraffic(o.x,o.z,nx,nz,.29))return false;
     if (!blockedW(nx, nz)) { o.x = nx; o.z = nz; return true; }
-    if (Math.abs(vx) > 0.2 && !blockedW(o.x + (vx > 0 ? 1 : -1) * step * Math.abs(vx), o.z)) { o.x += (vx > 0 ? 1 : -1) * step * Math.abs(vx); return true; }
-    if (Math.abs(vz) > 0.2 && !blockedW(o.x, o.z + (vz > 0 ? 1 : -1) * step * Math.abs(vz))) { o.z += (vz > 0 ? 1 : -1) * step * Math.abs(vz); return true; }
+    if (Math.abs(vx) > 0.2 && clearTraffic(o.x,o.z,nx,o.z,.29) && !blockedW(o.x + (vx > 0 ? 1 : -1) * step * Math.abs(vx), o.z)) { o.x += (vx > 0 ? 1 : -1) * step * Math.abs(vx); return true; }
+    if (Math.abs(vz) > 0.2 && clearTraffic(o.x,o.z,o.x,nz,.29) && !blockedW(o.x, o.z + (vz > 0 ? 1 : -1) * step * Math.abs(vz))) { o.z += (vz > 0 ? 1 : -1) * step * Math.abs(vz); return true; }
     return false;
   }
   function freeSpot(d) {
@@ -519,7 +548,7 @@ var G = window.G || (window.G = {});
     var SETS = (G.TOWNIE_SETS || []).filter(function (s) { return has('person_' + s + '_down_w1.png') || has('person_' + s + '_left_w1.png'); });
     DIST.forEach(function (d, di) {
       var r3p = R3ON && G.R3.people() && G.R3.on(d), n = r3p || W3.city === 'zh' ? 0 : d.id === 'home_en' ? 4 : 6;
-      if (r3p) G.R3.walkers(d, d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
+      if (r3p) G.R3.walkers(d, d.id === 'campus_en' ? 3 : d.id === 'home_en' || d.id === 'oldtown_zh' ? 3 : 4);   // người đi đường VRoid
       for (var i = 0; i < n && SETS.length; i++) {
         var sp = freeSpot(d), w = walker('person_' + SETS[(i + di * 3) % SETS.length], sp.x / U, sp.z / U, 118, 0.957);
         w.d = d; w.wait = Math.random() * 2; w.sp = 1.0 + Math.random() * 0.35; w.t = Math.random() * 3; w.talkCd = 6 + Math.random() * 14; w.sayT = 0;
@@ -593,7 +622,7 @@ var G = window.G || (window.G = {});
       c = { g: new THREE.Group(), w: 165, r3: 1 }; SC.add(c.g); G.R3.carModel(c.g); c.g.rotation.y = L.dir * Math.PI / 2;
       c.b = blob(0.5); c.b.material = BLOBM.clone(); c.b.scale.set(1.75, 1, 0.42);
     } else c = carCard(t.n + '_side.png', t.h, t.k);
-    c.t = t; c.L = L; c.x = x !== undefined ? x : (L.dir > 0 ? X0 : X1); c.v = t.v * (0.85 + Math.random() * 0.3) * UO / U; c.max = c.v;   // bản đồ phóng to: tốc độ px giảm theo để xe chạy nhanh như cũ c.ph = Math.random() * 6;
+    c.t = t; c.L = L; c.x = x !== undefined ? x : (L.dir > 0 ? X0 : X1); c.v = t.v * (0.85 + Math.random() * 0.3) * UO / U; c.max = c.v; c.ph = Math.random() * 6;
     if (!c.r3) c.g.scale.x = (L.dir > 0 ? -1 : 1) * c.w * UO;   // hình xe hướng sang trái: chạy sang phải thì lật
     CARS.push(c); return c;
   }
@@ -617,16 +646,32 @@ var G = window.G || (window.G = {});
         if (!last || Math.abs(last.x - (L.dir > 0 ? X0 : X1)) > 360) { spawnCar(L); L.next = LONG ? 5 + Math.random() * 7 : 3 + Math.random() * 6; } else L.next = 1;
       }
     });
-    var peds = TOWN.slice(); if (P3 && P3.g.visible) peds.push(P3); if (K3 && K3.g.visible) peds.push(K3);
+    var peds = TOWN.slice(); if(CAR3)G.R3.addRoadUsers(peds); if (P3 && P3.g.visible) peds.push(P3); if (K3 && K3.g.visible) peds.push(K3);
     for (i = CARS.length - 1; i >= 0; i--) {
       var c = CARS[i], L = c.L, front = c.x + L.dir * c.w / 2, want = c.max;
-      for (j = 0; j < CARS.length; j++) { var o = CARS[j]; if (o === c || o.L !== L) continue; var gap = (o.x - c.x) * L.dir - (o.w + c.w) / 2; if (gap > 0 && gap < 220) want = Math.min(want, o.v * (gap > 90 ? 1 : 0)); }
-      for (j = 0; j < peds.length; j++) { var q = peds[j], px = q.x / U, pz = q.z / U, ahead = (px - front) * L.dir; if (Math.abs(pz - L.y) < 80 && ahead > -20 && ahead < 200) want = 0; }   // người trên đường trước mũi xe: phanh
+      var limit=Infinity;
+      for(j=0;j<CARS.length;j++){
+        var o=CARS[j];
+        if(o===c||o.L!==L)continue;
+        var gap=(o.x-c.x)*L.dir-(o.w+c.w)/2;
+        if(gap<=-(o.w+c.w)/2)continue;
+        limit=Math.min(limit,Math.max(0,gap-12));
+        if(gap<150)want=Math.min(want,Math.max(0,o.v+(gap-45)*1.25));
+      }
+      for(j=0;j<peds.length;j++){
+        var q=peds[j],ahead=(q.x/U-front)*L.dir;
+        var radius=c.r3?(q===P3?G.R3.roadRadius():q.roadRadius||(q.bike ? .77:.3))/U:22;
+        if(Math.abs(q.z/U-L.y)>(c.r3?.76/U:49)+radius+6||ahead< -c.w/2)continue;
+        var room=Math.max(0,ahead-radius-9);
+        limit=Math.min(limit,room);
+        want=Math.min(want,room*2.1);
+      }
       if (TLS.length && LIGHT !== 'green') {   // đèn đỏ / vàng: dừng trước vạch qua đường (đã qua vạch thì đi tiếp)
         var line = L.dir > 0 ? CROSS0 - 18 : CROSS1 + 18, toLine = (line - front) * L.dir;
         if (toLine > (LIGHT === 'yellow' ? 30 : -4) && toLine < 190) want = Math.min(want, toLine < 12 ? 0 : c.max * Math.min(1, toLine / 190));
       }
       c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 4 : 1.2));
+      if(dt>0)c.v=Math.min(c.v,limit/dt);
       c.x += L.dir * c.v * dt;
       var edge = Math.min(c.x - X0, X1 - c.x), op = Math.max(0, Math.min(1, edge / 140));
       var bump = c.v > 5 ? Math.abs(Math.sin(T * 14 + c.ph)) * 0.008 : 0;
@@ -952,7 +997,9 @@ var G = window.G || (window.G = {});
   var avCanvas = null, avTex = null, avMesh = null;
   function ensurePlayer(who) {
     var base = R3ON && G.R3.people() ? 'r3' : who === 'kai' ? 'kai' : who === 'custom' ? 'custom' : 'player_' + who;
-    if (P3 && P3.base === base) return;
+    if (P3 && P3.base === base && !G.outfitChanged) return;
+    G.outfitChanged = false;
+    if (P3 && P3.base === 'r3') G.R3.retire(P3);
     if (P3) { SC.remove(P3.g); SC.remove(P3.blob); if (P3.um) SC.remove(P3.um); }
     if (base === 'r3') P3 = G.R3.player();   // thành phố 3D thật: nhân vật của mình là người VRoid; Kai vẫn là tấm giấy đi theo
     else if (base === 'custom') {   // nhân vật tự tạo: ghép lớp hình lên một tấm canvas, cập nhật mỗi khung
@@ -965,7 +1012,7 @@ var G = window.G || (window.G = {});
     if (base !== 'r3') addUmbrella(P3, who === 'kai' ? 3 : 0);
     if (K3) { SC.remove(K3.g); SC.remove(K3.blob); if (K3.um) SC.remove(K3.um); K3 = null; }
     var bud = W3.city === 'zh' && G.hasWalk && G.hasWalk('long', 'down') ? 'long' : 'kai';   // Trường Lạc trấn: rồng con Tiểu Long đi theo
-    if (who !== bud && G.KAI_FOLLOW) {   // Kai không đi theo nữa (engine.js G.KAI_FOLLOW): đứng trước nhà như người dân
+    if (!R3ON && who !== bud && G.KAI_FOLLOW) {   // Kai không đi theo nữa (engine.js G.KAI_FOLLOW): đứng trước nhà như người dân
       if (G.hasWalk && G.hasWalk(bud, 'down')) K3 = walker(bud, 0, 0, 86, 490 / 512);
       else { K3 = { base: null, x: 0, z: 0, dir: 'down', t: 0, S: 82 }; K3.g = card(bud + '_follow.png', 0, 0, 82, 497 / 512, { own: true, pop: false }); K3.blob = blob(0.18); }
     }
@@ -1026,7 +1073,7 @@ var G = window.G || (window.G = {});
         if (w.moving) { var pv = DIRV[o.pdir] || DIRV.down; setDir(w, pv[0], pv[1]); } else if (close) faceTo(w, dx, dz); else { w.dir = 'down'; w.hx = undefined; }
         drawWalker(w);
         e.plate.position.set(w.x, 0.16, w.z + 0.47);
-        var pd2 = Math.sqrt(dx * dx + dz * dz); e.plate.material.opacity = pd2 < 6 ? 1 : Math.max(0, 1 - (pd2 - 6) / 3); e.plate.visible = e.plate.material.opacity > 0.02;
+        var pd2 = Math.sqrt(dx * dx + dz * dz); e.plate.material.opacity = labelAlpha(w.x - FX, w.z - FZ, pd2); e.plate.visible = e.plate.material.opacity > 0.02;
         e.bub.visible = !!e.need && pd2 < 6.5;
         if (e.bub.visible) { var hv = upv(1.42 + Math.sin(T * 3 + i) * 0.04); e.bub.position.set(w.x + hv[0], hv[1], w.z + hv[2]); }
       } else {
@@ -1066,7 +1113,7 @@ var G = window.G || (window.G = {});
       DUCKS.push({ sp: sp, tn: tex('duck_' + k + '.png'), tf: texFlip('duck_' + k + '.png'), y: k === 1 ? 260 : 640, v: (k === 1 ? 1 : -1) * 18, u: 0.3 + k * 0.2, ph: k * 2 });
     }
     if (!r3 && has('fish_jump.png')) { JUMP = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('fish_jump.png'), transparent: true, alphaTest: 0.3 })); JUMP.visible = false; SC.add(JUMP); }
-    if (has('water_sparkle.png')) {   // hai lớp lấp lánh trên lòng sông, chớp tắt xen kẽ
+    if (!r3 && has('water_sparkle.png')) {   // hai lớp lấp lánh trên lòng sông, chớp tắt xen kẽ
       var st = tex('water_sparkle.png'); st.wrapS = st.wrapT = THREE.RepeatWrapping;
       for (var L = 0; L < 2; L++) {
         var cv2 = document.createElement('canvas'); cv2.width = 256; cv2.height = 1024; var x2 = cv2.getContext('2d');
@@ -1178,10 +1225,9 @@ var G = window.G || (window.G = {});
   /* ---------- xe đưa đón học sinh: chạy theo đường (điểm px toàn thành phố), camera đi theo xe ---------- */
   var SH = null;
   W3.shuttle = function (pts, stopAt, onBoard, onDone) {
-    if (!W3.ready || SH) return false;
-    var n = has('shuttle_side.png') ? 'shuttle' : 'car_van';   // xe đưa đón riêng (khi anh Han đặt hình) hoặc tạm dùng xe van
-    var c = carCard(n + '_side.png', 112, 409 / 256);
-    ['_side', '_front', '_back'].forEach(function (s) { if (has(n + s + '.png')) tex(n + s + '.png'); });
+    if (!W3.ready || SH || !R3ON || !G.R3.coach) return false;
+    var n='shuttle', c=G.R3.coach();
+    SC.add(c.g); c.b=blob(1.15);c.b.scale.set(1.8,1,4.3);c.g.rotation.y=0;
     SH = { n: n, c: c, pts: pts, i: 0, x: pts[0].x, y: pts[0].y, v: 0, stopAt: stopAt, phase: 'come', t: 0, onBoard: onBoard, onDone: onDone, face: 'side', fl: false };
     return true;
   };
@@ -1209,16 +1255,11 @@ var G = window.G || (window.G = {});
         s.hx = dx; s.hz = dy;
       }
     }
-    if (s.hx !== undefined) {   // hình ngang / trước / sau theo hướng chạy so với camera
-      var rq = rel(s.hx, s.hz), ax = Math.abs(rq[0]), ay = Math.abs(rq[1]);
-      s.face = ax > ay * 0.8 ? 'side' : rq[1] > 0 ? 'front' : 'back'; s.fl = rq[0] > 0;
-    }
-    var nm = s.n + '_' + s.face + '.png'; if (!has(nm)) nm = s.n + '_side.png';
-    var m = s.c.g.userData.mesh; setMap(m, nm);
-    var im = m.material.map.image, h = 112, wpx = im && im.width ? h * im.width / im.height : h * 1.6;
-    s.c.g.scale.set((s.face === 'side' && s.fl ? -1 : 1) * wpx * UO, h * UO, h * UO);
-    var bump = s.v > 5 ? Math.abs(Math.sin(T * 13)) * 0.01 : 0;
-    s.c.g.position.set(s.x * U, bump, s.y * U); s.c.b.position.set(s.x * U, 0.012, s.y * U); s.c.b.scale.set(wpx * UO * 0.95, 1, 0.34);
+    var yaw=Math.atan2(s.hx||0,s.hz||0),delta=yaw-s.c.g.rotation.y;
+    s.c.g.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*10);
+    s.c.roll(s.v*dt*U);
+    s.c.g.position.set(s.x*U,0,s.y*U);
+    s.c.b.rotation.y=s.c.g.rotation.y;s.c.b.position.set(s.x*U,.012,s.y*U);
   }
 
   /* ---------- camera, vẽ ---------- */
@@ -1247,7 +1288,8 @@ var G = window.G || (window.G = {});
     var fps = ftN / ftT, pr = PR; ftT = 0; ftN = 0; FPS = fps;
     if (fps < 40) {
       goodN = 0; downAt = now;
-      if (PR > 0.85) pr = Math.max(0.85, PR - 0.15);
+      var minPR = Math.min(PRMAX, G.R3 && G.R3.hq() ? 1.15 : 0.85);
+      if (PR > minPR) pr = Math.max(minPR, PR - 0.15);
       else if (QT < QT_MAX) setTier(QT + 1, true);
     } else if (fps > 56 && now - downAt > 12000) {   // vừa hạ thì chờ 12 giây mới nâng lại: khỏi nhảy nét / mờ qua lại liên tục (màn nhìn như lắc)
       if (PR < PRMAX) pr = Math.min(PRMAX, PR + 0.1);
@@ -1270,6 +1312,14 @@ var G = window.G || (window.G = {});
     if (w === Wc && h === Hc) return;
     Wc = w; Hc = h; R.setSize(w, h, false); CAM.aspect = w / h; CAM.updateProjectionMatrix();
   }
+  var lastFX, lastFZ, lookX = 0, lookZ = 0;
+  // Giảm độ đậm của biển nằm giữa máy quay và hình người chơi trên màn hình.
+  function labelAlpha(x, z, dist) {
+    var side = Math.abs(x * Math.cos(YAW) - z * Math.sin(YAW));
+    var back = -x * Math.sin(YAW) - z * Math.cos(YAW);
+    var far = Math.max(0, Math.min(1, (9 - dist) / 3));
+    return back > -0.35 && back < 3.8 ? far * Math.max(0, Math.min(1, (side - 0.48) / 0.48)) : far;
+  }
   function camera(dt) {
     orbitStep(dt);
     if (camBack) {   // bấm 🧭: xoay về hướng cũ
@@ -1281,9 +1331,20 @@ var G = window.G || (window.G = {});
     applyYaw();
     var cy = Math.cos(YAW), sy = Math.sin(YAW);
     var hd0 = R3ON ? 6.4 * zoomK + 0.4 : 8.4 * zoomK + 0.6, vh0 = R3ON ? 3.3 * zoomK - 0.2 : 5.2 * zoomK - 0.7;
-    if (DTK > 0) { hd0 += (6.9 * zoomK + 0.4 - hd0) * DTK; vh0 += (2.1 * zoomK - vh0) * DTK; }   // phố 3D hẳn: nhìn ngang hơn để thấy nhà cao tầng
+    if (ST && ST.id === 'campus_en') { hd0 *= 1.26; vh0 *= 1.58; }
+    else if (DTK > 0) { hd0 += (6.9 * zoomK + 0.4 - hd0) * DTK; vh0 += (2.1 * zoomK - vh0) * DTK; }   // phố 3D hẳn: nhìn ngang hơn để thấy nhà cao tầng
     var Rr = Math.sqrt(hd0 * hd0 + vh0 * vh0), el = Math.atan2(vh0, hd0) + PITCH;
     var lx = FX - sy * 0.6, lz = FZ - cy * 0.6, k = snap ? 1 : 1 - Math.exp(-dt * 6);
+    // Đón nhẹ phía trước theo vận tốc thật, bỏ qua lúc chuyển khu hoặc lên xe.
+    var dx = FX - lastFX, dz = FZ - lastFZ;
+    lastFX = FX; lastFZ = FZ;
+    if (snap || !R3ON || !dt || !(dx * dx + dz * dz < 0.64) || G.calm()) lookX = lookZ = 0;
+    else {
+      var lead = Math.min(0.14 / dt, 0.46 / (Math.sqrt(dx * dx + dz * dz) || 1)), ease = 1 - Math.exp(-dt * 5);
+      lookX += (dx * lead - lookX) * ease;
+      lookZ += (dz * lead - lookZ) * ease;
+      lx += lookX; lz += lookZ;
+    }
     // nhìn thẳng về phía bắc (góc cũ): không để lộ khoảng giấy trắng ngoài mép bản đồ; xoay đi thì bớt dần việc giữ mép;
     // ra đồng cỏ ngoài các tờ bản đồ thì thôi giữ mép trong 1,5 đơn vị đầu: camera theo người ra tới vòng cảnh xa
     var wgt = Math.max(0, 1 - Math.abs(YAW) / 0.5) * (1 - DTK);   // phố 3D hẳn không có mép giấy: thôi giữ mép
@@ -1304,14 +1365,15 @@ var G = window.G || (window.G = {});
     CAM.position.copy(camPos); CAM.lookAt(camLook);
   }
   W3.show = function (on) {
+    if(!on&&G.neighborStop)G.neighborStop();
     W3.active = !!on;
-    if (!on && R3ON && G.R3.bikeOn()) G.R3.setBike(false);   // rời bản đồ: xuống xe đạp, đi bộ lại tốc độ thường
+    if (!on && R3ON && G.R3.bikeOn()) G.R3.leaveVehicle();   // rời bản đồ: xuống xe đạp, đi bộ lại tốc độ thường
     var c = document.getElementById('world3d'), s = document.getElementById('sky3d'), gl = document.getElementById('glare3d'), tl = document.getElementById('tilt3d');
     if (c) c.style.display = on ? 'block' : 'none';
     if (s) s.style.display = on ? 'block' : 'none';
     if (gl) gl.style.display = on ? 'block' : 'none';
     if (tl) tl.style.display = on ? 'block' : 'none';
-    var pl = document.getElementById('play'); if (pl) pl.className = on ? 'w3d' : '';
+    var pl = document.getElementById('play'); if (pl) pl.classList.toggle('w3d', !!on);
     if (on) { snap = true; resize(); }
     else if (G.ambSet) G.ambSet('shuttle', 0);
     camBtn();
@@ -1352,6 +1414,8 @@ var G = window.G || (window.G = {});
     var d = G.WORLD3D[st.id];
     if (SH && SH.phase !== 'come') { FX = SH.x * U; FZ = SH.y * U; } else { FX = (d.ox + st.P.x) * U; FZ = (d.oy + st.P.y) * U; }
     drawPlayer(st);
+    if(R3ON&&G.neighborFrame)G.neighborFrame(dt,P3);
+    if (P3 && P3.base !== 'r3') P3.g.position.y += G.jumpLift * 0.7;
     updateNpcs(dt, st); if (R3ON) G.R3.frame(dt, FX, FZ, P3, YAW, K3 && K3.g.visible ? TOWN.concat([K3]) : TOWN); updateTown(dt); updateCars(dt); updateRiver(dt); updateShuttle(dt); updateBirds(dt); updateClouds(dt); updatePops(dt); updateFar(dt);
     var wind = 1 + wxNow.gather * 2 + wxNow.rain * 1.4;   // gió mạnh trước cơn mưa: cây lắc nhiều hơn
     for (var i = 0; i < SWAY.length; i++) { var sw = SWAY[i]; sw.g.rotation.z = (Math.sin(T * 1.3 * sw.k * Math.min(1.8, wind) + sw.ph) * 0.025 + Math.sin(T * 0.37 + sw.ph) * 0.012) * wind; }
@@ -1368,7 +1432,7 @@ var G = window.G || (window.G = {});
     for (i = 0; i < PLATES.length; i++) {
       var pl = PLATES[i]; if (!pl.userData.pop) continue;
       var pd2 = Math.hypot(pl.position.x - FX, pl.position.z - FZ);
-      pl.material.opacity = (pd2 < 6 ? 1 : Math.max(0, 1 - (pd2 - 6) / 3)) * Math.max(0, Math.min(1, (pl.userData.pop.a - 0.6) / 0.4)); pl.visible = pl.material.opacity > 0.02;
+      pl.material.opacity = labelAlpha(pl.position.x - FX, pl.position.z - FZ, pd2) * Math.max(0, Math.min(1, (pl.userData.pop.a - 0.6) / 0.4)); pl.visible = pl.material.opacity > 0.02;
     }
     // dấu chạm đất, vòng sáng chỗ tương tác, dấu 📍 nhiệm vụ
     if (st.tap) { mark.position.x = (d.ox + st.tap.x) * U; mark.position.z = (d.oy + st.tap.y) * U; mark.material.opacity = 0.9; mark.scale.set(1, 1, 1); }

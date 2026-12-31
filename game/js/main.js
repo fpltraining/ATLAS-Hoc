@@ -66,6 +66,8 @@ var G = window.G || (window.G = {});
     var v = G.S.viTri, sv = v && G.SCENES[v.canh];
     if (sv && sv.city === id && sv.kind !== 'classroom' && (!zh || G.WORLD3D[v.canh])) G.enterScene(v.canh, { x: v.x, y: v.y, dir: 'down' });
     else G.enterScene(zh ? 'oldtown_zh' : 'home_en');
+    if(G.workPending){G.workPending=false;G.visitVenue('work');return;}
+    if (G.schoolPending) { G.schoolPending = false; G.schoolTrip(); return; }
     var sc = G.S.viTri.canh;
     G.kaiSay(sc === 'home_en' ? 'Chào ' + G.playerName() + '! Đi học thôi: đi bộ theo đường mòn bên phải, qua cầu ở Bờ sông sang Trung tâm rồi xuống trường. Muốn nhanh thì gọi xe đưa đón ở góc dưới.'
       : sc === 'city_en' ? 'Trường Anh ngữ ở Khuôn viên phía dưới: đi theo đường giữa xuống là tới. Về nhà: đi bộ sang trái qua cầu, hoặc đi xe buýt, xe đưa đón.'
@@ -106,12 +108,13 @@ var G = window.G || (window.G = {});
   function mustTest(after) {
     // bài đầu vào bắt buộc chỉ cho tiếng Anh; hồ sơ tiếng Trung bắt đầu từ Phát âm ở Học viện Hán ngữ
     if ((G.lang && G.lang() === 'zh') || G.S.dauVao || G._placementOpen) { if (after) after(); return; }
-    G.openPlacement(after, { mandatory: true });
+    G.openPlacement(after, { mandatory: true, first:true });
   }
 
   G.goLobby = function () {
     if (G._newVer) { G._newVer = false; G.save(); location.reload(); return; }   // bản app mới / tiến độ từ máy khác: nạp lại khi về Sảnh (tiến độ đã lưu)
     document.documentElement.classList.remove('in-city');
+    if(G.neighborStop)G.neighborStop();
     G.stopEngine();
     document.getElementById('create').style.display = 'none';
     G.closeLesson();
@@ -210,31 +213,10 @@ var G = window.G || (window.G = {});
       });
     });
   };
-  /* hoạt ảnh emoji Noto của Google (Lottie, CC BY 4.0, anim/noto_*.json): lửa chuỗi học, rương, cúp, pháo hoa.
-     Trả về một khung hiện icon 3D tĩnh trước, tải xong thì phát hoạt ảnh. Máy bật Giảm chuyển động: giữ icon tĩnh.
-     Khung bị gỡ khỏi màn (đóng bảng) thì tự huỷ hoạt ảnh. */
-  var NOTO = {}, NOTO_IC = { gift: 'gift', fire: 'fire', trophy: 'trophy', party: 'star' };
-  G.lottieIc = function (name, cls, o) {
-    o = o || {};
-    var box = G.el('span.lot' + (cls ? '.' + cls : ''), G.ic3(NOTO_IC[name] || 'star'));
-    if (G.calm()) return box;
-    function play(t) {
-      if (!window.lottie) return;
-      var a = null, tries = 0;
-      (function wait() {   // chờ khung được gắn vào màn rồi mới phát
-        if (!document.body.contains(box)) { if (++tries < 40) setTimeout(wait, 100); return; }
-        box.innerHTML = '';
-        a = window.lottie.loadAnimation({ container: box, renderer: 'svg', loop: !!o.loop, autoplay: true, animationData: JSON.parse(t) });
-        if (o.loop) { var chk = setInterval(function () { if (!document.body.contains(box)) { clearInterval(chk); a.destroy(); } }, 1500); }
-      })();
-    }
-    G.loadScript('vendor/lottie_light.min.js', function () {
-      if (NOTO[name]) { play(NOTO[name]); return; }
-      fetch('anim/noto_' + name + '.json').then(function (r) { return r.text(); }).then(function (t) { NOTO[name] = t; play(t); }).catch(function () {});
-    });
-    return box;
+  // Keep the reward layout and use the same symbols as the study panels.
+  G.lottieIc = function (name, cls) {
+    return G.el('span.lot' + (cls ? '.' + cls : ''), G.ic3(name === 'party' ? 'star' : name));
   };
-  /* mở rương: hộp quà Noto nhún rồi bật, pháo giấy, +XP; chạm để đóng */
   G.chestPop = function (xp) {
     var ov = G.el('div.chest-pop', { onclick: function () { close(); } },
       G.el('div.chest-card', G.lottieIc('gift', 'chest-anim'), G.el('b', '+' + xp + ' XP'), G.el('span', 'Rương hôm nay: xong cả 5 nhiệm vụ')));
@@ -269,7 +251,7 @@ var G = window.G || (window.G = {});
     }, true);
     document.getElementById('quest').onclick = function (e) {
       var nl = G.questNow && G.questNow() && e && e.target && e.target.closest && e.target.closest('.q-go') ? G.nextLesson() : null;
-      if (nl) { G.openLesson(nl.id); return; }   // Học ngay: không cần đi bộ tới trường
+      if (nl) { G.schoolTrip(); return; }
       G.goQuest();
     };
     G.initRank(); G.importOldProgress(); setTimeout(G.checkAchievements, 1500);
@@ -327,6 +309,7 @@ var G = window.G || (window.G = {});
   function afterCreate() {
     if (G.isKid && G.isKid()) { G.goLobby(); setTimeout(function () { var kn = G.kidNext(); if (kn) G.openKidSession(kn.id); else G.openKid(); }, 700); return; }
     // đã làm bài xếp lớp trước khi chọn nhân vật (anh Han 29/12/2026): ra phố luôn, cô Luna và ghim đỏ dẫn làm nhiệm vụ hôm nay
+    if(G.studyGuide){G.studyGuide();return;}
     G.introStory(function () { G.goCity('en'); });
   }
   /* bài xếp lớp ở Trường Anh ngữ (anh Han 18/12/2026: chọn nhân vật → đi phố → tới lớp làm bài → xếp lớp):
@@ -335,7 +318,7 @@ var G = window.G || (window.G = {});
     G.openPlacement(function () {
       if (G.isKid && G.isKid()) { var kn = G.kidNext && G.kidNext(); if (kn) G.openKidSession(kn.id); else if (G.openKid) G.openKid(); return; }
       var nl = G.nextLesson && G.nextLesson();
-      if (nl && G.openLesson && !G.S.phong[nl.id]) { G.openLesson(nl.id); G.toast('Lớp của bạn: ' + nl.label + '. Học xong rồi ra phố đi dạo nhé.'); }
+      if (nl && G.openLesson && !G.S.phong[nl.id]) { G.schoolTrip(); }
     }, { first: true, school: true });
   };
   function flow() {

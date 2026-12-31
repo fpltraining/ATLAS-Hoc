@@ -54,9 +54,19 @@ var G = window.G || (window.G = {});
   };
   /* phòng mở lần lượt: phòng đầu luôn mở, phòng sau cần qua phòng trước; bài đầu vào cho học vượt tới phòng bắt đầu (G.S.zhStart) */
   function startIdx(a) { var s = G.S.zhStart; return s ? a.indexOf(s) : -1; }
-  G.zhRoomOpen = function (id) {
+  G.zhRoomOpen = function(id){
+    var a=allRooms(),i=a.indexOf(id);
+    return i>=0 && (i===0 || i<=startIdx(a) || G.roomPassed(a[i-1]));
+  };
+  G.zhClassAllowed = function (id) {
     var a = allRooms(), i = a.indexOf(id);
-    return i <= 0 || i <= startIdx(a) || G.roomPassed(a[i - 1]);
+    var from=Math.max(0,startIdx(a));
+    return i>=from && G.zhFloorOf(id)===G.zhFloorNow() && a.slice(from,i).every(G.roomPassed);
+  };
+  G.zhRequirement=function(id){
+    var next=G.zhNextLesson();
+    if(G.zhFloorOf(id)<G.studyLevel() || allRooms().indexOf(id)<startIdx(allRooms()))return 'Đã vượt qua khi xếp lớp';
+    return next?'Học xong '+next.label+' trước':'Đã hoàn thành chương trình';
   };
   G.zhNextLesson = function () {
     var a = allRooms(), from = Math.max(0, startIdx(a));
@@ -178,16 +188,17 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- Học viện Hán ngữ: 4 tầng gập / mở, tầng đang học mở sẵn ---------- */
-  G.openZhHall = function () {
+  G.openZhHall = function (floor) {
     G.zhLoadDict(); G.zhWarm();
-    var body = panelOpen('Học viện Hán ngữ 汉语学院'), cur = G.zhFloorNow(), nl = G.zhNextLesson(), t = G.NPCS && G.NPCS.wang;
+    var body = panelOpen('Học viện Hán ngữ 汉语学院'), cur = typeof floor === 'number' ? floor : G.zhFloorNow(), nl = G.zhNextLesson(), t = G.NPCS && G.NPCS.wang;
+    document.getElementById('panel').classList.add('h-study', 'h-zh');
     body.appendChild(G.el('div.zh-hall-top', t ? G.imgEl(t.img, 'zh-hall-t') : null,
       G.el('div', G.el('b', '你好！欢迎来到汉语学院。'), G.el('div.py', 'Nǐ hǎo! Huānyíng lái dào Hànyǔ xuéyuàn.'),
         G.el('div.small.faint', 'Chào mừng tới Học viện Hán ngữ. Phòng mở lần lượt: qua phòng trước (đúng từ 8/10) là mở phòng sau. Cuối mỗi tầng có bài thi chứng chỉ.'))));
     if (nl) body.appendChild(G.el('button.big.bic.seal.zh-next', { onclick: function () { G.openLesson(nl.id); } }, G.bigIc('school', 'Học tiếp: ' + nl.label), G.el('span', nl.title.split(' · ').slice(nl.label.split(' · ').length).join(' · ') || 'Học, Luyện rồi Kiểm tra')));
     if (!G.S.dauVao && G.openZhPlacement) body.appendChild(G.el('button.link.zh-pl', { onclick: function () { G.openZhPlacement(function () { G.openZhHall(); }); } }, 'Đã biết tiếng Trung? Làm bài đo trình độ (8–12 phút) để vào đúng bài ›'));
     G.ROADMAP_ZH.forEach(function (st) {
-      if (st.final) return;
+      if (st.final || st.floor!==G.studyLevel()) return;
       var ids = floorIds(st.floor), c = G.zhFloorCount(st.floor), list = G.el('div.zh-rooms');
       var head = G.el('button.zh-floor' + (st.floor === cur ? '.open' : ''), { 'aria-expanded': st.floor === cur ? 'true' : 'false', onclick: function () {
         var open = head.className.indexOf('open') < 0;
@@ -201,12 +212,12 @@ var G = window.G || (window.G = {});
         ids.forEach(function (id) {
           var m = meta()[id];
           if (m && m.lv && m.lv !== lastLv && st.floor > 1) { lastLv = m.lv; list.appendChild(G.el('h3.zh-lv', 'HSK ' + m.lv)); }
-          var p = G.S.phong[id], ok = G.roomPassed(id), open = G.zhRoomOpen(id), exam = !!(G.ZH_CERTS && G.ZH_CERTS[id]);
-          var sub = ok ? 'Đã qua' + (p && !exam ? ' · ' + p.diem + '/10' : '') : open ? (p ? 'Chưa đạt, học lại nhé · ' + p.diem + '/10' : exam ? 'Thi hiểu và nói · đạt là nhận chứng chỉ' : 'Đã mở · bấm để vào học') : exam ? 'Qua hết phòng của tầng để thi' : 'Qua phòng trước để mở';
+          var p = G.S.phong[id], ok = G.roomPassed(id), open = G.zhClassAllowed(id), exam = !!(G.ZH_CERTS && G.ZH_CERTS[id]);
+          var sub = ok ? 'Đã qua' + (p && !exam ? ' · ' + p.diem + '/10' : '') : open ? (p ? 'Chưa đạt, học lại nhé · ' + p.diem + '/10' : exam ? 'Thi hiểu và nói · đạt là nhận chứng chỉ' : 'Đã mở · bấm để vào học') : G.zhRequirement(id);
           list.appendChild(G.el('button.big.bic.zh-room' + (ok ? '.ok' : '') + (open ? '' : '.lock') + (nl && nl.id === id ? '.cur' : ''), { onclick: function () {
-            if (!open) { G.toast(exam ? 'Qua hết các phòng của tầng rồi thi chứng chỉ nhé.' : 'Qua phòng trước để mở phòng này nhé.'); return; }
+            if (!open) { G.toast(G.zhRequirement(id)); return; }
             G.openLesson(id);
-          } }, G.bigIc(ok ? 'star' : exam ? 'medal' : open ? 'school' : 'lock', G.zhTitleOf(id)), G.el('span', sub)));
+          } }, G.bigIc(ok ? 'star' : exam ? 'medal' : open ? 'school' : 'lock', 'H'+st.floor+' · '+G.zhTitleOf(id)), G.el('span', sub)));
         });
         G.enter([].slice.call(list.querySelectorAll('.zh-room'), 0, 24), { gap: 30, y: 8, dur: 280 });
         var c0 = list.querySelector('.zh-room.cur'); if (c0) setTimeout(function () { try { c0.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);

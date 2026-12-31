@@ -68,7 +68,8 @@ var G = window.G || (window.G = {});
     var ya = G.W3D && G.W3D.active && G.W3D.yaw ? G.W3D.yaw() : 0;
     if (RD.ya !== ya) { RD.ya = ya; RD.cv.style.transform = ya ? 'rotate(' + ya.toFixed(3) + 'rad)' : ''; }
     updateTemp();
-    var nm = (st.out > 0 ? 'Đồng cỏ ngoài phố' : st.scene.title || '') + (RD.far ? ' · cả khu' : '');   // ra đồng cỏ ngoài các tờ bản đồ
+    var zone=G.WORLD3D&&G.WORLD3D[st.id],coast=zone&&G.country()&&G.country().schoolStreet;
+    var nm = coast&&coast.location(zone.ox+st.P.x,zone.oy+st.P.y)||(st.out > 0 ? 'Đồng cỏ ngoài phố' : st.scene.title || '') + (RD.far ? ' · cả khu' : '');   // ra đồng cỏ ngoài các tờ bản đồ
     if (RD.name !== nm) { RD.name = nm; var ne = document.getElementById('radar-name'); if (ne) ne.textContent = nm; }
     var css = RD.cv.clientWidth; if (!css) return;
     var S = Math.round(css * st.dpr); if (RD.cv.width !== S) { RD.cv.width = S; RD.cv.height = S; }
@@ -93,14 +94,15 @@ var G = window.G || (window.G = {});
     var W3 = G.WORLD3D, me = W3 && W3[st.id];
     var M3 = me && G.map3dFor && G.map3dFor(st.id), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao thay tranh giấy
     if (a3 && a3.ok) g.drawImage(a3.img, X(M3.x0 - me.ox), Y(M3.y0 - me.oy), (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
-    else if (me) {
+    else if (me && !M3) {
       for (var id in W3) if (W3.hasOwnProperty(id) && id !== st.id && G.SCENES[id] && G.SCENES[id].bg) {
         var s2 = G.SCENES[id], a2 = G.asset(s2.bg); if (!a2.ok) continue;
         g.drawImage(a2.img, X(W3[id].ox - me.ox), Y(W3[id].oy - me.oy), s2.w * k, s2.h * k);
       }
     }
-    var img = a3 && a3.ok ? null : sceneImage(sc);
+    var img = M3 ? null : sceneImage(sc);
     if (img) g.drawImage(img, 0, 0, img.width, img.height, X(0), Y(0), sc.w * k, sc.h * k);
+    if(coast)drawCoast(g,coast,X(coast.edge-me.ox),Y(coast.y-me.oy),k);
     // nhà, tiệm, cổng: icon 3D
     var is = Math.max(14, S * 0.15);
     (sc.buildings || []).forEach(function (b) { ic(g, ICON[b.id] || 'office', X(b.x), Y(b.y - 70), is); });
@@ -150,22 +152,48 @@ var G = window.G || (window.G = {});
 
   /* ---------- Bản đồ thành phố: các khu ghép theo vị trí 3D, chạm một nơi (trên bản đồ hoặc trong danh sách) rồi "Đi tới",
      nhân vật tự đi (engine.js G.navTo); kéo cần điều khiển là dừng. Hướng N E S W tiếng Anh như bản đồ nhỏ. ---------- */
-  G.openCityMap = function () {
+  function drawCoast(g,coast,x,y,k){
+    if(!coast)return;
+    g.save();g.translate(x,y);g.scale(k*coast.dir,k);
+    g.beginPath();g.rect(0,-180,1740,2000);g.clip();
+    g.fillStyle='#76a17b';g.fillRect(0,-180,1740,2000);
+    g.fillStyle='#d3bc96';g.fillRect(0,85,1630,130);g.fillRect(823,215,105,950);
+    coast.homes.forEach(function(h){g.fillRect((h.x-coast.edge)*coast.dir-78,-135,156,150);});
+    g.fillStyle='#384855';g.fillRect(30,250,240,204);
+    g.fillStyle='#f2f3d2';g.fillRect(148,255,6,190);
+    g.fillStyle='#69bcce';g.beginPath();g.ellipse(480,660,260,190,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#ebcd91';g.beginPath();g.ellipse(3270,1210,2270,900,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#50a6c2';g.beginPath();g.ellipse(3270,1210,2060,808,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#d3bc96';g.fillRect(120,1080,1320,95);g.fillRect(415,889,515,82);g.restore();
+  }
+  G.openCityMap = function (preferred) {
     var places = G.navPlaces(), here = G.navScene(), W3 = G.WORLD3D || {}, ids = [], sel = null, wrap, cv, g, fit, list, goBtn, info;
     places.forEach(function (p) { if (ids.indexOf(p.scene) < 0) ids.push(p.scene); });
+    var visible=[], pins=[], people=false;
+    function person(p){return p.kind==='talk'||p.kind==='guide';}
     function off(id) { return W3[id] && W3[here] ? W3[id] : { ox: 0, oy: 0 }; }
     // vẽ mọi khu của thành phố (cả khu không có nơi nào để chọn như Bờ sông) cho liền mạch; khung bao vừa các khu
     var tiles = [];
     if (W3[here]) { for (var tid in W3) if (W3.hasOwnProperty(tid) && G.SCENES[tid] && G.SCENES[tid].bg) tiles.push(tid); } else tiles.push(here);
     var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
     tiles.forEach(function (id) { var o = off(id), sc = G.SCENES[id]; X0 = Math.min(X0, o.ox); Y0 = Math.min(Y0, o.oy); X1 = Math.max(X1, o.ox + sc.w); Y1 = Math.max(Y1, o.oy + sc.h); });
+    var coast=W3[here]&&G.country()&&G.country().schoolStreet;
+    if(coast){
+      var tip=coast.edge+coast.dir*1740;
+      X0=Math.min(X0,tip);X1=Math.max(X1,tip);Y1=Math.max(Y1,coast.y+1650);
+    }
+    var pos=G.debugState && G.debugState(),center=off(here);
+    if(pos){
+      X0=Math.min(X0,center.ox+pos.x-100);X1=Math.max(X1,center.ox+pos.x+100);
+      Y0=Math.min(Y0,center.oy+pos.y-100);Y1=Math.max(Y1,center.oy+pos.y+100);
+    }
     function gx(p) { return off(p.scene).ox + p.x; }
     function gy(p) { return off(p.scene).oy + p.y; }
-    function close() { if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); document.removeEventListener('keydown', esc); }
+    function close() { window.removeEventListener('resize',draw);if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); document.removeEventListener('keydown', esc); }
     function esc(e) { if (e.key === 'Escape') close(); }
     function pick(p) {
       sel = p; G.sfx('tap');
-      info.textContent = p.name + ' · ' + (G.SCENES[p.scene].title || '');
+      if(person(p)!==people)filterPlaces(person(p));sel=p;info.textContent = 'Đến '+p.name + ' · ' + (G.SCENES[p.scene].title || '');
       goBtn.disabled = false;
       [].forEach.call(list.querySelectorAll('.cm-row'), function (r) { r.classList.toggle('on', r._p === p); if (r._p === p && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); });
       draw();
@@ -179,58 +207,84 @@ var G = window.G || (window.G = {});
       var pad = 14 * dpr, k = Math.min((Wp - pad * 2) / (X1 - X0), (Hp - pad * 2) / (Y1 - Y0));
       var ox = (Wp - (X1 - X0) * k) / 2 - X0 * k, oy = (Hp - (Y1 - Y0) * k) / 2 - Y0 * k;
       fit = { k: k, ox: ox, oy: oy, dpr: dpr };
-      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = GRASS; g.fillRect(0, 0, Wp, Hp);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#183049'; g.fillRect(0, 0, Wp, Hp);
       var M3 = W3[here] && G.map3dFor && G.map3dFor(here), a3 = M3 && G.asset(M3.img);   // phố 3D hẳn: ảnh chụp từ trên cao
       if (a3 && a3.ok) g.drawImage(a3.img, ox + M3.x0 * k, oy + M3.y0 * k, (M3.x1 - M3.x0) * k, (M3.y1 - M3.y0) * k);
-      else tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
-      var is = Math.max(15, Math.min(22, 400 * k / dpr)) * dpr;   // icon theo cỡ bản đồ (CSS 15–22 px)
-      places.forEach(function (p) {
-        var x = ox + gx(p) * k, y = oy + gy(p) * k, on = p === sel;
-        if (on) { g.fillStyle = 'rgba(184,75,53,.25)'; g.beginPath(); g.arc(x, y - is * 0.2, is * 0.9, 0, 6.283); g.fill(); }
-        ic(g, p.kind === 'home' ? 'house' : p.kind === 'guide' ? 'wave' : p.kind === 'talk' ? 'talk' : ICON[p.kind] || 'office', x, y - is * 0.2, on ? is * 1.25 : is);
-      });
-      var me = G.debugState ? G.debugState() : null;
-      if (me) {
-        var o = off(here), mx = ox + (o.ox + me.x) * k, my = oy + (o.oy + me.y) * k, R0 = 11 * dpr, fc = face();
-        g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(mx, my, R0 + 3 * dpr, 0, 6.283); g.fill();
-        g.save(); g.beginPath(); g.arc(mx, my, R0, 0, 6.283); g.clip(); g.fillStyle = '#f6ddd5'; g.fillRect(mx - R0, my - R0, R0 * 2, R0 * 2);
-        if (fc) { var fw = fc.width * 0.62; g.drawImage(fc, fc.width * 0.19, fc.height * 0.02, fw, fw, mx - R0, my - R0, R0 * 2, R0 * 2); }
-        g.restore();
+      else if(!M3) tiles.forEach(function (id) { var sc = G.SCENES[id], o = off(id), im = sceneImage(sc); if (im) g.drawImage(im, ox + o.ox * k, oy + o.oy * k, sc.w * k, sc.h * k); });
+      if(coast)drawCoast(g,coast,ox+coast.edge*k,oy+coast.y*k,k);
+      g.fillStyle='rgba(6,20,37,.44)';g.fillRect(0,0,Wp,Hp);
+      var me=G.debugState(),mx=ox+(off(here).ox+me.x)*k,my=oy+(off(here).oy+me.y)*k;
+      function dot(x,y,r,bg){
+        g.beginPath();g.arc(x,y,r*dpr,0,Math.PI*2);g.fillStyle=bg;g.fill();g.strokeStyle='#fff';g.lineWidth=2*dpr;g.stroke();
       }
-      if (sel) { var sx = ox + gx(sel) * k, sy = oy + gy(sel) * k; ic(g, 'pin', sx, sy - is * 1.1, is * 1.1); }
-      var fs = Math.round(13 * dpr); g.font = '800 ' + fs + 'px "Be Vietnam Pro", -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#b84b35'; g.beginPath(); g.arc(Wp / 2, fs, fs * 0.8, 0, 6.283); g.fill(); g.fillStyle = '#0b1322'; g.fillText('N', Wp / 2, fs + 1);
+      function line(x,y,u,v,color){
+        g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=color;g.lineWidth=1.5*dpr;g.stroke();
+      }
+      g.font='bold '+12*dpr+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+      var ly=my+(my>45*dpr?-31:31)*dpr,lx=Math.max(49*dpr,Math.min(Wp-49*dpr,mx));
+      pins=[];
+      visible.forEach(function(p,i){
+        var x=ox+gx(p)*k,y=oy+gy(p)*k,u=x,v=y;
+        for(var t=0;t<100;t++){
+          if(u>=13*dpr&&u<=Wp-13*dpr&&v>=13*dpr&&v<=Hp-13*dpr&&Math.hypot(u-mx,v-my)>24*dpr&&
+             (Math.abs(u-lx)>60*dpr||Math.abs(v-ly)>26*dpr)&&!pins.some(function(q){return Math.hypot(u-q.x,v-q.y)<26*dpr;}))break;
+          u=x+Math.cos(t*2.4)*10*Math.sqrt(t+1)*dpr;v=y+Math.sin(t*2.4)*10*Math.sqrt(t+1)*dpr;
+        }
+        pins.push({p:p,x:u,y:v});if(x!==u)line(x,y,u,v,'#fff');
+        if(sel===p){g.setLineDash([5*dpr,4*dpr]);line(mx,my,x,y,'#ffb36b');g.setLineDash([]);}
+      });
+      pins.forEach(function(q,i){
+        dot(q.x,q.y,q.p===sel?13:11,q.p===sel?'#bb460d':'#142b45');
+        g.fillStyle='#fff';g.fillText(String(i+1),q.x,q.y);
+      });
+      line(mx,my,lx,ly,'#70fff1');dot(mx,my,9,'#008776');
+      g.fillStyle='#00695f';g.fillRect(lx-47*dpr,ly-12*dpr,94*dpr,24*dpr);
+      g.fillStyle='#fff';g.fillText('Bạn ở đây',lx,ly);
     }
     function tapMap(e) {
       if (!fit) return;
       var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * fit.dpr, y = (e.clientY - r.top) * fit.dpr, best = null, bd = 34 * fit.dpr;
-      places.forEach(function (p) { var dx = fit.ox + gx(p) * fit.k - x, dy = fit.oy + gy(p) * fit.k - 8 * fit.dpr - y, d = Math.sqrt(dx * dx + dy * dy); if (d < bd) { bd = d; best = p; } });
+      bd=19*fit.dpr;
+      pins.forEach(function(q){var d=Math.hypot(q.x-x,q.y-y);if(d<bd){bd=d;best=q.p;}});
       if (best) pick(best);
     }
     function go() {
       if (!sel) return;
       var p = sel; close();
-      G.navTo(p);
+      G.navTo(p,true);
     }
     cv = G.el('canvas.cm-map', { 'aria-label': 'Bản đồ thành phố, chạm một nơi để chọn' }); g = cv.getContext('2d'); cv.onclick = tapMap;
-    var rows = [];
-    ids.forEach(function (id) {
-      rows.push(G.el('div.cm-dist', (G.SCENES[id].title || id) + (id === here ? ' · bạn đang ở đây' : '')));
-      places.forEach(function (p) {
-        if (p.scene !== id) return;
-        var b = G.el('button.cm-row', { onclick: function () { pick(p); } }, G.ic3(p.kind === 'home' ? 'house' : p.kind === 'guide' ? 'wave' : p.kind === 'talk' ? 'talk' : ICON[p.kind] || 'office', 'ic3-s'), G.el('span', p.name));
-        b._p = p; rows.push(b);
+    var locations=G.el('button',{onclick:function(){filterPlaces(false);}},'Địa điểm');
+    var contacts=G.el('button',{onclick:function(){filterPlaces(true);}},'Gặp nhân vật');
+    list=G.el('div.cm-list');
+    function filterPlaces(showPeople){
+      people=showPeople;sel=null;goBtn.disabled=true;info.textContent='Chọn số trên bản đồ hoặc tên trong danh sách';
+      locations.setAttribute('aria-pressed',String(!people));contacts.setAttribute('aria-pressed',String(people));
+      list.textContent='';visible=[];
+      [here].concat(ids.filter(function(id){return id!==here;})).forEach(function(id){
+        var group=places.filter(function(p){return p.scene===id&&person(p)===people;});
+        if(!group.length)return;
+        list.appendChild(G.el('div.cm-dist',G.SCENES[id].title));
+        group.forEach(function(p){
+          visible.push(p);
+          var row=G.el('button.cm-row',{onclick:function(){pick(p);}},G.el('span.cm-number',String(visible.length)),G.el('span',p.name));
+          row._p=p;list.appendChild(row);
+        });
       });
-    });
-    list = G.el('div.cm-list', rows);
+      list.scrollTop=0;draw();
+    }
     info = G.el('div.cm-info', 'Chạm một nơi trên bản đồ hoặc trong danh sách');
     goBtn = G.el('button.btn.seal.cm-go', { onclick: go, disabled: true }, 'Đi tới ›');
     wrap = G.el('div.modal.cm-modal', { onclick: function (e) { if (e.target === wrap) close(); } }, G.el('div.choose.cm',
-      G.el('div.cm-head', G.el('h2', G.ic3('map', 'ic3-s'), ' Bản đồ thành phố'), G.el('button.cm-x', { onclick: close, 'aria-label': 'Đóng bản đồ' }, '×')),
-      G.el('div.cm-body', cv, list),
+      G.el('div.cm-head', G.el('div',G.el('h2','Bản đồ thành phố'),G.el('div.cm-here','Bạn đang ở '+G.SCENES[here].title+' · H'+G.studyLevel())), G.el('button.cm-x', { onclick: close, 'aria-label': 'Đóng bản đồ' }, '×')),
+      G.el('div.cm-body',cv,G.el('div.cm-side',G.el('div.cm-filter',locations,contacts),list)),
       G.el('div.cm-foot', info, goBtn)));
     document.body.appendChild(wrap); document.addEventListener('keydown', esc);
+    filterPlaces(false);window.addEventListener('resize',draw);
     var cur = G.navNow && G.navNow(); if (cur) places.forEach(function (p) { if (p.scene === cur.scene && p.x === cur.x && p.y === cur.y) pick(p); });
+    if(typeof preferred==='string')places.forEach(function(p){if(p.venue===preferred)pick(p);});
+    var atlas=G.map3dFor && G.map3dFor(here);
+    if(atlas && !G.asset(atlas.img).ok)G.asset(atlas.img).img.addEventListener('load',draw,{once:true});
     requestAnimationFrame(draw); setTimeout(draw, 300);   // hình khu tải xong thì vẽ lại
     var cd = G.S.caiDat || (G.S.caiDat = {});
     if (!cd.radarHint) { cd.radarHint = 1; G.save(); }

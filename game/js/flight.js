@@ -46,7 +46,7 @@ var G = window.G || (window.G = {});
 
   function bubble(who, img, text, py, vi, lang) {
     G.say(text, lang);
-    return G.el('div.rd-talk', G.imgEl(img, 'rd-pic'),
+    return G.el('div.rd-talk', G.ic3('ticket','ride-symbol'),
       G.el('div.rd-bub', G.el('b', who), G.el('div.en', text), py ? G.el('div.py', py) : null, G.el('div.small.faint', vi),
         G.el('span.spk2', G.el('button.spk', { onclick: function () { G.say(text, lang); }, 'aria-label': 'Nghe lại' }, G.ic3('speaker', 'ic3-s')), G.el('button.spk.slow', { onclick: function () { G.say(text, lang, true); }, 'aria-label': 'Nghe chậm' }, G.ic3('turtle', 'ic3-s')))));
   }
@@ -111,9 +111,22 @@ var G = window.G || (window.G = {});
     var g = ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#9fd3e0'; g.fillRect(0, 0, W, H);
     if (F.phase === 'desk') {   // ở quầy: hình sân bay của thành phố đi
-      var hall = G.asset('interior_' + F.from + '_airport.png');
-      if (hall.ok) { var s = Math.max(W / hall.img.width, H / hall.img.height); g.drawImage(hall.img, (W - hall.img.width * s) / 2, (H - hall.img.height * s) / 2, hall.img.width * s, hall.img.height * s); }
-      else G.drawPlaceholder(g, 'interior_' + F.from + '_airport.png', 6, 6, W - 12, H - 12);
+      // Check-in route board shared by both airports.
+      g.save();
+      var bgDesk=g.createLinearGradient(0,0,W,H);
+      bgDesk.addColorStop(0,'#102035');bgDesk.addColorStop(1,'#1b4350');
+      g.fillStyle=bgDesk;g.fillRect(0,0,W,H);
+      var left=W*.22,right=W*.78,base=H*.53;
+      g.strokeStyle='#95ddce';g.lineWidth=2;g.beginPath();
+      g.moveTo(left,base);g.quadraticCurveTo(W/2,H*.05,right,base);g.stroke();
+      g.textAlign='center';g.font='600 '+Math.min(22,W/25)+'px sans-serif';
+      [left,right].forEach(function(x,i){
+        g.fillStyle=i?'#ffbd87':'#95ddce';g.beginPath();g.arc(x,base,5,0,Math.PI*2);g.fill();
+        g.fillStyle='#f2f6fa';g.fillText(CITY[i?F.to:F.from],x,base+30);
+      });
+      var plane=G.asset('ic3_plane.webp');
+      if(plane.ok)g.drawImage(plane.img,W/2-19,H*.29-19,38,38);
+      g.restore();
       return;
     }
     var bg = G.asset('flight_bg.png');

@@ -1,42 +1,12 @@
-/* Rank kiểu Liên Quân và huy hiệu thành tích, gộp từ giao diện cũ vào game.
-
-   Điểm rank = XP trong game + điểm đã có ở giao diện cũ (đọc một lần từ máy, không mất).
-   Đồng → Bạc → Vàng → Bạch Kim → Kim Cương → Tinh Anh (mỗi rank 4 bậc IV → I) → Cao Thủ → Chiến Tướng → Chiến Thần.
-   Huy hiệu rank lơ lửng trên đầu nhân vật, lấp lánh khi đi. Lên rank hay mở huy hiệu thì có màn ăn mừng. */
+/* Bậc học H1–H4 và huy hiệu học tập. */
 var G = window.G || (window.G = {});
 
 (function () {
-  G.RANKS = [
-    { name: 'Đồng', min: 0, color: '#b07a4a' },
-    { name: 'Bạc', min: 300, color: '#8f9bab' },
-    { name: 'Vàng', min: 800, color: '#d6a531' },
-    { name: 'Bạch Kim', min: 1600, color: '#3fb5b8' },
-    { name: 'Kim Cương', min: 3000, color: '#5b7cf0' },
-    { name: 'Tinh Anh', min: 5000, color: '#8d5cf0' },
-    { name: 'Cao Thủ', min: 8000, color: '#e0442a' },
-    { name: 'Chiến Tướng', min: 12000, color: '#b8282c' },
-    { name: 'Chiến Thần', min: 18000, color: '#c8962b' }
-  ];
-  var TIERS = ['IV', 'III', 'II', 'I'];
-
-  G.rankPoints = function () { return (G.S.xp || 0) + (G.S.diemCu || 0); };
-  G.rankOf = function (total) {
-    var R = G.RANKS, i = 0;
-    while (i + 1 < R.length && total >= R[i + 1].min) i++;
-    var r = R[i], nx = R[i + 1];
-    var out = { i: i, name: r.name, color: r.color, img: 'rank_' + (i + 1) + '.webp', tier: '', label: r.name, pct: 100, next: null, left: 0 };
-    if (!nx) return out;
-    var span = nx.min - r.min, tiered = i <= 5;
-    var k = tiered ? Math.min(3, Math.floor((total - r.min) / span * 4)) : 0;
-    var tMin = r.min + (tiered ? span / 4 * k : 0), tSpan = tiered ? span / 4 : span;
-    out.tier = tiered ? TIERS[k] : '';
-    out.label = tiered ? r.name + ' ' + TIERS[k] : r.name;
-    out.pct = Math.max(0, Math.min(100, Math.round((total - tMin) / tSpan * 100)));
-    out.next = tiered && k < 3 ? r.name + ' ' + TIERS[k + 1] : nx.name;
-    out.left = Math.ceil(tMin + tSpan - total);
-    return out;
+  G.rankOf=function(){
+    var zh=G.lang()==='zh', n=G.studyLevel(), t=G.S.totNghiep || {};
+    var grad=zh ? t.zh && t.zh['HSK 5'] : G.S.totNghiepCL;
+    return {label:grad?'Tốt nghiệp':'H'+n, img:'h_badge.webp', next:grad?'':n===4?'Tốt nghiệp':'H'+(n+1)};
   };
-
   /* ---------- huy hiệu ---------- */
   function wordsLearned() {
     var n = 0, id;
@@ -84,7 +54,7 @@ var G = window.G || (window.G = {});
         var b = G.BADGES[i];
         if (!G.S.huyHieu[b.id]) { var ok = false; try { ok = b.ok(); } catch (e) { ok = false; } if (ok) { G.S.huyHieu[b.id] = G.vnNow(); fresh.push(b); } }
       }
-      var r = G.rankOf(G.rankPoints());
+      var r = G.rankOf();
       var up = lastLabel !== null && r.label !== lastLabel && (G.S.rankDaThay || '') !== r.label;
       lastLabel = r.label;
       if (fresh.length || up) {
@@ -94,11 +64,11 @@ var G = window.G || (window.G = {});
       }
     } finally { busy = false; }
   };
-  G.initRank = function () { lastLabel = G.rankOf(G.rankPoints()).label; G.S.rankDaThay = G.S.rankDaThay || lastLabel; };
+  G.initRank = function () { lastLabel = G.rankOf().label; G.S.rankDaThay = G.S.rankDaThay || lastLabel; };
 
   function celebrate(r, badges) {
     var items = [];
-    if (r) items.push({ img: r.img, t: 'Lên rank ' + r.label + '!', s: 'Tiếp tục học để lên ' + (r.next || 'cao hơn nữa') + '.', big: true });
+    if (r) items.push({ img: r.img, t: 'Đạt bậc ' + r.label + '!', s: 'Tiếp tục học để lên ' + (r.next || 'cao hơn nữa') + '.', big: true });
     for (var i = 0; i < badges.length; i++) items.push({ img: badges[i].img, t: 'Huy hiệu mới: ' + badges[i].name, s: badges[i].how });
     var k = 0;
     function show() {
@@ -116,36 +86,16 @@ var G = window.G || (window.G = {});
   }
 
   /* ---------- huy hiệu rank trên đầu nhân vật (vẽ trên canvas) ---------- */
-  G.drawRankBadge = function (ctx, x, headY, moving, t) {
-    var r = G.rankOf(G.rankPoints());
-    var a = G.asset(r.img); if (!a.ok) return;
-    var bob = Math.sin(t * 2.2) * 3, sz = 46, cx = x, cy = headY - 24 + bob;
-    // quầng sáng nhấp nháy theo màu rank, sáng hơn khi đang đi
-    var pulse = 0.35 + 0.25 * Math.sin(t * (moving ? 7 : 3)) + (moving ? 0.2 : 0);
-    var g = ctx.createRadialGradient(cx, cy, 2, cx, cy, sz * 0.9);
-    g.addColorStop(0, 'rgba(255,240,180,' + pulse.toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,240,180,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, sz * 0.9, 0, 6.283); ctx.fill();
-    ctx.drawImage(a.img, cx - sz / 2, cy - sz / 2, sz, sz);
-    // tia lấp lánh chạy quanh huy hiệu
-    var n = moving ? 3 : 1;
-    for (var i = 0; i < n; i++) {
-      var ph = t * (moving ? 3.2 : 1.6) + i * 2.1, al = Math.max(0, Math.sin(ph * 2));
-      if (al < 0.05) continue;
-      var sx = cx + Math.cos(ph) * sz * 0.55, sy = cy + Math.sin(ph) * sz * 0.45, L = 5 + al * 4;
-      ctx.save(); ctx.globalAlpha = al; ctx.strokeStyle = '#fff8d6'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(sx - L, sy); ctx.lineTo(sx + L, sy); ctx.moveTo(sx, sy - L); ctx.lineTo(sx, sy + L); ctx.stroke();
-      ctx.restore();
-    }
-  };
-
-  /* ---------- khối Rank & huy hiệu (sảnh, bảng Hôm nay) ---------- */
-  G.rankCard = function () {
-    var pts = G.rankPoints(), r = G.rankOf(pts);
-    var bar = G.el('div.rk-bar', G.el('i')); bar.firstChild.style.width = r.pct + '%'; bar.firstChild.style.background = r.color;
-    return G.el('div.rk-card',
-      G.el('div.rk-emb', G.imgEl(r.img, 'rk-img')),
-      G.el('div.rk-txt', G.el('div.kicker', 'Rank của bạn'), G.el('b.rk-name', { style: { color: r.color } }, r.label),
-        bar, G.el('div.small.faint', r.next ? 'Còn ' + r.left + ' điểm nữa lên ' + r.next + ' · tổng ' + pts + ' điểm' : 'Rank cao nhất · ' + pts + ' điểm')));
+  G.drawRankBadge=function(){};
+  G.rankCard=function(){
+    var rank=G.rankOf(), n=G.studyLevel(), zh=G.lang()==='zh';
+    var path=zh?G.ROADMAP_ZH:G.ROADMAP_EN, title=path[n-1] && path[n-1].name;
+    return G.el('div.rk-card',G.campusIcon(15),G.el('div.rk-txt',
+      G.el('b.rk-name',rank.label+(rank.next && title?' · '+title:'')),
+      G.el('div.small',rank.next?'Tiếp theo · '+rank.next:'Đã hoàn thành chương trình'),
+      G.el('div.h-steps',['H1','H2','H3','H4','Tốt nghiệp'].map(function(v,i){
+        return G.el('span'+(v===rank.label?'.active':''),v);
+      }))));
   };
   G.badgeGrid = function () {
     var got = 0; for (var i = 0; i < G.BADGES.length; i++) if (G.badgeGot(G.BADGES[i].id)) got++;
@@ -171,7 +121,7 @@ var G = window.G || (window.G = {});
       tx.oncomplete = function () {
         var old = xp.result && xp.result.total ? xp.result.total : 0;
         G.S.diemCu = old; G.S.daGopCu = G.vnNow(); G.save(); db.close();
-        if (old) { G.toast('Đã mang ' + old + ' điểm từ giao diện cũ sang rank của bạn.'); G.initRank(); }
+        if (old) { G.toast('Đã mang ' + old + ' điểm từ giao diện cũ vào hồ sơ.'); G.initRank(); }
       };
       tx.onerror = function () { db.close(); };
     };

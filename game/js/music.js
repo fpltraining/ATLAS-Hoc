@@ -10,55 +10,30 @@
 var G = window.G || (window.G = {});
 
 (function () {
-  /* bài: f tệp, n tên, a tác giả, l giấy phép ('' = nhạc của game) */
-  var T = {
-    sang: { f: 'piano_sang_v1.mp3', n: 'Sáng ở Maple', a: 'ConnectLife', l: '' },
-    pho: { f: 'piano_pho_v1.mp3', n: 'Phố chiều', a: 'ConnectLife', l: '' },
-    mua: { f: 'piano_mua_v1.mp3', n: 'Mưa nhẹ', a: 'ConnectLife', l: '' },
-    dem: { f: 'piano_dem_v1.mp3', n: 'Đêm yên', a: 'ConnectLife', l: '' },
-    august: { f: 'piano_august.mp3', n: 'Another August', a: 'cynicmusic', l: 'CC0' },
-    cider: { f: 'guitar_cider.mp3', n: 'Apple Cider', a: 'Zane Little', l: 'CC0' },
-    fire: { f: 'guitar_fire.mp3', n: 'A Small Fire Will Do', a: 'Trex0n', l: 'CC0' },
-    sunset: { f: 'guitar_sunset.mp3', n: 'Sunset Plains', a: 'Yoiyami', l: 'CC0' },
-    stones: { f: 'guitar_stones.mp3', n: 'Stepping Stones', a: 'Matthew Pablo', l: 'CC BY 3.0' },
-    fireplace: { f: 'guitar_fireplace.mp3', n: 'A Warm Fireplace', a: 'MouthlessGames', l: 'CC BY 3.0' },
-    lchill: { f: 'lofi_chill.mp3', n: 'Chill Lofi', a: 'omfgdude', l: 'CC0' },
-    lagain: { f: 'lofi_again.mp3', n: 'Lofi Again', a: 'omfgdude', l: 'CC0' },
-    lhiphop: { f: 'lofi_hiphop.mp3', n: 'Lofi Hip Hop', a: 'omfgdude', l: 'CC0' },
-    ltea: { f: 'lofi_tea.mp3', n: 'A Cup of Tea', a: 'TAD', l: 'CC0' },
-    lbar: { f: 'lofi_bartender.mp3', n: 'Bartender', a: 'TAD', l: 'CC0' },
-    lcat: { f: 'lofi_catcafe.mp3', n: 'Cat Caffe', a: 'TAD', l: 'CC0' },
-    l2am: { f: 'lofi_2am.mp3', n: 'Since 2 A.M.', a: 'TAD', l: 'CC0' },
-    jcloudy: { f: 'jazz_cloudy.mp3', n: 'A Cloudy Morning', a: 'Matthew Pablo', l: 'CC BY 3.0' },
-    jcoffee: { f: 'jazz_coffee.mp3', n: 'Coffee Black', a: 'GrimFrenzy', l: 'CC BY 3.0' },
-    jvibes: { f: 'jazz_vibes.mp3', n: 'Jazzy Vibes #36', a: 'Tri-Tachyon', l: 'CC BY 4.0' },
-    blue: { f: 'vui_bluebonnet.mp3', n: 'Bluebonnet', a: 'Kistol', l: 'CC0' },
-    catmint: { f: 'vui_catmint.mp3', n: 'Catmint', a: 'Kistol', l: 'CC0' },
-    daisy: { f: 'vui_daisy.mp3', n: 'Daisy', a: 'Kistol', l: 'CC0' },
-    orient: { f: 'dong_oriental.mp3', n: 'Asian Oriental', a: 'Tozan', l: 'CC0' },
-    liyan: { f: 'dong_liyan.mp3', n: 'Liyan', a: 'elerya', l: 'CC BY 3.0' },
-    dynasty: { f: 'dong_dynasty.mp3', n: 'Sunrise in the Dynasty', a: 'Yottabyte1024', l: 'CC BY 3.0' },
-    mixia: { f: 'dong_mixia.mp3', n: 'Cold to Lukewarm Mixia', a: 'Spring Spring', l: 'CC BY 3.0' }
-  };
-  /* đài: ic icon 3D, d mô tả ngắn (hiện trong app Nhạc) */
-  var ST = {
-    auto: { n: 'Tự chọn theo nơi', ic: 'radio', d: 'Đổi theo giờ, thời tiết và nơi bạn đứng' },
-    piano: { n: 'Piano chill', ic: 'piano', d: 'Chậm, êm: hợp buổi tối, trời mưa', t: ['sang', 'pho', 'mua', 'dem', 'august'] },
-    guitar: { n: 'Guitar mộc', ic: 'guitar', d: 'Acoustic ấm, như quán ven đường', t: ['cider', 'fire', 'sunset', 'stones', 'fireplace'] },
-    lofi: { n: 'Lo-fi tập trung', ic: 'headphone', d: 'Nhịp đều, không lời: ôn bài, đọc truyện xong nghe thư giãn', t: ['lchill', 'ltea', 'lcat', 'lagain', 'lhiphop', 'lbar', 'l2am'] },
-    jazz: { n: 'Jazz quán cà phê', ic: 'sax', d: 'Không khí quán cà phê Âu Mỹ', t: ['jcloudy', 'jcoffee', 'jvibes'] },
-    vui: { n: 'Vui tươi', ic: 'notes', d: 'Sáng sủa, nhẹ nhàng: buổi sáng, đi dạo', t: ['blue', 'catmint', 'daisy'] },
-    dong: { n: 'Á Đông', ic: 'tea', d: 'Đàn tranh, sáo: hợp Trường Lạc trấn', t: ['orient', 'liyan', 'dynasty', 'mixia'] },
-    none: { n: 'Chỉ tiếng phố', ic: 'leaf', d: 'Tắt nhạc, nghe chim, mưa, người qua lại' }
-  };
-  var VOL = 0.34, DUCK = 0.12;   // nhân với âm lượng người chọn (mặc định 0,6 → 0,2 như cũ); giọng đọc: còn 12%
-  var el = new Audio(), gain = null, routed = false, cur = '', curSt = '', level = 0, loading = '', blobs = {}, turn = 0, gapT = 0, userPause = false;
+  var FILES = { sang: 'music/piano_sang_v1.mp3', pho: 'music/piano_pho_v1.mp3', mua: 'music/piano_mua_v1.mp3', dem: 'music/piano_dem_v1.mp3' };
+  var VOL = 0.74, DUCK = 0.04;
+  var el = new Audio(), gain = null, routed = false, cur = '', level = 0, loading = '', blobs = {}, turn = 0;
   el.preload = 'none';
 
-  function cd() { return (G.S && G.S.caiDat) || {}; }
-  function enabled() { var c = cd(); return c.nhac !== false && c.amThanh !== false && c.dai !== 'none' && !userPause; }
-  function station() { var s = cd().dai; return ST[s] && s !== 'none' ? s : 'auto'; }
-  function userVol() { var v = cd().amNhac; return typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 0.6; }
+  // Per-device mix. The global sound switch and automatic voice ducking still apply.
+  var mix={music:100,ambience:100};
+  Object.keys(mix).forEach(function(key){
+    try{
+      var stored=localStorage.getItem('connectlife.mix.'+key);
+      if(stored!==null&&isFinite(+stored))mix[key]=Math.max(0,Math.min(100,+stored));
+    }catch(ignore){}
+  });
+  G.mixLevel=function(key){return mix[key]/100;};
+  G.setMixLevel=function(key,n){
+    if(!Object.prototype.hasOwnProperty.call(mix,key)||!isFinite(n))return;
+    mix[key]=Math.round(Math.max(0,Math.min(100,n)));
+    try{localStorage.setItem('connectlife.mix.'+key,String(mix[key]));}catch(ignore){}
+    if(key==='music')tick();
+  };
+  function enabled() {
+    var cd = (G.S && G.S.caiDat) || {};
+    return cd.nhac !== false && cd.amThanh !== false;
+  }
   function visible(id) { var e = document.getElementById(id); return !!(e && e.getClientRects().length); }
   /* đang học / đọc / nói chuyện / kiểm tra / đi xe thì im lặng */
   function quietNow() {
@@ -132,47 +107,29 @@ var G = window.G || (window.G = {});
   });
 
   function tick() {
-    var want = enabled() && !quietNow();
-    var target = want ? (G.voiceBusy && G.voiceBusy() ? DUCK : 1) * VOL * userVol() : 0;
-    if (gapT > 0) { gapT -= 0.7; if (gapT > 0) target = 0; }
-    if (want && gapT <= 0) {
-      var pl = playlist(), st = station();
-      if (st !== curSt) { curSt = st; if (cur && pl.indexOf(cur) < 0) { el.pause(); cur = ''; } }   // đổi đài: bài mới ngay
-      if (!cur || (el.paused && pl.indexOf(cur) < 0)) { var k0 = pl[turn % pl.length]; cur = ''; load(k0); cur = k0; }   // buổi / thời tiết / nơi đổi lúc đang dừng
-      if (cur && el.paused && el.src && blobs[cur] && el.src === blobs[cur]) { var p = el.play(); if (p && p.catch) p.catch(function () { /* chờ chạm màn hình */ }); }
+    var want = enabled() && mix.music>0 && !quietNow();
+    var target = want ? (G.voiceBusy && G.voiceBusy() ? DUCK : VOL)*G.mixLevel('music') : 0;
+    if (want) {
+      var pl = playlist();
+      if (!cur || (el.paused && pl.indexOf(cur) < 0)) load(pl[0]);   // đổi bản khi buổi / thời tiết đổi, lúc đang dừng
+      if (cur && el.paused && el.src) { var p = el.play(); if (p && p.catch) p.catch(function () { /* chờ chạm màn hình */ }); }
     }
-    level += (target - level) * (target > level ? 0.25 : 0.6);   // vào từ từ, vào học thì tắt nhanh
+    level += (target - level) * (target > level ? 0.68 : 0.6);   // vào từ từ, vào học thì tắt nhanh
     if (Math.abs(target - level) < 0.004) level = target;
     apply();
     if (level === 0 && !el.paused && (!want || gapT > 0)) el.pause();
   }
 
   // iPhone/iPad chỉ cho phát sau khi chạm: lần chạm đầu nối WebAudio rồi phát luôn
-  function unlock() { route(); tick(); }
+  function unlock(e) { if (e && e.repeat) return; if (enabled()) route(); tick(); }
+  document.addEventListener('keydown', unlock);
+  document.addEventListener('pointerdown', unlock);
   document.addEventListener('touchend', unlock, { passive: true });
   document.addEventListener('click', unlock);
   document.addEventListener('visibilitychange', tick);
   setInterval(tick, 700);
 
-  function setCd(k, v) { G.S.caiDat = G.S.caiDat || {}; G.S.caiDat[k] = v; G.save(); }
-  G.musicOn = function () { var c = cd(); return c.nhac !== false && c.amThanh !== false; };
-  G.setMusic = function (on) { setCd('nhac', !!on); userPause = false; tick(); };
-  G.MUSIC_TRACKS = T;
-  G.MUSIC_STATIONS = ST;
-  G.musicStation = function () { var s = cd().dai; return ST[s] ? s : 'auto'; };
-  G.musicSetStation = function (s) {
-    if (!ST[s]) return;
-    setCd('dai', s); if (s !== 'none' && cd().nhac === false) setCd('nhac', true);
-    userPause = false; gapT = 0;
-    if (s !== 'none') { var pl = playlist(); turn = Math.floor(Math.random() * pl.length); el.pause(); cur = ''; curSt = ''; }
-    tick(); if (G._musicUi) G._musicUi();
-  };
-  G.musicNext = function () { gapT = 0; userPause = false; el.pause(); var k = nextKey(); cur = ''; load(k); cur = k; tick(); if (G._musicUi) G._musicUi(); };
-  G.musicToggle = function () { userPause = !userPause; if (!userPause) gapT = 0; tick(); if (G._musicUi) G._musicUi(); return !userPause; };
-  G.musicVolume = function (v) { if (v === undefined) return userVol(); setCd('amNhac', Math.max(0, Math.min(1, +v))); tick(); return userVol(); };
-  G.musicNow = function () {
-    var tr = T[cur] || null;
-    return { track: cur, station: G.musicStation(), title: tr ? tr.n : '', artist: tr ? tr.a : '', lic: tr ? tr.l : '', playing: !el.paused, paused: userPause,
-      gap: gapT > 0 ? Math.round(gapT) : 0, quiet: quietNow(), level: Math.round(level * 100) / 100, routed: routed };
-  };
+  G.musicOn = function () { return enabled(); };
+  G.setMusic = function (on) { G.S.caiDat = G.S.caiDat || {}; G.S.caiDat.nhac = !!on; G.save(); unlock(); };
+  G.musicNow = function () { return { track: cur, playing: !el.paused, level: Math.round(level * 100) / 100, routed: routed }; };
 })();

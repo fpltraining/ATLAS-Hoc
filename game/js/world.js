@@ -2,6 +2,54 @@
    Toạ độ theo ảnh 1536×1024 (cỡ ChatGPT trả về). Nhà vẽ 300×300, điểm neo là cửa (giữa cạnh dưới). */
 var G = window.G || (window.G = {});
 
+// Daily campus simulation. A single monotonic clock survives indoor/outdoor changes.
+(function(){
+  var epoch;
+  G.schoolClock=function(now){
+    if(epoch==null)epoch=now-231000;
+    var elapsed=(now-epoch)/1000,t=elapsed%240;
+    var hour=t<38?8+4*t/38:t<73?12+1.5*(t-38)/35:t<90?13.5+3.5*(t-73)/17:t<150?17+(t-90)/20:t<190?20+(t-150)/4:6+(t-190)/25;
+    return {t:t,day:Math.floor(elapsed/240),hour:hour%24};
+  };
+  // Only advance the local simulation. Lessons and daily rewards use real time.
+  G.restToMorning=function(){
+    var t=G.schoolClock(performance.now()).t;
+    if(t<78||t>=190)return false;
+    epoch-=(190-t)*1000;
+    return true;
+  };
+  G.commuteTimes=function(i){
+    return {arrive:5.2+i*2.68,depart:90+(i?i-1:6)*2.68};
+  };
+  G.schoolStreet=function(city){
+    var zh=city==='zh',d=G.WORLD3D[zh?'center_zh':'campus_en'];
+    if(!d||!G.real3dOn||!G.real3dOn())return null;
+    var gate=G.SCENES[zh?'center_zh':'campus_en'].buildings.find(function(b){return b.id==='school';});
+    var dir=zh?1:-1,x=d.ox+gate.x,y=d.oy+gate.y,edge=d.ox+(zh?1536:0);
+    var homes=[];
+    // Longer commutes belong to cyclists. Each resident keeps the same front door.
+    [5,0,4,1,6,2,3].forEach(function(plot,i){
+      homes.push({x:edge+dir*(155+plot*228),y:y+22,bike:plot>=4,plot:plot});
+    });
+    return {x:x,y:y,dir:dir,homes:homes,edge:edge,
+      stops:[[330,114,'Phố Đại học H'],[482,931,'Hồ Sen'],[1250,1124,'Bãi biển · Cầu gỗ']],
+      location:function(px,py){
+        var a=(px-edge)*dir,b=py-y;
+        if(a<0||a>1750||b< -180||b>1850)return '';
+        if(a>=30&&a<=270&&b>=250&&b<=454)return 'Bãi xe Đại học H';
+        return b<305?'Phố Đại học H':a>960?'Bãi biển':'Hồ Sen';
+      },
+      wet:function(px,py){
+        var a=(px-edge)*dir,b=py-y;
+        if(a<0||b<410)return false;
+        if(Math.hypot((a-480)/260,(b-660)/190)<1.04)return true;
+        if(b>=1090&&b<=1158&&a<=1420)return false;
+        return Math.hypot((a-3270)/2060,(b-1210)/808)<1.002;
+      },
+      reserved:function(px,py,pad){var a=(px-edge)*dir;return a>=-pad&&a<=(py>y+320-pad?5300:1690)+pad&&py>y-245-pad&&py<y+2140+pad;}};
+  };
+})();
+
 G.NPCS = {
   emma: { name: 'Ms. Emma', img: 'npc_emma.png', role: 'Giáo viên phòng A1-1' },
   tom: { name: 'Mr. Tom', img: 'npc_tom.png', role: 'Giáo viên phòng A1-2' },
@@ -84,30 +132,15 @@ G.doorsOf = function (roomId) { return roomId.indexOf('zh') === 0 ? G.ZH_HALL_DO
 /* tầng của một phòng (buổi của phòng nhóm cũng thuộc tầng của phòng nhóm) */
 G.floorOfRoom = function (roomId) { return roomId && roomId.indexOf('en-n') === 0 ? 1 : roomId && roomId.indexOf('en-a2') === 0 ? 3 : roomId && roomId.indexOf('en-b1') === 0 ? 4 : 2; };
 G.floorInfo = function (n) { return G.EN_FLOORS[n - 1]; };
-/* tầng đã mở cho người học chưa: tầng 1 luôn mở; tầng 2 mở khi tốt nghiệp Nền tảng, đầu vào từ A1, hoặc đã học phòng A1 */
-G.floorUnlocked = function (n) {
-  var f = G.EN_FLOORS[n - 1]; if (!f || f.soon) return false;
-  if (n === 1) return true;
-  var t = G.S.totNghiep && G.S.totNghiep.en, lv = G.S.dauVao ? G.S.dauVao.lv : 2, i;
-  function studied(doors) {   // đã học dở / đã qua buổi nào của tầng này
-    for (var j = 0; j < doors.length; j++) { var r3 = G.ROOMS[doors[j].room]; if (r3 && (r3.group || [r3.id]).some(function (sid) { return G.S.phong[sid] || (G.S.dangHoc && G.S.dangHoc[sid]); })) return true; }
-    return false;
-  }
-  if (n === 3) return !!((t && t.A1) || lv >= 3 || studied(G.EN_F3_DOORS));          // chứng chỉ A1, đầu vào từ A2, hoặc đã học phòng A2
-  if (n === 4) return !!((t && t['A2 – B1']) || lv >= 4 || studied(G.EN_F4_DOORS));  // chứng chỉ A2 – B1, đầu vào từ B1, hoặc đã học phòng B1
-  if (t && t['Nền tảng']) return true;
-  if (lv >= 2) return true;
-  for (i = 0; i < G.EN_HALL_DOORS.length; i++) { var id = G.EN_HALL_DOORS[i].room; if (G.S.phong[id] || (G.S.dangHoc && G.S.dangHoc[id])) return true; }
-  return false;
+/* Bậc học dựa trên bài xếp lớp và chứng chỉ. Truy cập cũ không tự cấp quyền. */
+G.studyLevel=function(){
+  if(G.lang()==='zh')return Math.min(4,Math.max(1,G.zhFloorNow()));
+  var cert=G.S.totNghiep && G.S.totNghiep.en || {}, level=Math.max(1,Math.min(4,Number(G.S.dauVao && G.S.dauVao.lv)||1));
+  while(level<4 && cert[G.EN_FLOORS[level-1].grad])level++;
+  return level;
 };
-/* tầng đang học: chọn ở thang máy (G.S.tangEn); chưa chọn thì theo đầu vào (A0, Pre-A1 học Nền tảng) */
-G.enFloorNow = function () {
-  var n = G.S.tangEn;
-  if (n && G.floorUnlocked(n)) return n;
-  if (G.S.dauVao && G.S.dauVao.lv >= 4 && G.floorUnlocked(4)) return 4;   // đầu vào từ B1: bắt đầu ở tầng 4
-  if (G.S.dauVao && G.S.dauVao.lv >= 3 && G.floorUnlocked(3)) return 3;   // đầu vào từ A2: bắt đầu ở tầng 3
-  return G.floorUnlocked(2) ? 2 : 1;
-};
+G.floorUnlocked=function(n){return n===G.studyLevel();};
+G.enFloorNow=function(){return G.studyLevel();};
 G.hallOfFloor = function (n) { return (G.EN_FLOORS[n - 1] || G.EN_FLOORS[1]).scene; };
 /* buổi đang học của phòng nhóm: buổi đầu tiên chưa qua (qua hết thì buổi cuối) */
 G.curSession = function (groupId) {
@@ -115,19 +148,15 @@ G.curSession = function (groupId) {
   for (var i = 0; i < g.group.length; i++) if (!G.roomPassed(g.group[i])) return g.group[i];
   return g.group[g.group.length - 1];
 };
-/* buổi thứ k trong phòng nhóm đã mở chưa: buổi đầu luôn mở, buổi sau cần qua buổi trước (đầu vào từ Pre-A1 được học vượt) */
-G.sessionOpen = function (groupId, k) {
-  var g = G.ROOMS[groupId];
-  var skip = groupId.indexOf('en-b1') === 0 ? 5 : groupId.indexOf('en-a2') === 0 ? 4 : groupId.indexOf('en-a1') === 0 ? 3 : 1;
-  if (k === 0 || (G.S.dauVao && G.S.dauVao.lv >= skip)) return true;
-  return G.roomPassed(g.group[k - 1]);
+G.sessionOpen=function(id,k){
+  var g=G.ROOMS[id];
+  return !!(g && g.group && g.group[k] && G.allowClass(id) && g.group.slice(0,k).every(G.roomPassed));
 };
-/* buổi luyện thêm của phòng nhóm (g.extra, data/en_a1_extra.js, en_a2_more.js, en_b1_more.js): không chặn cửa nào, mở khi đã qua cả phòng
-   hoặc đầu vào đủ cao để học vượt (luật như G.sessionOpen) */
-G.extraOpen = function (groupId) {
-  var g = G.ROOMS[groupId]; if (!g) return false;
-  var skip = groupId.indexOf('en-b1') === 0 ? 5 : groupId.indexOf('en-a2') === 0 ? 4 : groupId.indexOf('en-a1') === 0 ? 3 : 1;
-  return G.roomPassed(groupId) || !!(G.S.dauVao && G.S.dauVao.lv >= skip);
+// Quyền ôn học liệu cũ không mở cửa vào một lớp khác.
+G.extraOpen=function(id){
+  if(!G.ROOMS[id])return false;
+  var minimum=G.floorOfRoom(id)+1;
+  return G.roomPassed(id) || !!(G.S.dauVao && G.S.dauVao.lv>=minimum);
 };
 
 G.SCENES = {
@@ -167,8 +196,8 @@ G.SCENES = {
   },
   en_hall: {
     city: 'en', doors: 'EN_HALL_DOORS', classroom: 'classroom_en', floor: 2,
-    title: 'Trường Anh ngữ · Tầng 2 A1',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 2 A1',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     // thang máy (lên / xuống tầng) ở phía phải hành lang
@@ -176,24 +205,24 @@ G.SCENES = {
   },
   en_hall_1: {
     city: 'en', doors: 'EN_F1_DOORS', classroom: 'classroom_en', floor: 1,
-    title: 'Trường Anh ngữ · Tầng 1 Nền tảng',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 1 Nền tảng',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     gates: [{ x: 1330, y: 525, side: 'right', label: 'Đi thang máy', sign: 'Thang máy', tag: { x: 1425, y: 212 }, to: { floors: true } }]   // cửa thang máy có sẵn trong ảnh (tường phải)
   },
   en_hall_3: {
     city: 'en', doors: 'EN_F3_DOORS', classroom: 'classroom_en', floor: 3,
-    title: 'Trường Anh ngữ · Tầng 3 A2 – B1',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 3 A2 – B1',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     gates: [{ x: 1330, y: 525, side: 'right', label: 'Đi thang máy', sign: 'Thang máy', tag: { x: 1425, y: 212 }, to: { floors: true } }]
   },
   en_hall_4: {
     city: 'en', doors: 'EN_F4_DOORS', classroom: 'classroom_en', floor: 4,
-    title: 'Trường Anh ngữ · Tầng 4 B1 – B2',
-    bg: 'interior_en_hall.png', w: 1536, h: 1024, kind: 'hall', plateY: 78,
+    title: 'Đại học H · Tầng 4 B1 – B2',
+    bg: 'h_hall.webp', w: 1536, h: 1024, kind: 'hall', plateY: 78,
     walk: { x0: 60, y0: 385, x1: 1500, y1: 995 },
     exit: { x: 768, y: 968, label: 'Ra phố', to: { scene: 'campus_en', building: 'school' } },
     gates: [{ x: 1330, y: 525, side: 'right', label: 'Đi thang máy', sign: 'Thang máy', tag: { x: 1425, y: 212 }, to: { floors: true } }]
@@ -202,7 +231,7 @@ G.SCENES = {
     city: 'en',
     title: 'Lớp học',
     // lớp học vẽ mới (classroom_en_v2): 6 bàn, cửa sổ phía trên, tường trước có cửa ra vào; ghế là hình rời (G.SEATS)
-    bg: 'classroom_en_v2.webp', w: 1536, h: 1024, kind: 'classroom',
+    bg: 'h_class.webp', w: 1536, h: 1024, kind: 'classroom',
     walk: { x0: 100, y0: 192, x1: 1440, y1: 772 },
     teacher: { x: 775, y: 240 },
     exit: { x: 775, y: 765, label: 'Ra hành lang', to: { scene: 'en_hall', door: true } },
@@ -269,7 +298,7 @@ G.SCENES.home_en.props = [
   { img: 'pc_bush_orange.png', x: 60, y: 560, s: 120, r: 34 }, { img: 'pc_bush_white.png', x: 430, y: 760, s: 120, r: 34 },
   { img: 'pc_bush_orange.png', x: 900, y: 280, s: 110, r: 32 }, { img: 'pc_bush_white.png', x: 1330, y: 780, s: 110, r: 32, r3hide: true },
   { img: 'pc_flowerbox.png', x: 120, y: 640, s: 110, r: 34 }, { img: 'pc_mailbox.png', x: 415, y: 625, s: 100, r: 14 },
-  { img: 'pc_fence.png', x: 330, y: 790, s: 130, r: 46 }, { img: 'pc_fence.png', x: 200, y: 790, s: 130, r: 46 },
+  { img: 'pc_fence.png', x: 500, y: 790, s: 130, r: 46 }, { img: 'pc_fence.png', x: 200, y: 790, s: 130, r: 46 },
   { img: 'pc_signpost.png', x: 590, y: 330, s: 130, r: 12 },
   { img: 'pc_lamp.png', x: 545, y: 450, s: 160, r: 10 }, { img: 'pc_lamp.png', x: 990, y: 250, s: 160, r: 10 }, { img: 'pc_lamp.png', x: 805, y: 790, s: 160, r: 10 },
   { img: 'pc_cart.png', x: 1460, y: 505, s: 200, r: 52 }, { img: 'pc_bench.png', x: 1430, y: 800, s: 120, r: 30 },
@@ -316,6 +345,11 @@ G.SCENES.city_zh = {
     { id: 'hospital', img: 'building_zh_hospital.png', x: 1110, y: 880, name: 'Bệnh viện', soon: 'Bệnh viện mở ở giai đoạn 4.' }
   ]
 };
+G.SCENES.en_hall_5 = {
+  city:'en',floor:5,title:'Đại học H · Tầng 5 · Tự học và khảo thí',
+  kind:'hall',doors:'H_TOP',classroom:'classroom_en',bg:'h_hall.webp',w:1536,h:1024,
+  walk:G.SCENES.en_hall_1.walk,exit:G.SCENES.en_hall_1.exit
+};
 G.SCENES.zh_hall = {
   city: 'zh', doors: 'ZH_HALL_DOORS', classroom: 'classroom_zh',
   title: 'Học viện Hán ngữ',
@@ -341,21 +375,30 @@ G.roomPassed = function (id) {
   return !!(p && p.diem >= ((r && r.passN) || 8));
 };
 /* Phòng đã mở chưa: phòng đầu luôn mở, phòng sau cần qua phòng trước */
-G.roomOpen = function (idx, doors) {
-  doors = doors || G.EN_HALL_DOORS;
-  if (idx === 0) return true;
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 3 && doors === G.EN_HALL_DOORS) return true;   // đầu vào từ A2: thi vượt các phòng A1
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 1 && doors === G.EN_F1_DOORS) return true;     // đầu vào từ Pre-A1: học vượt, thi tầng 1 luôn
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 4 && doors === G.EN_F3_DOORS) return true;     // đầu vào từ B1: học vượt tầng 3
-  if (G.S && G.S.dauVao && G.S.dauVao.lv >= 5 && doors === G.EN_F4_DOORS) return true;     // đầu vào từ B2: học vượt tầng 4
-  return G.roomPassed(doors[idx - 1].room);
+G.roomOpen=function(i,doors){
+  doors=doors||G.EN_HALL_DOORS;
+  if(!doors[i] || !G.floorUnlocked(G.floorOfRoom(doors[i].room)))return false;
+  return doors.slice(0,i).every(function(d){return G.roomPassed(d.room);});
+};
+G.allowClass=function(id){
+  if(!id)return false;
+  if(/^zh-/.test(id))return G.lang()==='zh' && G.zhClassAllowed(id);
+  if(G.lang()!=='en')return false;
+  var doors=G[G.floorInfo(G.studyLevel()).doors];
+  return doors.some(function(d,i){
+    var g=G.ROOMS[d.room];
+    if(!g || !G.roomOpen(i,doors))return false;
+    if(d.room===id)return true;
+    var k=(g.group||[]).indexOf(id);
+    return k>=0 ? G.sessionOpen(d.room,k) : (g.extra||[]).indexOf(id)>=0 && G.roomPassed(d.room);
+  });
 };
 
 /* ---------- Đồng cỏ quanh thành phố 3D (anh Han 25/11/2026: "di chuyển tới đó được luôn nhưng chỉ là cảnh đẹp thôi") ----------
    Ra khỏi các tờ bản đồ là đồng cỏ có cây, bụi, đá; đi bộ được tới vòng cảnh xa (núi Đơn R) rồi dừng. Không có người, không có việc.
    Dùng chung cho bản 3D (world3d.js vẽ cây, đá, cảnh xa) và va chạm (engine.js G.blockedWorld). Toạ độ px toàn thành phố (100 px = 1 đơn vị 3D):
    walk = đi được tới cách mép thành phố bao xa, far = vòng cảnh xa đứng ngay sau đó, band = cây, đá rải tới đâu (xa hơn đã chìm trong sương). */
-G.COUNTRY = { walk: 1500, far: 1660, band: 1900, cell: 200 };
+G.COUNTRY = { walk: 2200, far: 2360, band: 2600, cell: 200 };
 /* đường xe chạy nối ra đồng cỏ tới chân trời (anh Han 18/12/2026: xe chạy vào bãi cỏ rồi biến mất, nhìn không thật):
    khu nào có đường thẳng chạm mép ngoài thành phố thì nối dài đường ra tới sau vòng cảnh xa (cây, núi chừa chỗ, xe chạy tiếp rồi khuất trong sương).
    band: dải mặt đường trong tờ bản đồ (px, y), slice: đoạn đường (px, x) cắt từ chính ảnh bản đồ để lặp nối dài.
@@ -379,8 +422,14 @@ G.DOWNTOWN = {
 };
 G.DOWNTOWN_ZONE = 2600;   // vùng phố quanh các khu (px): nhà chặn đường, không cây đồng cỏ, không núi
 /* ảnh bản đồ 3D chụp từ trên cao (tools/art/map3d.mjs tự ghi dòng này): bản đồ nhỏ, Bản đồ thành phố dùng thay tranh giấy khi phố 3D hẳn */
-G.MAP3D = { en: { img: 'map3d_en.webp', x0: -3772, y0: -700, x1: 3772, y1: 2748 } };
-G.map3dFor = function (id) { return G.downtownOn(id) ? G.MAP3D.en : null; };   // G.DOWNTOWN chỉ có các khu Brightford
+G.MAP3D = {
+  en:{img:'town169_en.webp',x0:-3772,y0:-700,x1:3772,y1:2748},
+  zh:{img:'town169_zh.webp',x0:-580,y0:-2560,x1:2198,y1:1536}
+};
+G.map3dFor=function(id){
+  if(G.downtownOn(id))return G.MAP3D.en;
+  return G.real3dOn && G.real3dOn() && /^(oldtown|center|newtown)_zh$/.test(id)?G.MAP3D.zh:null;
+};
 G.downtownOn = function (id) { return !!(G.DOWNTOWN[id] && G.real3dOn && G.real3dOn()); };
 G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có trong game/assets, chưa có thì vòng cảnh xa trống
   zh: ['far_zh_mountains_1.webp', 'far_zh_mountains_2.webp', 'far_zh_terraces.webp', 'far_zh_mountains_3.webp', 'far_zh_pagoda_hill.webp'],
@@ -441,6 +490,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
     }
     function onRoad(x, y, m) { for (var i = 0; i < roads.length; i++) if (segD(x, y, roads[i]) < roads[i].w / 2 + m) return true; return false; }
     // phố quanh các khu dựng 3D hẳn: một vùng phố chung, lô nhà theo lưới (khe giữa các lô là phố); kiểu nhà theo khu gần nhất
+    var schoolStreet=G.schoolStreet(city);
     var blocks = [], zones = [], bseed = 1812, DT = [];
     function brnd() { bseed = (bseed * 16807) % 2147483647; return bseed / 2147483647; }
     for (id in WD) if (WD.hasOwnProperty(id) && G.SCENES[id] && G.downtownOn && G.downtownOn(id)) DT.push({ id: id, x0: WD[id].ox, y0: WD[id].oy, x1: WD[id].ox + G.SCENES[id].w, y1: WD[id].oy + G.SCENES[id].h, st: G.DOWNTOWN[id].style });
@@ -469,6 +519,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
         }
         if (face < 0) { var vx = (near.x0 + near.x1) / 2 - jx, vy = (near.y0 + near.y1) / 2 - jy; face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 1 : 3) : (vy > 0 ? 0 : 2); }
         var hw = bw / 2;
+        if(schoolStreet && schoolStreet.reserved(jx,jy,hw+20))continue;
         blocks.push({ m: kind + '.glb', x: jx, y: jy, w: bw, face: face, tint: tn, lit: lt, sub: sub, r: [jx - hw, jy - hw, jx + hw, jy + hw] });
       }
     }
@@ -481,6 +532,7 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
       var k = K[Math.floor(rnd() * K.length)], sz = k[1] * (0.8 + rnd() * 0.45);
       if (Math.abs(edge - C.far) < 90) continue;   // chừa chỗ cho vòng cảnh xa
       var it = { img: k[0], x: px, y: py, s: sz, fold: k[2], r: sz * k[3] }, gk = Math.floor(px / C.cell) + ',' + Math.floor(py / C.cell);
+      if(schoolStreet && schoolStreet.reserved(px,py,sz*.6))continue;
       items.push(it); (grid[gk] || (grid[gk] = [])).push(it);
     }
     // vòng cảnh xa: các tấm đứng nối nhau dọc đường bao cách mép thành phố C.far px, cao 5–9 đơn vị, dùng lại hình có lật, đổi cỡ
@@ -501,11 +553,15 @@ G.FAR_IMG = {   // cảnh xa đã đặt (Đơn R); chỉ dùng hình đã có t
     blocks.forEach(function (bk) {   // nhà chặn đường (ô vuông): ghi vào mọi ô lưới mà chân nhà phủ tới
       for (var cy = Math.floor(bk.r[1] / C.cell); cy <= Math.floor(bk.r[3] / C.cell); cy++) for (var cx = Math.floor(bk.r[0] / C.cell); cx <= Math.floor(bk.r[2] / C.cell); cx++) (grid[cx + ',' + cy] || (grid[cx + ',' + cy] = [])).push(bk);
     });
-    return (CT = { wd: WD, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads, blocks: blocks, zones: zones });
+    return (CT = { wd: WD, schoolStreet:schoolStreet, city: city, rects: R, x0: x0, y0: y0, x1: x1, y1: y1, items: items, grid: grid, far: far, roads: roads, blocks: blocks, zones: zones });
   };
   /* đồng cỏ: chặn khi quá mép đi được (tới vòng cảnh xa thì dừng) hoặc vướng gốc cây, bụi, đá */
   G.countryBlocked = function (gx, gy) {
     var C = G.country(); if (!C) return true;
+    if(C.schoolStreet && C.schoolStreet.wet(gx,gy))return true;
+    if(C.schoolStreet && C.schoolStreet.homes.some(function(h){
+      return Math.abs(gx-h.x)<82 && gy<h.y && gy>h.y-205;
+    }))return true;
     var lim = G.COUNTRY.walk, cs = G.COUNTRY.cell;
     if (gx < C.x0 - lim || gx > C.x1 + lim || gy < C.y0 - lim || gy > C.y1 + lim) return true;
     var cx = Math.floor(gx / cs), cy = Math.floor(gy / cs);

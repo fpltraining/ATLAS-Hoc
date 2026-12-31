@@ -29,9 +29,42 @@ var G = window.G || (window.G = {});
   }
   loadIndex();
 
-  G.audioUrl = function (text, lang) {
-    if (!index || !index[lang]) return null;
+  // Isolated Mandarin tones, resynthesized from the female 麻 in 这是麻。
+  // Keep natural connected speech intact, including tone sandhi.
+  var maTone = { '妈': 1, '麻': 2, '马': 3, '骂': 4 };
+  // The published pack contains only files successfully rendered. A local
+  // preview can additionally request the current lesson from its build queue.
+  var english = {}, pendingEnglish = {};
+  if(window.fetch)fetch('sfx/english/index.json?v=203').then(function(res){
+    return res.ok ? res.json() : null;
+  }).then(function(pack){
+    if(!pack)return;
+    english=pack.ready||{};
+    if(location.hostname==='127.0.0.1')pendingEnglish=pack.pending||{};
+  }).catch(function(){});
+  var mandarin = {}, onDemand = {};
+  if(window.fetch)fetch('sfx/mandarin/index.json?v=203').then(function(res){
+    return res.ok ? res.json() : null;
+  }).then(function(pack){
+    if(!pack)return;
+    mandarin=pack.ready||{};
+    if(location.hostname==='127.0.0.1')onDemand=pack.pending||{};
+  }).catch(function(){});
+  G.audioUrl = function (text, lang, preload) {
+    if (lang === 'zh' && Object.prototype.hasOwnProperty.call(maTone, text)) {
+      return 'sfx/mandarin/ma' + maTone[text] + '.mp3';
+    }
     var k = G.audioKey(lang, text);
+    if(lang==='en'){
+      if(english[k]||(!preload&&pendingEnglish[k]))return 'sfx/english/'+k+'.mp3?v=203';
+      if(preload&&pendingEnglish[k])return null;
+    }
+    if(lang==='zh'){
+      var id=text==='子'&&G.isZiSuffix&&G.isZiSuffix()?'zi5':k;
+      if(mandarin[id]||(!preload&&onDemand[id]))return 'sfx/mandarin/'+id+'.mp3?v=203';
+      if(preload&&onDemand[id])return null;
+    }
+    if (!index || !index[lang]) return null;
     if (!index[lang][k]) return null;
     // v=2: giọng đã chuẩn hoá âm lượng; v=3: tệp lệch âm lượng đã chỉnh lại (21/11/2026, data/audio.json mục fix)
     // G.AUDIO_BASE: đặt trong js/cloud_config.js khi chuyển kho giọng đọc (24.000 tệp) sang CDN, vd 'https://cdn.example.com/audio/'
@@ -54,8 +87,9 @@ var G = window.G || (window.G = {});
 
   /* tắt giọng mẫu đang phát (trước khi bật micro, để micro không thu lại tiếng loa) */
   /* sau khi dùng micro, iPad chuyển âm thanh sang chế độ gọi (nhỏ hơn): tạo lại trình phát để về âm lượng thường */
-  G.audioReset = function () { try { player.pause(); } catch (e) { /* bỏ qua */ } player = new Audio(); player.preload = 'auto'; if (ctx && ctx.state === 'running' && ctx.suspend) { ctx.suspend().then(function () { ctx.resume(); }); } };
+  G.audioReset = function () { clearLine();try { player.pause(); } catch (e) { /* bỏ qua */ } player = new Audio(); player.preload = 'auto'; if (ctx && ctx.state === 'running' && ctx.suspend) { ctx.suspend().then(function () { ctx.resume(); }); } };
   G.hush = function () {
+    clearLine();
     try { player.pause(); } catch (e) { /* bỏ qua */ }
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e2) { /* bỏ qua */ }
   };
@@ -90,7 +124,8 @@ var G = window.G || (window.G = {});
     kw.hosts.forEach(function (h) { h.classList.remove('kw-on'); var s = h._kw || []; for (var i = 0; i < s.length; i++) s[i].className = 'kw'; });
     kw = null;
   }
-  function kwStart(text, slow, viaPlayer) {
+  function kwStart(text, slow, viaPlayer, track) {
+    track=track||player;
     kwStop();
     if (!text || (G.calm && G.calm())) return;
     var hosts = [], all = document.querySelectorAll('.en, .wbig, .wex > div:first-child, .rd-line > span, [data-say]');
@@ -101,23 +136,129 @@ var G = window.G || (window.G = {});
     var est = (tot * (typeof slow === 'number' ? 62 / slow : slow ? 95 : 62)) + 300, t0 = Date.now();
     hosts.forEach(function (h) { h.classList.add('kw-on'); });
     kw = { hosts: hosts, t: setInterval(function () {
-      var f, d = viaPlayer && player.duration;
-      if (viaPlayer && d && isFinite(d)) f = player.ended ? 1 : player.currentTime / d; else f = (Date.now() - t0) / est;
+      var f, d = viaPlayer && track.duration;
+      if (viaPlayer && d && isFinite(d)) f = track.ended ? 1 : track.currentTime / d; else f = (Date.now() - t0) / est;
       var at = f * tot, k;
       lists.forEach(function (sp) { for (k = 0; k < sp.length; k++) sp[k].className = 'kw' + (w[k] <= at ? ' lit' : (k === 0 || w[k - 1] <= at) ? ' lit cur' : ''); });
-      if (f >= 1 || (viaPlayer && player.paused && Date.now() - t0 > 400)) kwStop();
+      if (f >= 1 || (viaPlayer && track.paused && Date.now() - t0 > 400)) kwStop();
     }, 60) };
   }
-  G.say = function (text, lang, slow) {
+  // Analyse only local classroom speech. The analyser never sees the microphone,
+  // background music or sound effects. Leave the ordinary audio player untouched.
+  var lessonAudio, meter, samples, bins, speaker='', lineId=0, finished;
+  var teacherIndex={},finishTurn=null,teachingCue=null;
+  function cue(node){
+    if(teachingCue)teachingCue.classList.remove('teaching-now');
+    teachingCue=node||null;
+    if(node)node.classList.add('teaching-now');
+  }
+  if(window.fetch)fetch('sfx/co-giao/index.json?v=200',{cache:'no-cache'}).then(function(r){
+    return r.ok?r.json():{};
+  }).then(function(index){teacherIndex=index;}).catch(function(){});
+  var speechTurn=0, utterance=null, wordAt=0, wordShape='';
+  function clearLine(natural){
+    if(natural!==true){
+      speechTurn++;cue(null);
+      var reset=finishTurn;finishTurn=null;if(reset)reset();
+    }
+    if(utterance){utterance=null;window.speechSynthesis.cancel();}
+    if(lessonAudio)lessonAudio.pause();
+    speaker='';lineId++;
+    var cb=finished;finished=null;if(cb)cb(natural===true);
+  }
+  G.stopClassLine=clearLine;
+  G.classSpeech=function(id){
+    if(id==='teacher'&&utterance&&wordAt){
+      var age=(performance.now()-wordAt)/1000;
+      var strength=.38*Math.max(0,Math.sin(Math.min(1,age/.27)*Math.PI));
+      return {a:strength*.72,i:/[eiêy]/i.test(wordShape)?strength:0,u:/[uôoư]/i.test(wordShape)?strength:0};
+    }
+    if(!id||id!==speaker||!meter||lessonAudio.paused||lessonAudio.ended||lessonAudio.readyState<2)return null;
+    meter.getByteTimeDomainData(samples);
+    var power=0,i;
+    for(i=0;i<samples.length;i++){
+      var v=(samples[i]-128)/128;power+=v*v;
+    }
+    var open=Math.min(.68,Math.max(0,Math.sqrt(power/samples.length)-.007)*4.8);
+    if(!open)return null;
+    meter.getByteFrequencyData(bins);
+    var low=0,mid=0,high=0,unit=ctx.sampleRate/meter.fftSize;
+    for(i=1;i<bins.length&&i*unit<3500;i++){
+      var energy=Math.pow(bins[i]/255,4);
+      if(i*unit<450)low+=energy;else if(i*unit<1100)mid+=energy;else high+=energy;
+    }
+    var sum=.01+low+mid+high,wide=high/sum,round=low/sum;
+    return {a:open*(.38+.62*mid/sum),i:open*wide,u:open*round*(1-wide)};
+  };
+  G.playClassLine=function(url,id,rate,done,queued){
+    if(!url)return false;
+    if(!queued)G.hush();
+    var token=++lineId;
+    if(!lessonAudio){
+      lessonAudio=new Audio();
+      try{
+        var context=ac();
+        if(context&&context.createMediaElementSource){
+          var node=context.createMediaElementSource(lessonAudio);
+          node.connect(context.destination);
+          meter=context.createAnalyser();meter.fftSize=1024;meter.smoothingTimeConstant=.32;
+          samples=new Uint8Array(meter.fftSize);bins=new Uint8Array(meter.frequencyBinCount);node.connect(meter);
+        }
+      }catch(ignore){meter=null;}
+    }
+    if(ctx&&ctx.state==='suspended')ac();
+    speaker=id;finished=done;
+    function stop(){if(token===lineId)clearLine(true);}
+    lessonAudio.onended=stop;lessonAudio.onerror=stop;
+    lessonAudio.src=url;lessonAudio.playbackRate=rate||1;
+    var run=lessonAudio.play();if(run&&run.catch)run.catch(stop);
+    return true;
+  };
+  // A new action invalidates pending pauses as well as the current clip.
+  G.teach=function(parts,done){
+    G.hush();
+    var turn=speechTurn,pos=0;finishTurn=done;
+    function next(){
+      if(turn!==speechTurn)return;
+      if(pos>=parts.length){cue(null);finishTurn=null;if(done)done();return;}
+      var part=parts[pos++];
+      if(!part){next();return;}
+      cue(part.cue);
+      var key=part.text&&!part.lang?G.audioKey('vi',part.text):'';
+      var url=part.file||(key&&teacherIndex[key]?'sfx/co-giao/'+key+'.mp3?v=200':part.lang&&G.audioUrl(part.text,part.lang));
+      function later(){setTimeout(next,210);}
+      if(url){
+        G.playClassLine(url,'teacher',1,function(ok){if(ok)later();},true);
+        return;
+      }
+      var synth=window.speechSynthesis,language=part.lang||'vi';
+      var voices=synth?synth.getVoices().filter(function(v){return v.lang.slice(0,2)===language;}):[];
+      if(!voices.length||!part.text){next();return;}
+      var u=new SpeechSynthesisUtterance(part.text);
+      u.voice=voices.filter(function(v){return /HoaiMy|Hoài My|Southern|Sài Gòn/i.test(v.name);})[0]||voices[0];
+      u.lang=u.voice.lang;u.rate=.92;utterance=u;wordAt=0;
+      u.onstart=u.onboundary=function(e){if(u===utterance){wordAt=performance.now();wordShape=u.text.slice(e.charIndex,e.charIndex+4);}};
+      u.onend=u.onerror=function(){if(u===utterance){utterance=null;later();}};
+      synth.speak(u);
+    }
+    next();
+  };
+  G.say = function (text, lang, slow, sequence) {
+    clearLine();
     lang = lang || 'en';
     if (!slow && G.S && G.S.caiDat && G.S.caiDat.tocDo && G.S.caiDat.tocDo !== 1) slow = G.S.caiDat.tocDo;   // tốc độ chung (Cài đặt)
     // danh sách giọng AI chưa tải xong: chờ một chút thay vì đọc bằng giọng máy (to nhỏ khác nhau)
-    if (!index && (G._sayWait = (G._sayWait || 0) + 1) < 15) { setTimeout(function () { G.say(text, lang, slow); }, 200); return; }
+    if (!index && (G._sayWait = (G._sayWait || 0) + 1) < 15) { setTimeout(function () { G.say(text, lang, slow, sequence); }, 200); return; }
     G._sayWait = 0;
     player.volume = 1;
     var url = G.audioUrl(text, lang);
     if (url) {
       var rate = typeof slow === 'number' ? slow : slow ? 0.7 : 1;   // slow: true = chậm 70%, hoặc một tốc độ cụ thể (0,7 … 1,2)
+      if(!sequence&&G.navScene&&/^classroom_/.test(G.navScene())&&!G.AUDIO_BASE&&ctx&&ctx.state==='running'){
+        G.playClassLine(url,'teacher',rate,kwStop);
+        kwStart(text,slow,true,lessonAudio);
+        return;
+      }
       player.src = url;
       try {
         player.preservesPitch = true; player.webkitPreservesPitch = true; player.mozPreservesPitch = true;
@@ -143,7 +284,7 @@ var G = window.G || (window.G = {});
       if (i >= texts.length) { stopped = true; if (onDone) onDone(); return; }
       if (onLine) onLine(i);
       var t = texts[i], rate = typeof slow === 'number' ? slow : slow ? 0.7 : 1;
-      G.say(t, lang, slow);
+      G.say(t, lang, slow, true);
       p = player;
       p.onended = function () { p.onended = null; clearTimeout(tm); tm = setTimeout(next, 450); };
       tm = setTimeout(next, (t.length * 75 / rate) * 1.8 + 2500);   // dự phòng khi không có sự kiện kết thúc (giọng máy)
@@ -162,7 +303,7 @@ var G = window.G || (window.G = {});
   G.warmAudio = function (texts, lang) {
     if (!index) { setTimeout(function () { G.warmAudio(texts, lang); }, 800); return; }
     for (var i = 0; i < texts.length; i++) {
-      var u = G.audioUrl(texts[i], lang);
+      var u = G.audioUrl(texts[i], lang, true);
       if (u) { var x = new XMLHttpRequest(); x.open('GET', u); x.send(); }
     }
   };
@@ -341,6 +482,15 @@ var G = window.G || (window.G = {});
   var UI_SND = { right: 0.5, wrong: 0.42, done: 0.55, quest: 0.45, chest: 0.6, tap: 0.16, tab: 0.22 };
   G.sfx = function (kind) {
     if (G.S && G.S.caiDat && G.S.caiDat.amThanh === false) return;
+    if(kind==='tap'||kind==='tab'){
+      var a=ac();if(a&&!(G.S&&G.S.caiDat&&G.S.caiDat.amThanh===false)){
+        var t=a.currentTime,o=a.createOscillator(),o2=a.createOscillator(),v=a.createGain();
+        o.type='sine';o.frequency.setValueAtTime(kind==='tab'?410:340,t);o.frequency.exponentialRampToValueAtTime(kind==='tab'?560:440,t+.075);
+        o2.type='sine';o2.frequency.setValueAtTime(820,t+.018);o2.frequency.exponentialRampToValueAtTime(690,t+.085);
+        v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(kind==='tab'?.028:.022,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+.115);
+        o.connect(v);o2.connect(v);v.connect(a.destination);o.start(t);o2.start(t+.018);o.stop(t+.12);o2.stop(t+.12);return;
+      }
+    }
     if (UI_SND[kind] && G.sfxFile('sfx_ui_' + kind, UI_SND[kind])) return;
     if (kind === 'right') { tone(880, 0, 0.12); tone(1318.5, 0.08, 0.22); }
     else if (kind === 'wrong') { tone(233, 0, 0.16, 'triangle', 0.12); tone(185, 0.1, 0.24, 'triangle', 0.1); }

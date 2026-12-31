@@ -35,12 +35,36 @@ var G = window.G || (window.G = {});
      Đã biết ít nhiều → kiểm tra nhanh vốn từ (3 phút) để xếp tầng. */
   function who() {
     screen();
-    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : 'Chào mừng tới ConnectLife', 'Ai đang học?', 'Chọn một ô, app đưa bạn tới đúng lớp. Đổi lại được bất cứ lúc nào ở Sảnh.');
+    head(opts.school ? 'Trường Anh ngữ · Xếp lớp' : 'Chào mừng tới ConnectLife', 'Bạn muốn bắt đầu thế nào?', G.S.nhanVat?'Chọn lộ trình học của bạn.':'Bước 1 · Chọn lộ trình. Sau đó chọn tuổi và tạo nhân vật.');
     var opt = function (ic, t, s, go) { return G.el('button.big.bic.pl-who', { onclick: go }, G.bigIc(ic, t), G.el('span', s)); };
+    var zh=G.lang()==='zh';
+    if(!opts.school&&!G.S.nhanVat){
+      box.appendChild(G.el('button.btn.ghost',{onclick:function(){
+        G.setLang(zh?'en':'zh');if(!zh&&G.zhLoadDict)G.zhLoadDict();who();
+      }},zh?'Chuyển sang tiếng Anh':'Học tiếng Trung'));
+    }
+    if(zh){
+      box.appendChild(G.el('h2','Tiếng Trung'));
+      box.appendChild(G.el('div.pl-whos',
+        opt('seedling','Bắt đầu từ số 0','H1 · Học pinyin và bốn thanh với cô Vương, không cần kiểm tra.',function(){
+          G.S.dauVao={lv:0,zh:1,tuChon:1,luc:G.vnNow(),ban:2};G.S.zhStart='zh-py';G.save();close();
+        }),
+        opt('target','Kiểm tra trình độ của tôi','Từ vựng, nghe và đọc. Kết quả sẽ quyết định phòng học đầu tiên.',function(){
+          root.style.display='none';G._placementOpen=false;
+          var prev=G.onPanelClose;
+          G.onPanelClose=function(){
+            G.onPanelClose=prev;
+            if(!G.S.dauVao){root.style.display='block';G._placementOpen=true;who();}
+            else close();
+          };
+          G.openZhPlacement(null,true);
+        })));
+      return;
+    }
     box.appendChild(G.el('div.pl-whos',
+      opt('seedling', 'Bắt đầu từ số 0', 'Chưa biết tiếng Anh? Bấm vào đây để bỏ qua kiểm tra. Bắt đầu từ H1, Buổi 1, có hướng dẫn bằng tiếng Việt.', function () { begin('moi'); }),
       opt('child', 'Bé 4–7 tuổi', 'Chưa cần biết đọc. Học bằng hình: nghe, chạm, nói theo. Bố mẹ ngồi cùng bé 10–15 phút mỗi ngày.', function () { begin('be'); }),
-      opt('seedling', 'Mới bắt đầu, chưa biết tiếng Anh', 'Khỏi làm bài kiểm tra. Học từ Tầng 1 · Buổi 1: phát âm và những từ dùng nhiều nhất.', function () { begin('moi'); }),
-      opt('target', 'Đã học tiếng Anh rồi', !opts.quick ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
+      opt('target', 'Kiểm tra trình độ của tôi', !opts.quick ? 'Làm bài xếp lớp theo khung CEFR (Từ vựng, Nghe, Đọc, Giao tiếp, Nói), tự điều chỉnh theo bạn: 4–15 phút. Khỏi học lại cái đã biết.'
         : 'Kiểm tra nhanh vốn từ khoảng 3 phút để app xếp bạn vào đúng tầng, khỏi học lại cái đã biết.', function () { intro(); })));
     if (G.cloudReady && G.cloudReady() && !G.cloudUser())
       box.appendChild(G.el('button.btn.ghost.pl-cloud', { onclick: function () { G.openCloudLogin(function (what) { if (what === 'pulled') setTimeout(function () { location.reload(); }, 900); }); } }, G.ic3 ? G.ic3('cloud', 'ic3-s') : null, 'Đã có tài khoản / học trên máy khác? Đăng nhập'));
@@ -75,7 +99,7 @@ var G = window.G || (window.G = {});
       box.appendChild(G.el('div.pl-plan', G.el('b', 'App sẽ chỉnh cho bạn:'), G.el('ul', plan(0).map(function (t) { return G.el('li', t); }))));
       box.appendChild(G.goalCard());
       box.appendChild(G.el('p.small.faint', 'Học được một thời gian, thấy dễ thì làm bài đầu vào ở Sảnh để lên tầng cao hơn. Tiến độ không mất.'));
-      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp ›' : 'Tiếp: chọn nhân vật ›'));
+      box.appendChild(G.el('button.btn.seal.big1.pl-go', { onclick: close }, opts.school ? 'Vào lớp ›' : G.S.nhanVat?'Tiếp tục':'Tiếp › Chọn tuổi và nhân vật'));
     }
   }
   function close() {

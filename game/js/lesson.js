@@ -18,9 +18,37 @@ var G = window.G || (window.G = {});
     document.getElementById('panel-py').textContent = on ? 'Pinyin: hiện' : 'Pinyin: ẩn';
   }
 
-  function closePanel() { panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose(); }
+  function closePanel() { if(G.stopClassLine)G.stopClassLine();panel.className = 'panel'; G.panelGen = (G.panelGen || 0) + 1; if (G._stopStory) G._stopStory(); if (window.speechSynthesis) speechSynthesis.cancel(); if (G.onPanelClose) G.onPanelClose(); }
   G.closeLesson = closePanel;
 
+  function guide(n){return {file:'sfx/co-giao/'+n+'.mp3'};}
+  function vi(text){return text?{text:text}:null;}
+  function example(text,l){return text?{text:text,lang:l||lang}:null;}
+  function narrate(parts){
+    var btn=G.el('button.btn.vi-coach',{type:'button',onclick:function(){
+      if(btn.dataset.live==='1'){G.stopClassLine();reset();}else play();
+    }},'Nghe lại lời giảng');
+    function reset(){btn.dataset.live='';btn.textContent='Nghe lại lời giảng';}
+    function play(){
+      G.stopClassLine();btn.dataset.live='1';btn.textContent='Dừng lời giảng';
+      G.teach(parts,reset);
+    }
+    play();
+    return btn;
+  }
+  G.greetRoom=function(id){
+    var room=G.ROOMS[G.curSession(id)||id];
+    if(!room||!room.intro){
+      if(/^zh-/.test(id)&&G.zhLoadRoom){
+        G.teach([guide(0)]);
+        G.zhLoadRoom(id,function(){});
+      }
+      return;
+    }
+    G.teach([guide(id==='zh-py'?5:0),example(room.intro[0],room.lang),vi(room.intro[1])]);
+  };
+  // 子 is a neutral noun suffix here, but zǐ in the radicals lesson.
+  G.isZiSuffix=function(){return !!(R&&R.id==='zh-l097'&&panel&&panel.classList.contains('open'));};
   function teacher() { return G.NPCS[R.teacher]; }
   /* chữ của ngôn ngữ đang học (tiếng Anh hoặc chữ Hán) và pinyin */
   function T(it) { return it.en || it.zh; }
@@ -54,7 +82,7 @@ var G = window.G || (window.G = {});
   function teacherLine(text, en) {
     var n = teacher();
     var pic = G.el('div.tpic');
-    pic.appendChild(G.imgEl(n.img.replace('.png', '_talk.png'), 'tpic-img', n.img));
+    pic.appendChild(G.ic3('grad'));
     en = en && spoken(en);
     return G.el('div.tline', pic, G.el('div.tbubble', G.el('b', n.name), G.el('div', text), en ? speakBtn(en) : null));
   }
@@ -63,7 +91,7 @@ var G = window.G || (window.G = {});
     if (G.ROOMS[roomId] && G.ROOMS[roomId].group) { openGroup(G.ROOMS[roomId]); return; }
     R = G.ROOMS[roomId];
     lang = R.lang;
-    panel.className = 'panel open';
+    panel.className = 'panel open h-study ' + (lang === 'zh' ? 'h-zh' : 'h-en');
     document.getElementById('panel-title').textContent = R.title;
     G.markStudy();
     if (G.sfxFile) G.sfxFile('sfx_page_turn', 0.4);   // mở sách vào bài
@@ -77,11 +105,13 @@ var G = window.G || (window.G = {});
   /* phòng nhiều buổi (Tầng 1 · Nền tảng): danh sách buổi, buổi đang học tô xanh, buổi chưa mở có khoá */
   function openGroup(g) {
     R = g; lang = 'en';
-    panel.className = 'panel open';
+    panel.className = 'panel open h-study h-en';
     document.getElementById('panel-title').textContent = g.title;
     document.getElementById('panel-py').style.display = 'none';
     body.innerHTML = ''; lastStep = -1; G.viewIn(body);
     var cur = G.curSession(g.id);
+    G.teach([vi(g.intro[1]),example(g.intro[0])]);
+    body.appendChild(banner(g.group.length + ' buổi học', g.group.filter(G.roomPassed).length, g.group.length));
     body.appendChild(teacherLine(g.intro[1], null));
     body.appendChild(G.el('div.tline.small', G.el('div.tbubble.en', G.el('div', g.intro[0]), speakBtn(g.intro[0]))));
     body.appendChild(G.el('div.ses-list', g.group.map(function (sid, k) {
@@ -113,13 +143,163 @@ var G = window.G || (window.G = {});
   }
 
   /* màn đầu: lời giáo viên + 3 bước */
+  function banner(title, done, total) {
+    var zh = lang === 'zh';
+    return G.el('div.h-class-banner',
+      G.el('span', zh ? 'HỌC VIỆN HÁN NGỮ   /   汉语' : 'ĐẠI HỌC H   /   ENGLISH'),
+      G.el('strong', title), G.el('progress', { max: Math.max(1, total), value: done, 'aria-label': 'Tiến độ bài học' }),
+      G.el('small', done + ' / ' + total + (R.group ? ' buổi đã qua' : ' bước đã xong')));
+  }
+  // The chart and playback share both their text and their native audio keys.
+  // 4 x 4 atlases. Keep visual hints out of scored questions.
+  var lessonPictures = [
+    'car 汽车 轿车','cart 购物车','bar 吧台','bark 树皮',
+    'ship 轮船','sheep 绵羊','book 书 书本','books',
+    'dog 狗 小狗','dogs','rice 米饭','bus 公交车 公共汽车',
+    'apple 苹果','banana 香蕉','water 水 白开水','coffee 咖啡',
+    'see 看见','seat 座位','blue 蓝色','blood 血 血液',
+    'no','note 便条','play 玩','plate 盘子',
+    'mother mom mum 妈 妈妈 母亲','麻','horse 马','骂',
+    'teacher 老师 教师','student 学生','university 大学','house 房子',
+    'in 里面 里边','on 上面','under 下面','over above 上方',
+    'between 中间','behind 后面','in_front_of 前面','next_to beside 旁边',
+    'full 满','empty 空的','closed 关着','open 开着','clean 干净','dirty 脏','hot 热','cold 冷'
+  ];
+  var pictureMeanings = ['ô tô','xe đẩy','quầy bar','vỏ cây','tàu thủy','cừu','một cuốn sách','nhiều cuốn sách',
+    'một con chó','nhiều con chó','cơm','xe buýt','táo','chuối','nước','cà phê',
+    'nhìn thấy','chỗ ngồi','màu xanh dương','máu','không','mẩu ghi chú','chơi','đĩa'];
+  function pictureId(word) {
+    word=word.toLowerCase().replace(/ +/g,'_');
+    for(var i=0;i<lessonPictures.length;i++){
+      if(lessonPictures[i].split(' ').indexOf(word)!==-1)return i;
+    }
+    return -1;
+  }
+  function picture(i) {
+    if(i<0)return null;
+    var el=G.el('span.word-scene'+(i>=32?'.scene-three':i>=16?'.scene-two':''),{'aria-hidden':'true'});
+    el.style.backgroundPosition=(i%4*100/3)+'% '+(Math.floor(i%16/4)*100/3)+'%';
+    return el;
+  }
+
+  function sceneFor(word,vi,py) {
+    if(!word)return null;
+    var old=pictureId(word), found=old<0&&G.lessonScene&&G.lessonScene(word,vi);
+    if(old<0&&!found)return null;
+    return {id:old>=0?old:48+found.id,word:word,vi:vi,py:py,detail:found&&found.detail};
+  }
+  function illustration(scene) {
+    if(scene.id<48)return picture(scene.id);
+    var slot=scene.id-48;
+    var tile=G.el('span.word-scene',{'aria-hidden':'true'});
+    tile.style.backgroundImage='url("img/lesson204/'+G.lessonSheets[Math.floor(slot/16)]+'.webp")';
+    tile.style.backgroundPosition=(slot%4*100/3)+'% '+(Math.floor(slot%16/4)*100/3)+'%';
+    return tile;
+  }
+  function scenesInRoom() {
+    var scenes=[],seen={};
+    function add(w,v,py){
+      var scene=sceneFor(w,v,py);
+      if(scene&&!seen[scene.id]){seen[scene.id]=true;scenes.push(scene);}
+    }
+    R.items.forEach(function(it){add(T(it),it.vi,it.py);});
+    R.items.forEach(function(it){add(it.ex,it.exVi,it.exPy);});
+    grams().forEach(function(g){(g.ex||[]).forEach(function(e){add(e[0],e[1],e[2]);});});
+    return scenes;
+  }
+  function viewScenes(list,start) {
+    var index=start||0, dialog=G.el('dialog.study-view',{'aria-label':'Học qua hình'});
+    var box=G.el('div.study-body',{'aria-live':'polite'}), count=G.el('span');
+    var prev=G.el('button.btn',{onclick:function(){show(index-1);}},'‹ Trước');
+    var next=G.el('button.btn',{onclick:function(){show(index+1);}},'Tiếp ›');
+    function show(n){
+      index=Math.max(0,Math.min(list.length-1,n));
+      var scene=list[index];
+      count.textContent='Học qua hình  ·  '+(index+1)+' / '+list.length;
+      prev.disabled=!index;next.disabled=index===list.length-1;
+      box.textContent='';
+      box.appendChild(G.el('div.study-focus',illustration(scene),
+        scene.detail?G.el('small',scene.detail):null,
+        G.el('strong',scene.word),scene.py&&G.S.caiDat.hienPinyin!==false?G.el('span',scene.py):null,
+        G.el('p',scene.vi||'')));
+      box.scrollTop=0;
+    }
+    var close=G.el('button.btn',{'aria-label':'Đóng',onclick:function(){dialog.close();}},'×');
+    dialog.appendChild(G.el('div.study-tools',count,close));
+    dialog.appendChild(box);
+    dialog.appendChild(G.el('div.study-tools',list.length>1?prev:null,
+      G.el('button.btn.seal',{onclick:function(){if(G.stopClassLine)G.stopClassLine();say(list[index].word);}},'Nghe mẫu'),
+      list.length>1?next:null));
+    dialog.addEventListener('close',function(){dialog.remove();});
+    dialog.addEventListener('keydown',function(e){
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault();e.stopPropagation();show(index+(e.key==='ArrowLeft'?-1:1));
+      }
+    });
+    document.body.appendChild(dialog);show(index);dialog.showModal();
+  }
+  function sceneButton(scene,compact) {
+    if(!scene)return null;
+    return G.el('button.study-picture'+(compact?'.is-small':''),{
+      type:'button','aria-label':'Phóng to hình · '+scene.word,
+      onclick:function(){viewScenes([scene]);}
+    },illustration(scene),scene.detail?G.el('small',scene.detail):null);
+  }
+  function pictureShelf(){
+    var list=scenesInRoom();
+    if(!list.length)return;
+    body.appendChild(G.el('button.study-shelf',{type:'button',onclick:function(){viewScenes(list);}},
+      G.el('span.study-strip',list.slice(0,3).map(illustration)),
+      G.el('b','Học qua hình'),G.el('span',list.length+' hình  ›')));
+  }
+  function toneChart(parts, only) {
+    var grid=G.el('div.tone-chart', {role:'group','aria-label':'Bốn thanh của âm ma khi đọc riêng'});
+    var samples=[];
+    var curves=['M8 9 H104','M8 36 Q53 34 104 7','M8 22 Q40 58 64 41 T104 12','M8 7 L104 45'];
+    var meanings=['mẹ','cây gai','con ngựa','mắng'];
+    R.toneLines.forEach(function(text,i){
+      if(only!==undefined&&i!==only)return;
+      var it=R.items[i], label=it.py+' · '+meanings[i];
+      var card=G.el('button.tone-unit',{type:'button','aria-label':label+'. '+text,
+        onclick:function(){G.teach([explain,sample]);}},
+        picture(pictureId(it.zh)),
+        G.el('span.tone-word',G.el('b',it.zh),G.el('span',it.py)),
+        G.el('span.tone-meaning',meanings[i]),
+        G.el('span.tone-line',{html:'<svg aria-hidden="true" viewBox="0 0 112 54"><path d="M8 8H104 M8 27H104 M8 46H104" stroke="currentColor" opacity=".18" stroke-dasharray="3 3"/><path class="tone-track" d="'+curves[i]+'" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round" pathLength="1"/></svg>'}),
+        G.el('span.tone-help',text));
+      var explain=vi(text),sample=example(it.zh,'zh');
+      explain.cue=sample.cue=card;
+      samples.push(sample);
+      parts.push(explain,sample);
+      grid.appendChild(card);
+    });
+    if(only===undefined){
+      var compare=G.el('button.btn.tone-compare',{type:'button',onclick:function(){
+        if(compare.dataset.playing==='1'){G.stopClassLine();return;}
+        G.teach(samples,function(){
+          compare.dataset.playing='';compare.textContent='Nghe liền 4 thanh';
+        });
+        compare.dataset.playing='1';compare.textContent='Dừng nghe';
+      }},'Nghe liền 4 thanh');
+      grid.appendChild(compare);
+    }
+    return grid;
+  }
   function showHome() {
     var p = G.S.phong[R.id], d = st(), snd = R.sound !== undefined;
     body.innerHTML = ''; lastStep = -1; G.viewIn(body);
     if (R.parent) body.appendChild(G.el('button.btn.back-ses', { onclick: function () { G.openLesson(R.parent); } }, '‹ Các buổi của phòng ' + G.ROOMS[R.parent].label));
-    body.appendChild(teacherLine(R.intro[1], null));
+    body.appendChild(banner(R.items.length + (lang === 'zh' ? ' từ và mẫu câu' : ' mục luyện tập'), G.roomPassed(R.id) ? 3 : d.luyenXong ? 2 : d.hocXong ? 1 : 0, 3));
+    var lines=[vi(R.intro[1])];
+    var greeting=teacherLine(R.intro[1],null);
+    lines[0].cue=greeting;
+    body.appendChild(greeting);
+    if(R.toneLines)body.appendChild(toneChart(lines));
     body.appendChild(G.el('div.tline.small', G.el('div.tbubble.en', G.el('div', R.intro[0]), pyEl(R.introPy), speakBtn(R.intro[0]))));
-    say(R.intro[0]);
+    var nativeLine=example(R.intro[0]);nativeLine.cue=body.lastChild;
+    lines.push(nativeLine);
+    body.appendChild(narrate(lines));
+    pictureShelf();
     // chỉ tô cam bước nên làm tiếp: chưa học thì Học, học rồi thì Luyện, luyện rồi thì Kiểm tra (taste-skill: một nút chính)
     var nx = !d.hocXong ? 0 : !d.luyenXong ? 1 : 2;
     body.appendChild(G.el('div.menu3',
@@ -155,6 +335,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- 1. Học: thẻ từ ---------- */
   function learn(i) {
+    if(G.stopClassLine)G.stopClassLine();
     if (i === -2) { soundPage(); return; }
     if (i === -1) { gramPage(); return; }
     var it = R.items[i];
@@ -164,18 +345,23 @@ var G = window.G || (window.G = {});
     if (i === R.items.length - 1 && !st().hocXong) keep('hocXong', G.vnNow());
     body.innerHTML = ''; body.scrollTop = 0;
     body.appendChild(head(0, 'Thẻ ' + (i + 1) + '/' + R.items.length + ' · bấm loa để nghe, nói to theo'));
+    body.appendChild(G.el('progress.h-cards', { max: R.items.length, value: i + 1, 'aria-label': 'Tiến độ thẻ' }));
+    var mainScene=sceneFor(T(it),it.vi,it.py), exScene=sceneFor(it.ex,it.exVi,it.exPy);
     var card = G.el('div.wcard',
+      R.toneLines && i<4 ? null : sceneButton(mainScene),
       G.el('div.wbig', T(it), speakBtn(T(it))),
       pyEl(it.py),
       it.ipa ? G.el('div.wipa', it.ipa) : null,
       G.el('div.wvi', it.vi),
       it.hv ? G.el('div.small.wr-hvl', 'Hán Việt: ' + it.hv) : null,
       it.note ? G.el('div.small.faint.wnote', it.note) : null,
-      it.ex && it.ex !== T(it) ? G.el('div.wex', G.el('div', it.ex, speakBtn(it.ex)), pyEl(it.exPy), G.el('div.faint', it.exVi)) : null,
+      it.ex && it.ex !== T(it) ? G.el('div.wex', exScene&&(!mainScene||mainScene.id!==exScene.id)?sceneButton(exScene,true):null, G.el('div', it.ex, speakBtn(it.ex)), pyEl(it.exPy), G.el('div.faint', it.exVi)) : null,
       G.shadowBtn ? G.shadowBtn(it.ex) : null
     );
     body.appendChild(card);
-    say(T(it));
+    if(R.toneLines&&i<4)card.insertBefore(toneChart([],i),card.querySelector('.wex'));
+    card.appendChild(narrate([example(T(it)),vi(it.vi),vi(it.note),
+      it.ex&&it.ex!==T(it)?example(it.ex):null,vi(it.exVi)]));
     body.appendChild(G.el('div.row',
       i > 0 || grams().length ? G.el('button.btn', { onclick: function () { if (i > 0) learn(i - 1); else gramPage(grams().length - 1); } }, i > 0 ? '‹ Trước' : '‹ Ngữ pháp') : G.el('span'),
       i < R.items.length - 1
@@ -187,13 +373,19 @@ var G = window.G || (window.G = {});
   /* buổi Nền tảng: âm khó của hôm nay (nghe từng cặp từ rồi đọc to) */
   function soundPage() {
     var s = G.FOUND_SOUNDS[R.sound];
-    function sb(w) { return G.el('button.btn', { onclick: function () { say(w); } }, G.ic3('speaker', 'ic3-s'), ' ' + w); }
+    function sb(w) {
+      var id=pictureId(w), attrs={onclick:function(){say(w);}};
+      if(id<0||!pictureMeanings[id])return G.el('button.btn',attrs,G.ic3('speaker','ic3-s'),' '+w);
+      return G.el('button.btn.snd-scene',attrs,picture(id),
+        G.el('span.scene-caption',G.el('b',w),G.el('small',pictureMeanings[id])));
+    }
     var pairs = [];
     s.pairs.forEach(function (p) { pairs.push(sb(p[0])); pairs.push(sb(p[1])); });
     body.innerHTML = ''; body.scrollTop = 0;
     body.appendChild(head(0, 'Âm hôm nay · nghe từng cặp ba lần rồi tự đọc to'));
     body.appendChild(G.el('div.wcard',
       G.el('div.wbig', s.title),
+      narrate([vi(s.why),vi(s.how),example(s.pairs[0][0]),example(s.pairs[0][1])]),
       G.el('p.gram-b', G.el('b', 'Vì sao quan trọng: '), s.why),
       G.el('p.gram-b', G.el('b', 'Cách làm: '), s.how),
       G.el('div.snd-pairs', pairs)
@@ -210,9 +402,11 @@ var G = window.G || (window.G = {});
       G.el('div.wbig', g.t),
       g.b ? G.el('p.gram-b', g.b) : null,
       g.d ? G.el('p.gram-b.small.gram-d', g.d) : null,
-      G.el('div.gram-ex', (g.ex || []).map(function (e) { return G.el('div', G.el('div', e[0], speakBtn(e[0])), pyEl(e[2]), G.el('div.faint', e[1])); }))
+      G.el('div.gram-ex', (g.ex || []).map(function (e) { return G.el('div', sceneButton(sceneFor(e[0],e[1],e[2]),true), G.el('div', e[0], speakBtn(e[0])), pyEl(e[2]), G.el('div.faint', e[1])); }))
     ));
-    if (g.ex && g.ex[0]) say(g.ex[0][0]);
+    var lines=[vi(g.b),vi(g.d)];
+    (g.ex||[]).forEach(function(e){lines.push(example(e[0]),vi(e[1]));});
+    body.querySelector('.wcard').appendChild(narrate(lines));
     body.appendChild(G.el('div.row',
       gi > 0 ? G.el('button.btn', { onclick: function () { gramPage(gi - 1); } }, '‹ Trước')
         : R.sound !== undefined ? G.el('button.btn', { onclick: function () { learn(-2); } }, '‹ Âm hôm nay') : G.el('span'),
@@ -268,6 +462,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- 2. Luyện: 4 trò ---------- */
   function practice() {
+    G.stopClassLine();
     var games = R.pyQuiz ? [
       { name: 'Nghe chọn pinyin', make: qPinyin },
       { name: 'Nghe chọn nghĩa', make: qListen }
@@ -364,6 +559,7 @@ var G = window.G || (window.G = {});
 
   /* ---------- 3. Kiểm tra ---------- */
   function test() {
+    G.stopClassLine();
     var pool = G.shuffle(R.items).slice(0, TN());
     while (pool.length < TN()) pool = pool.concat(G.shuffle(R.items)).slice(0, TN());   // phòng ít mục (bộ thủ): mục lặp lại hỏi kiểu khác
     var makers = R.pyQuiz ? [qPinyin, qListen, qWord] : [qListen, qMeaning, qWord];
