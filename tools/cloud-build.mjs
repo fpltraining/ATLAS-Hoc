@@ -21,3 +21,4 @@ for(const name of ['create','lesson','placement','real3d','track','en_found','ga
 }
 writeFileSync(out+'/index.html','<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/game/?town&english"><title>Hello Worlds</title><a href="/game/?town&english">Mở Hello Worlds</a>');
 console.log(files.length+8,'assets ready');
+writeFileSync(out+'/release.json', JSON.stringify({commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}));
